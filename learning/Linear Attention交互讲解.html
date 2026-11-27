@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linear Attention 交互讲解</title>
+<style>
+:root{--bg:#f2f6f8;--panel:#fff;--ink:#12212b;--mute:#5a6c78;--line:#d3dee4;--teal:#0e7c86;--amber:#c98a0a;--tealbg:rgba(14,124,134,.12);--amberbg:rgba(201,138,10,.14);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1a21;--panel:#16252e;--ink:#e6eef2;--mute:#93a7b3;--line:#2a3d48;--teal:#4cc3cd;--amber:#f0b63c;--tealbg:rgba(76,195,205,.16);--amberbg:rgba(240,182,60,.18)}}
+:root[data-theme="dark"]{--bg:#0e1a21;--panel:#16252e;--ink:#e6eef2;--mute:#93a7b3;--line:#2a3d48;--teal:#4cc3cd;--amber:#f0b63c;--tealbg:rgba(76,195,205,.16);--amberbg:rgba(240,182,60,.18)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 18px 72px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
+h2{font-size:22px;margin:56px 0 8px}
+p{margin:8px 0}.lead{font-size:18px;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.mute{color:var(--mute);font-size:14px}
+code,.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:15px;padding:8px 16px;border-radius:999px;border:1px solid var(--teal);background:var(--teal);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--teal)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--teal)}
+.scroll{overflow-x:auto}
+/* order diagram */
+.ord{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.ord{grid-template-columns:1fr}}
+.ord .box{border-radius:10px;padding:12px;border:1px solid var(--line)}
+.ord .a{background:var(--amberbg)}.ord .b{background:var(--tealbg)}
+.ord b{display:block;margin-bottom:4px}
+.big{font-size:26px;font-weight:700}
+/* bars */
+.bar{height:26px;border-radius:6px;min-width:3px;transition:width .25s}
+.lab{display:flex;justify-content:space-between;font-size:14px;margin:12px 0 4px}
+.track{background:var(--bg);border-radius:6px;overflow:hidden}
+/* tokens */
+.toks{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tok{padding:6px 12px;border-radius:8px;border:1px solid var(--line);color:var(--mute)}
+.tok.done{background:var(--tealbg);color:var(--ink);border-color:var(--teal)}
+.tok.cur{background:var(--teal);color:var(--bg);border-color:var(--teal);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,56px);gap:4px}
+.cell{height:48px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;border:1px solid var(--line);transition:background .25s}
+.cols{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.h{font-size:14px;color:var(--mute);margin-bottom:6px}
+.vbars{display:flex;gap:6px;align-items:center;height:70px}
+.vb{width:34px;text-align:center;font-size:12px}
+.vb i{display:block;border-radius:4px 4px 0 0;margin:0 auto;width:22px;transition:height .25s}
+.pair{display:grid;grid-template-columns:34px 1fr 1fr;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+.pair .track{height:14px}.pair .bar{height:14px}
+.legend span{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 4px 0 12px;vertical-align:-1px}
+.legend span:first-child{margin-left:0}
+.sum{border-left:4px solid var(--teal);padding:4px 0 4px 14px;margin:28px 0 0;font-size:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>Linear Attention：<br>把“翻原书”变成“查笔记本”</h1>
+<p class="lead">三个小实验，亲手拨动，看懂它为什么快、又为什么会“记混”。</p>
+
+<h2>一、秘密只是换了个乘法顺序</h2>
+<p>标准 Attention 要先算出一张 N×N 的打分表。去掉 softmax 之后，矩阵乘法满足结合律，就可以换个顺序算：</p>
+<div class="ord card">
+<div class="box a"><b>先算左边括号（标准）</b><span class="m">(φ(Q) φ(K)ᵀ) V</span><br>中间产物是 <b class="m">N×N</b>，序列越长越爆炸。</div>
+<div class="box b"><b>先算右边括号（线性）</b><span class="m">φ(Q) (φ(K)ᵀ V)</span><br>中间产物是 <b class="m">d×d</b>，大小跟序列长度无关。</div>
+</div>
+
+<h3 style="margin-top:28px">实验 1：拖动序列长度，看成本</h3>
+<div class="card">
+<div class="row"><label for="nS">序列长度 N</label><input id="nS" type="range" min="7" max="17" value="11" aria-label="序列长度的以2为底的指数"><span class="big m" id="nV"></span></div>
+<p class="mute">特征维度固定 d = 64。成本按乘加次数粗算：标准 N²·d，线性 N·d²。</p>
+<div class="lab"><span>标准 Attention</span><span class="m" id="c1"></span></div>
+<div class="track"><div class="bar" id="b1" style="background:var(--amber)"></div></div>
+<div class="lab"><span>Linear Attention</span><span class="m" id="c2"></span></div>
+<div class="track"><div class="bar" id="b2" style="background:var(--teal)"></div></div>
+<p id="cmp" style="margin-top:14px"></p>
+<p class="mute">条形用对数刻度显示，否则线性那一条会细到看不见。N 小于 d 时线性反而不划算，所以它的主场是长序列。</p>
+</div>
+
+<h2>二、笔记本：一边读，一边往固定大小的矩阵里“写”</h2>
+<p>每读入一个 token，就把它的“键值对”叠加进记忆矩阵 <code>S</code>（这里 d = 4，共 16 格）。回答时只查 S，不回头翻原文。</p>
+
+<h3 style="margin-top:28px">实验 2：逐个喂入 token</h3>
+<div class="card">
+<div class="toks" id="toks"></div>
+<div class="row"><button id="nx">读入下一个 token</button><button class="ghost" id="rs">重置</button></div>
+<div class="cols" style="margin-top:18px">
+<div><div class="h">记忆矩阵 S（青=正，黄=负，越深绝对值越大）</div><div class="grid" id="grid"></div></div>
+<div><div class="h">当前 token 查询得到的输出</div><div class="vbars" id="out"></div></div>
+</div>
+<p class="mute" id="note" style="margin-top:12px"></p>
+</div>
+<p>注意：不管读了多少个 token，S 始终是这 16 格。这也是它能写成 RNN 的原因：S 就是隐状态，每步只做一次 <code>S ← S + φ(k)vᵀ</code>。</p>
+
+<h2>三、代价：纸只有这么大，写多了会串</h2>
+<p>d = 8 的记忆矩阵，容量大约就是 8 对键值。下面存入 n 个随机键值对，再用每个键去“取回”对应的值，相似度越接近 1 越准。</p>
+
+<h3 style="margin-top:28px">实验 3：加法写入 vs. “先擦后写”（DeltaNet）</h3>
+<div class="card">
+<div class="row"><label for="nP">存入对数 n</label><input id="nP" type="range" min="1" max="16" value="4"><span class="big m" id="nPV"></span><button class="ghost" id="rr">换一组随机数</button></div>
+<p class="legend mute"><span style="background:var(--amber)"></span>加法写入（普通 Linear Attention）<span style="background:var(--teal)"></span>先擦后写（Delta 规则）</p>
+<div id="pairs"></div>
+<div class="row" style="margin-top:12px"><div>加法平均：<b class="m" id="m1" style="color:var(--amber)"></b></div><div>Delta 平均：<b class="m" id="m2" style="color:var(--teal)"></b></div></div>
+<p class="mute" id="note3"></p>
+</div>
+<p>Delta 规则在写入前，先读出这个键当前对应的旧值，再只补上“新值与旧值的差”，减少了新旧内容的互相覆盖。它不能突破 d 的容量上限，只是把有限的纸用得更聪明；RetNet 的衰减、GLA/Mamba2 的门控，也都是在管理这张纸。</p>
+
+<div class="sum">Linear Attention 用结合律把 O(N²) 变成 O(N)，代价是把全部历史压进一个固定大小的状态里：快，但记不了太多细节。</div>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function mb(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(6.2832*r())}
+function fmt(x){if(x>=1e12)return(x/1e12).toFixed(1)+" 万亿";if(x>=1e8)return(x/1e8).toFixed(1)+" 亿";if(x>=1e4)return(x/1e4).toFixed(1)+" 万";return String(Math.round(x))}
+
+/* 实验1 */
+var d1=64;
+function r1(){
+var n=Math.pow(2,+$("nS").value),a=n*n*d1,b=n*d1*d1;
+$("nV").textContent=n.toLocaleString("en-US");
+$("c1").textContent=fmt(a);$("c2").textContent=fmt(b);
+var mx=Math.log10(Math.pow(2,17)*Math.pow(2,17)*d1),lo=Math.log10(1e3);
+function w(x){return Math.max(1,(Math.log10(x)-lo)/(mx-lo)*100)}
+$("b1").style.width=w(a)+"%";$("b2").style.width=w(b)+"%";
+var q=a/b;
+$("cmp").innerHTML=q>=1?"此时标准 Attention 的计算量是线性的 <b>"+(q>=10?Math.round(q):q.toFixed(1))+" 倍</b>。":"此时 N 小于 d，线性方案反而多算 <b>"+(1/q).toFixed(1)+" 倍</b>。";
+}
+$("nS").addEventListener("input",r1);r1();
+
+/* 实验2 */
+var toks=["今天","天气","很","适合","出去","玩"],d=4,R=mb(11);
+function rv(){return Array.from({length:d},function(){return gauss(R)})}
+var K=toks.map(rv),V=toks.map(rv),Q=toks.map(rv);
+function phi(x){return x>0?x+1:Math.exp(x)}
+var t=0,S,z;
+function reset(){t=0;S=Array.from({length:d},function(){return Array(d).fill(0)});z=Array(d).fill(0);r2()}
+function r2(){
+$("toks").innerHTML=toks.map(function(s,i){return '<span class="tok'+(i<t-1?" done":"")+(i==t-1?" cur":"")+'">'+s+"</span>"}).join("");
+$("grid").innerHTML=S.map(function(r){return r.map(function(v){var al=Math.min(1,Math.abs(v)/3);var c=v>=0?"14,124,134":"201,138,10";return '<div class="cell" style="background:rgba('+c+","+(al*.85).toFixed(2)+')">'+v.toFixed(1)+"</div>"}).join("")}).join("");
+var o=Array(d).fill(0);
+if(t>0){var q=Q[t-1].map(phi),den=0;for(var i=0;i<d;i++)den+=q[i]*z[i];
+for(var j=0;j<d;j++){for(var i=0;i<d;i++)o[j]+=q[i]*S[i][j];o[j]/=den}}
+$("out").innerHTML=o.map(function(v){var h=Math.min(34,Math.abs(v)*18);return '<div class="vb">'+(v>=0?'<i style="height:'+h+'px;background:var(--teal);margin-top:'+(34-h)+'px"></i><div style="height:34px"></div>':'<div style="height:34px"></div><i style="height:'+h+'px;background:var(--amber);border-radius:0 0 4px 4px"></i>')+v.toFixed(2)+"</div>"}).join("");
+$("note").textContent=t==0?"S 目前全为 0：笔记本是空白的。点击按钮开始写入。":"已写入 "+t+" 个 token。第 "+t+" 步：写入「"+toks[t-1]+"」的 φ(k)vᵀ，再用它的 q 读取。S 仍然只有 16 格。";
+$("nx").disabled=t>=toks.length;
+}
+$("nx").onclick=function(){var k=K[t].map(phi);for(var i=0;i<d;i++){for(var j=0;j<d;j++)S[i][j]+=k[i]*V[t][j];z[i]+=k[i]}t++;r2()};
+$("rs").onclick=reset;reset();
+
+/* 实验3 */
+var D=8,seed=3,keys,vals;
+function unit(v){var n=Math.sqrt(v.reduce(function(a,b){return a+b*b},0));return v.map(function(x){return x/n})}
+function gen(){var r=mb(seed);keys=[];vals=[];for(var i=0;i<16;i++){keys.push(unit(Array.from({length:D},function(){return gauss(r)})));vals.push(unit(Array.from({length:D},function(){return gauss(r)})))}}
+function mv(S,k){return S.map(function(r){return r.reduce(function(a,x,j){return a+x*k[j]},0)})}
+function cos(a,b){var s=0,na=0,nb=0;for(var i=0;i<a.length;i++){s+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i]}return s/(Math.sqrt(na*nb)+1e-9)}
+function r3(){
+var n=+$("nP").value;$("nPV").textContent=n;
+var A=Array.from({length:D},function(){return Array(D).fill(0)}),B=A.map(function(r){return r.slice()});
+for(var t=0;t<n;t++){var k=keys[t],v=vals[t];
+for(var i=0;i<D;i++)for(var j=0;j<D;j++)A[i][j]+=v[i]*k[j];
+var p=mv(B,k);for(var i=0;i<D;i++)for(var j=0;j<D;j++)B[i][j]+=(v[i]-p[i])*k[j]}
+var h="",s1=0,s2=0;
+for(var t=0;t<n;t++){var a=Math.max(0,cos(mv(A,keys[t]),vals[t])),b=Math.max(0,cos(mv(B,keys[t]),vals[t]));s1+=a;s2+=b;
+h+='<div class="pair"><span class="m">#'+(t+1)+'</span><div class="track"><div class="bar" style="width:'+(a*100).toFixed(0)+'%;background:var(--amber)"></div></div><div class="track"><div class="bar" style="width:'+(b*100).toFixed(0)+'%;background:var(--teal)"></div></div></div>'}
+$("pairs").innerHTML=h;$("m1").textContent=(s1/n).toFixed(2);$("m2").textContent=(s2/n).toFixed(2);
+$("note3").textContent=n<=1?"只存 1 对时没有任何干扰，两种方式都能完美取回。":n<=D?"n ≤ d = 8：Delta 规则可以把所有键值对都取回得很准，加法写入已经开始串扰。":"n 超过 d = 8：纸已经装不下，两种方式都会丢信息，只是 Delta 更倾向保留最近写入的内容。";
+}
+$("nP").addEventListener("input",r3);$("rr").onclick=function(){seed=Math.floor(Math.random()*1e6);gen();r3()};
+gen();r3();
+})();
+</script>
+</body>
+</html>
