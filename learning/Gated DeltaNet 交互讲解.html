@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gated DeltaNet 交互讲解</title>
+<style>
+:root{--bg:#f2f6f8;--panel:#fff;--ink:#12212b;--mute:#5a6c78;--line:#d3dee4;--teal:#0e7c86;--amber:#c98a0a;--rose:#b4415f;--vio:#6b4fbb;--tealbg:rgba(14,124,134,.12);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1a21;--panel:#16252e;--ink:#e6eef2;--mute:#93a7b3;--line:#2a3d48;--teal:#4cc3cd;--amber:#f0b63c;--rose:#ef7f9d;--vio:#a58dff;--tealbg:rgba(76,195,205,.16)}}
+:root[data-theme="dark"]{--bg:#0e1a21;--panel:#16252e;--ink:#e6eef2;--mute:#93a7b3;--line:#2a3d48;--teal:#4cc3cd;--amber:#f0b63c;--rose:#ef7f9d;--vio:#a58dff;--tealbg:rgba(76,195,205,.16)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+main{max-width:780px;margin:0 auto;padding:40px 18px 72px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
+h2{font-size:22px;margin:52px 0 8px}h3{font-size:18px;margin:26px 0 6px}
+p{margin:8px 0}.lead{font-size:18px;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+.mute{color:var(--mute);font-size:14px}
+code,.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ctl{display:grid;grid-template-columns:auto 1fr 46px;gap:10px;align-items:center;margin:6px 0}
+button{font:inherit;font-size:15px;padding:8px 16px;border-radius:999px;border:1px solid var(--teal);background:var(--teal);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--teal)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+input[type=range]{width:100%;accent-color:var(--teal)}
+select{font:inherit;font-size:15px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:600px){.three{grid-template-columns:1fr}}
+.step{border:1px solid var(--line);border-radius:10px;padding:12px;font-size:15px}
+.step b{display:block;margin-bottom:2px}
+.s1{border-top:4px solid var(--amber)}.s2{border-top:4px solid var(--rose)}.s3{border-top:4px solid var(--teal)}
+.mats{display:flex;gap:22px;flex-wrap:wrap;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(4,42px);gap:3px}
+.cell{height:38px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;border:1px solid var(--line)}
+.h{font-size:13px;color:var(--mute);margin-bottom:5px}
+.toks{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tok{padding:4px 10px;border-radius:8px;border:1px solid var(--line);color:var(--mute);font-size:14px}
+.tok.done{background:var(--tealbg);color:var(--ink);border-color:var(--teal)}
+.tok.cur{background:var(--teal);color:var(--bg);border-color:var(--teal);font-weight:600}
+.vec{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.9}
+.br{display:grid;grid-template-columns:130px 1fr 44px;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+@media(max-width:480px){.br{grid-template-columns:96px 1fr 40px;font-size:13px}}
+.track{background:var(--bg);border-radius:6px;overflow:hidden;height:20px}
+.bar{height:20px;min-width:2px;transition:width .25s}
+.sum{border-left:4px solid var(--teal);padding:4px 0 4px 14px;margin:28px 0 0;font-size:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>Gated DeltaNet：<br>整页褪色，再精准擦写</h1>
+<p class="lead">两个旋钮 α 和 β，决定了笔记本怎么管理。拨动它们，看记忆矩阵和检索准确度怎么变。</p>
+
+<h2>一、每个 token 到来时，状态做三件事</h2>
+<div class="card">
+<p class="m" style="font-size:15px;text-align:center">S<sub>t</sub> = α·S<sub>t−1</sub> + β·( v − α·S<sub>t−1</sub>k ) kᵀ</p>
+<div class="three">
+<div class="step s1"><b>① 褪色（α）</b>整张纸统一变淡。α 越小忘得越快，接近 1 就几乎不忘。</div>
+<div class="step s2"><b>② 读旧值</b>用新 key（已做 L2 归一化）查笔记本，读出这个 key 现在对应的内容。</div>
+<div class="step s3"><b>③ 改差量（β）</b>只写“新值 − 旧值”的差，β 控制改多少，β=1 即完全替换。</div>
+</div>
+</div>
+
+<h2>二、实验 1：一步一步看矩阵怎么变</h2>
+<p>d = 4。三把 key（A、B、C）轮流出现，同一把 key 会被反复写入不同的值。</p>
+<div class="card">
+<div class="ctl"><label for="a1">α 褪色</label><input id="a1" class="al" type="range" min="0.3" max="1" step="0.01" value="0.85"><span class="m av"></span></div>
+<div class="ctl"><label for="b1">β 改写</label><input id="b1" class="be" type="range" min="0" max="1" step="0.01" value="1"><span class="m bv"></span></div>
+<div class="toks" id="toks"></div>
+<div class="row"><button id="nx">下一个 token</button><button class="ghost" id="rs">重置</button></div>
+<div class="mats">
+<div><div class="h">S<sub>t−1</sub>（上一步）</div><div class="grid" id="g0"></div></div>
+<div><div class="h">α·S<sub>t−1</sub>（褪色后）</div><div class="grid" id="g1"></div></div>
+<div><div class="h">S<sub>t</sub>（写入后）</div><div class="grid" id="g2"></div></div>
+</div>
+<div class="vec" id="vec"></div>
+<p class="mute">青色为正、黄色为负，颜色越深数值越大。这些数据是固定随机种子生成的演示数据。</p>
+</div>
+<p>试试把 β 拖到 0：此时就退化成只有门控的方案，同一把 key 反复写入时旧值只会变淡，不会被替换，新旧内容混在一起。再试把 α 拖到 1：就是纯 DeltaNet，没有整体清场。</p>
+
+<h2>三、实验 2：四种规则同台比拼</h2>
+<p>同样的数据流，用四种更新规则跑 40 组随机试验，最后用每把 key 去取回“最近一次写入的值”，看相似度（越接近 1 越准）。</p>
+<div class="card">
+<div class="ctl"><label for="a2">α 褪色</label><input id="a2" class="al" type="range" min="0.3" max="1" step="0.01" value="0.85"><span class="m av"></span></div>
+<div class="ctl"><label for="b2">β 改写</label><input id="b2" class="be" type="range" min="0" max="1" step="0.01" value="1"><span class="m bv"></span></div>
+<div class="row" style="margin:8px 0"><label for="md">场景</label>
+<select id="md"><option value="a">同一话题：少数几把 key 反复覆盖</option><option value="b">话题切换：前半段旧话题，后半段新话题</option></select></div>
+<div id="bars"></div>
+<p class="mute" id="note2" style="margin-top:12px"></p>
+</div>
+<p>两个场景各有赢家：<b>反复覆盖同一把 key</b> 时，Delta 的“替换”最管用；<b>话题切换</b>时，门控的“整体清场”能把旧话题的残留冲掉。GDN 同时具备这两种能力，所以在两类场景里都比较稳。</p>
+
+<div class="sum">GDN = 门控（粗粒度地忘）+ Delta 规则（细粒度地改）。两个旋钮都由当前输入决定，模型自己学着判断什么时候该翻页、什么时候该改写。</div>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function mb(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gs(r){return Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(6.2832*r())}
+function unit(v){var n=Math.sqrt(v.reduce(function(a,b){return a+b*b},0))+1e-9;return v.map(function(x){return x/n})}
+function rvec(r,d){return unit(Array.from({length:d},function(){return gs(r)}))}
+function zero(d){return Array.from({length:d},function(){return Array(d).fill(0)})}
+function mv(S,k){return S.map(function(r){return r.reduce(function(a,x,j){return a+x*k[j]},0)})}
+function cos(a,b){var s=0,x=0,y=0;for(var i=0;i<a.length;i++){s+=a[i]*b[i];x+=a[i]*a[i];y+=b[i]*b[i]}return s/(Math.sqrt(x*y)+1e-9)}
+function f(v){return"["+v.map(function(x){return(x>=0?" ":"")+x.toFixed(2)}).join(", ")+"]"}
+var al=.85,be=1;
+/* GDN 一步：返回 {faded,old,diff,next} */
+function gdn(S,k,v,a,b){var d=S.length,F=S.map(function(r){return r.map(function(x){return x*a})});
+var old=mv(F,k),diff=v.map(function(x,i){return b*(x-old[i])});
+var N=F.map(function(r,i){return r.map(function(x,j){return x+diff[i]*k[j]})});
+return{faded:F,old:old,diff:diff,next:N}}
+
+/* 实验1 */
+var D=4,R=mb(21),KS=[0,1,2].map(function(){return rvec(R,D)}),stream=[0,1,0,2,1,0,2,1],names=["A","B","C"];
+var VS=stream.map(function(){return rvec(R,D)}),t=0;
+function cells(S){return S.map(function(r){return r.map(function(v){var c=v>=0?"14,124,134":"201,138,10";return '<div class="cell" style="background:rgba('+c+","+(Math.min(1,Math.abs(v)/1.1)*.85).toFixed(2)+')">'+v.toFixed(2)+"</div>"}).join("")}).join("")}
+function r1(){
+var S=zero(D),last=[null,null,null],info=null,prevS=zero(D),prevV=null;
+for(var i=0;i<t;i++){prevS=S;var k=KS[stream[i]];info=gdn(S,k,VS[i],al,be);prevV=last[stream[i]];last[stream[i]]=VS[i];S=info.next}
+$("toks").innerHTML=stream.map(function(s,i){return '<span class="tok'+(i<t-1?" done":"")+(i==t-1?" cur":"")+'">键 '+names[s]+"</span>"}).join("");
+$("g0").innerHTML=cells(prevS);$("g1").innerHTML=cells(info?info.faded:zero(D));$("g2").innerHTML=cells(S);
+if(!info){$("vec").textContent="点击“下一个 token”开始。S 是空白的。"}
+else{var h="第 "+t+" 步，写入键 "+names[stream[t-1]]+"。<br>褪色后读出的旧值：<b>"+f(info.old)+"</b><br>新值 v：<b>"+f(VS[t-1])+"</b><br>实际写入的差量 β(v−旧值)：<b>"+f(info.diff)+"</b>";
+h+=prevV?"<br>该键上次写入的值：<b>"+f(prevV)+"</b>（对比第一行，看旧内容被替换了多少）":"<br>这把键是第一次出现，旧值接近 0，所以几乎是整个 v 被写入。";
+$("vec").innerHTML=h}
+$("nx").disabled=t>=stream.length}
+$("nx").onclick=function(){t++;r1()};$("rs").onclick=function(){t=0;r1()};
+
+/* 实验2 */
+function trial(seed,mode,a,b){
+var r=mb(seed),d=4,nk=mode=="a"?3:6,K=Array.from({length:nk},function(){return rvec(r,d)}),S={l:zero(d),g:zero(d),d:zero(d),x:zero(d)},last={};
+for(var s=0;s<16;s++){var idx=mode=="a"?Math.floor(r()*3):(s<8?Math.floor(r()*3):3+Math.floor(r()*3)),k=K[idx],v=rvec(r,d);last[idx]=v;
+for(var i=0;i<d;i++)for(var j=0;j<d;j++){S.l[i][j]+=v[i]*k[j];S.g[i][j]=a*S.g[i][j]+v[i]*k[j]}
+var p=mv(S.d,k);for(var i=0;i<d;i++)for(var j=0;j<d;j++)S.d[i][j]+=b*(v[i]-p[i])*k[j];
+S.x=gdn(S.x,k,v,a,b).next}
+var sc={l:0,g:0,d:0,x:0},n=0;
+Object.keys(last).forEach(function(q){q=+q;if(mode=="b"&&q<3)return;n++;["l","g","d","x"].forEach(function(m){sc[m]+=Math.max(0,cos(mv(S[m],K[q]),last[q]))})});
+["l","g","d","x"].forEach(function(m){sc[m]/=n});return sc}
+function r2(){
+var mode=$("md").value,tot={l:0,g:0,d:0,x:0},T=40;
+for(var s=0;s<T;s++){var o=trial(100+s,mode,al,be);for(var m in o)tot[m]+=o[m]/T}
+var rows=[["l","线性（只累加）","var(--vio)"],["g","仅门控（α）","var(--amber)"],["d","仅 Delta（β）","var(--rose)"],["x","GDN（α+β）","var(--teal)"]];
+$("bars").innerHTML=rows.map(function(r){return '<div class="br"><span>'+r[1]+'</span><div class="track"><div class="bar" style="width:'+(tot[r[0]]*100).toFixed(0)+"%;background:"+r[2]+'"></div></div><b class="m">'+tot[r[0]].toFixed(2)+"</b></div>"}).join("");
+$("note2").textContent=mode=="a"?"3 把 key 在 d = 4 的空间里反复覆盖 16 次。线性方案把所有旧值叠在一起，最难取回最新值；带 Delta 的两种方案能把旧值替换掉。":"前 8 步写旧话题，后 8 步写新话题，只考核新话题的 3 把 key。门控把旧话题冲淡，对新内容的干扰就小；纯 Delta 没有整体清场，旧话题的残留还会在矩阵里。"}
+function all(){r1();r2()}
+function sync(cls,fn){var e=document.getElementsByClassName(cls);Array.prototype.forEach.call(e,function(x){x.addEventListener("input",function(){var v=+x.value;Array.prototype.forEach.call(e,function(y){y.value=v});fn(v);lab();all()})})}
+function lab(){Array.prototype.forEach.call(document.getElementsByClassName("av"),function(e){e.textContent=al.toFixed(2)});Array.prototype.forEach.call(document.getElementsByClassName("bv"),function(e){e.textContent=be.toFixed(2)})}
+sync("al",function(v){al=v});sync("be",function(v){be=v});
+$("md").addEventListener("change",r2);
+lab();all();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>线性注意力 · 交互图解</title><style>
+:root{color-scheme:light dark;--page:#f4f3ee;--background:#fffefa;--ink:#202e2a;--muted:#edf1eb;--muted-foreground:#50655c;--accent:#145e4c;--viz-series-1:#178367;--border:#c8d3ca;--font-size-base:16px}
+@media(prefers-color-scheme:dark){:root{--page:#16201d;--background:#1e2c27;--ink:#ecf1e9;--muted:#2a3b33;--muted-foreground:#b2c4b7;--accent:#91daba;--viz-series-1:#67c59e;--border:#485e52}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.65 "Inter",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(920px,100%);margin:auto;padding:clamp(22px,5vw,60px) clamp(16px,3vw,28px) 52px}
+header{border-top:4px solid var(--accent);padding-top:18px;margin-bottom:23px}h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4.2vw,48px);line-height:1.24;font-weight:650;letter-spacing:-.035em}h2{font-size:clamp(20px,2.5vw,26px);line-height:1.4}header p,.guide,article p{margin-top:.65em}header p{max-width:46em}
+#la-shop{background:var(--background);border:1px solid var(--border);border-radius:16px;padding:clamp(14px,3vw,28px);box-shadow:0 3px 12px color-mix(in srgb,var(--ink) 5%,transparent)}
+.viz-row{display:flex;flex-wrap:wrap;gap:7px}.btn{font:inherit;line-height:1.3;border:1px solid var(--border);padding:.52em .8em;border-radius:8px;color:var(--ink);background:transparent;cursor:pointer}.btn:hover{background:var(--muted)}.btn[aria-pressed=true]{background:var(--ink);color:var(--background);border-color:var(--ink)}
+.btn:focus-visible,.form-range:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--viz-series-1);outline-offset:3px}
+.text-small{font-size:.83rem}.text-muted{color:var(--muted-foreground)}.tabular-nums,.text-end{font-variant-numeric:tabular-nums}.text-end{text-align:right}.form-range{width:100%;height:24px;margin:0;accent-color:var(--viz-series-1)}output{margin-left:.5em;color:var(--accent);font-family:ui-monospace,monospace;font-size:.91em}
+.table{width:100%;border-collapse:collapse;text-align:left}.table td,.table th{padding:6px 3px;border-bottom:1px solid var(--border)}.la-caption{font-variant-numeric:tabular-nums}
+#la-read-title{font-weight:600;color:var(--accent)}#la-shop .la-state figcaption{font-weight:600}
+.guide{padding:.8em 0;line-height:1.7}.guide strong{color:var(--accent)}article{margin-top:20px}article p{max-width:49em}
+.math{padding:.7em 1em;border-left:3px solid var(--viz-series-1);background:var(--background);font-family:ui-monospace,"PingFang SC",monospace;font-size:clamp(.9rem,2.3vw,1.1rem);overflow-wrap:anywhere}.math sub,.math sup{font-size:.75em}a{color:var(--accent);text-underline-offset:3px}footer{margin-top:24px;color:var(--muted-foreground);font-size:.86rem}noscript{display:block;padding:12px}
+@media(max-width:500px){.btn{min-height:44px}#la-shop .la-matrices{display:flex;flex-direction:column;align-items:stretch;padding-block:4px;gap:2px}#la-shop .la-equal{display:block}#la-shop .la-state:last-child figcaption::before{content:none}.table{font-size:.86rem}}
+</style></head><body>
+<main>
+<header>
+<h1>线性注意力</h1>
+<p>如果用户看过一千件商品，每次查询都要重新给这一千件商品打分吗？用四件商品做个实验，看哪些信息可以在查询到来之前算好。</p>
+</header>
+<noscript>请在浏览器中启用 JavaScript，以操作下面的图解。</noscript>
+<section id="la-shop" lang="zh-CN" aria-label="商品历史的线性注意力实验">
+  <h2>从商品历史里读出什么？</h2>
+  <div class="la-block">
+    <div class="text-small text-muted">历史读到哪一件</div>
+    <div class="viz-row" id="la-steps" role="group" aria-label="选择历史前缀的最后一件商品">
+      <button class="btn" type="button" data-step="1">1 · 跑鞋</button>
+      <button class="btn" type="button" data-step="2">2 · 耳机</button>
+      <button class="btn" type="button" data-step="3" aria-pressed="true">3 · 球鞋</button>
+      <button class="btn" type="button" data-step="4">4 · 运动手表</button>
+    </div>
+  </div>
+  <div class="la-block">
+    <label for="la-query" class="form-label">查询偏好 <output for="la-query" id="la-qval" class="tabular-nums"></output></label>
+    <input class="form-range" id="la-query" type="range" min="0" max="100" step="5" value="0" aria-label="查询的数码偏好占比">
+    <div class="la-ends text-small text-muted"><span>运动</span><span>数码</span></div>
+  </div>
+  <div class="la-block">
+    <div class="viz-row" id="la-modes" role="group" aria-label="选择计算顺序">
+      <button class="btn" data-mode="direct" type="button">逐件打分</button>
+      <button class="btn" data-mode="state" aria-pressed="true" type="button">读取累计状态</button>
+    </div>
+    <div id="la-store">
+      <div class="la-matrices" id="la-matrices" aria-label="上一步状态加本次写入等于当前状态"></div>
+      <div class="la-caption text-small text-muted" id="la-key"></div>
+    </div>
+    <div id="la-explicit" hidden>
+      <table class="table table-sm la-weights">
+        <thead><tr><th>商品</th><th class="text-end">匹配分</th><th>归一化权重</th><th class="text-end">V（元，克）</th></tr></thead>
+        <tbody id="la-items"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="la-result" aria-live="polite" aria-atomic="true">
+    <span id="la-read-title">读出结果</span>
+    <div class="la-readout tabular-nums" id="la-result"></div>
+  </div>
+</section>
+<style>
+#la-shop {display:grid;gap:var(--font-size-base);container-type:inline-size}
+#la-shop .la-block {display:grid;gap:calc(var(--font-size-base)*.4)}
+#la-shop .la-ends {display:flex;justify-content:space-between}
+#la-shop .la-matrices {display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:calc(var(--font-size-base)*.5);padding-block:var(--font-size-base)}
+#la-shop .la-state {margin:0;min-width:0}
+#la-shop .la-state figcaption {font-weight:500;margin-bottom:calc(var(--font-size-base)*.48)}
+#la-shop .la-state table {width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed}
+#la-shop .la-state th {font-weight:400;color:var(--muted-foreground);text-align:center}
+#la-shop .la-state td {padding:calc(var(--font-size-base)*.25) 0;text-align:center;background:var(--muted)}
+#la-shop .la-state .la-written {background:color-mix(in srgb,var(--viz-series-1) 19%,var(--background))}
+#la-shop .la-op {color:var(--muted-foreground);text-align:center}
+#la-shop .la-caption {margin-bottom:calc(var(--font-size-base)*.4)}
+#la-shop .la-result {display:flex;flex-wrap:wrap;align-items:baseline;gap:calc(var(--font-size-base)*.8);padding-top:calc(var(--font-size-base)*.7);border-top:1px solid var(--border)}
+#la-shop .la-readout {display:flex;gap:var(--font-size-base);flex-wrap:wrap;font-weight:500}
+#la-shop .la-weights th {font-weight:500}
+#la-shop .la-weights td {vertical-align:middle}
+#la-shop .la-weight {display:flex;align-items:center;gap:calc(var(--font-size-base)*.4)}
+#la-shop .la-track {flex:1;max-width:10em;height:.6em;background:var(--muted);min-width:1em}
+#la-shop .la-track i {display:block;height:100%;background:var(--viz-series-1);transition:width .18s}
+@media(prefers-reduced-motion:reduce){#la-shop .la-track i {transition:none}}
+@container(max-width:600px){
+  #la-shop .la-matrices {grid-template-columns:1fr auto 1fr;gap:calc(var(--font-size-base)*.45)}
+  #la-shop .la-equal {display:none}
+  #la-shop .la-state:last-child {grid-column:1/-1}
+  #la-shop .la-state:last-child figcaption::before {content:"= "}
+  #la-shop .la-track {display:none}
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('la-shop');
+  const get = selector => root.querySelector(selector);
+  const goods = [
+    {name:'跑鞋', key:[1,0], value:[400,300]},
+    {name:'耳机', key:[0,1], value:[200,100]},
+    {name:'球鞋', key:[1,0], value:[600,200]},
+    {name:'运动手表', key:[1,1], value:[800,100]}
+  ];
+  const defaults = {step:3, mix:0, mode:'state'};
+  const state = {...defaults};
+  const pretty = number => Number(number.toFixed(2)).toString();
+  const zero = () => [[0,0,0],[0,0,0]];
+  const write = item => item.key.map(k => [k * item.value[0], k * item.value[1], k]);
+  const add = (a,b) => a.map((row,i) => row.map((v,j) => v + b[i][j]));
+  function matrix(title, data, increments) {
+    const rows = data.map((row,i) => '<tr><th scope="row">' + ['运动','数码'][i] + '</th>' +
+      row.map((v,j) => '<td class="' + (increments && increments[i][j] > 0 ? 'la-written' : '') + '">' + v + '</td>').join('') + '</tr>').join('');
+    return '<figure class="la-state"><figcaption>' + title + '</figcaption><table class="text-small tabular-nums" aria-label="' + title +
+      '"><thead><tr><th scope="col">特征</th><th scope="col">价格</th><th scope="col">重量</th><th scope="col">计数</th></tr></thead><tbody>' + rows + '</tbody></table></figure>';
+  }
+  function render() {
+    const items = goods.slice(0,state.step);
+    const item = items[items.length - 1];
+    const p = state.mix / 100;
+    const q = [1-p,p];
+    const before = items.slice(0,-1).reduce((acc,g) => add(acc,write(g)),zero());
+    const delta = write(item);
+    const after = add(before,delta);
+    const fromState = after[0].map((v,i) => q[0]*v + q[1]*after[1][i]);
+    const scores = items.map(g => q[0]*g.key[0] + q[1]*g.key[1]);
+    const total = scores.reduce((a,b) => a+b,0);
+    const direct = [0,1].map(j => items.reduce((a,g,i) => a + scores[i]*g.value[j],0));
+    const grouped = state.mode === 'state';
+    root.querySelectorAll('[data-step]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.step) === state.step)));
+    root.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
+    get('#la-query').value = String(state.mix);
+    get('#la-query').setAttribute('aria-valuetext', '运动 '+(100-state.mix)+'%，数码 '+state.mix+'%');
+    get('#la-qval').textContent = 'φ(q) = ['+q.map(pretty).join(', ')+']';
+    get('#la-store').hidden = !grouped;
+    get('#la-explicit').hidden = grouped;
+    get('#la-matrices').innerHTML = matrix('上一步',before,null) + '<span class="la-op" aria-hidden="true">+</span>' +
+      matrix('写入'+item.name,delta,delta) + '<span class="la-op la-equal" aria-hidden="true">=</span>' + matrix('当前状态',after,delta);
+    get('#la-key').textContent = item.name+' · φ(k) = ['+item.key.join(', ')+'] · V = ['+item.value[0]+' 元, '+item.value[1]+' 克]';
+    get('#la-items').innerHTML = items.map((g,i) => {
+      const percent = total ? scores[i] / total * 100 : 0;
+      return '<tr><td>'+g.name+'</td><td class="text-end">'+pretty(scores[i])+'</td><td><div class="la-weight tabular-nums"><span>'+
+        (total ? pretty(percent)+'%' : '—')+'</span><span class="la-track" aria-hidden="true"><i style="width:'+percent+'%"></i></span></div></td><td class="text-end">'+g.value.join('，')+'</td></tr>';
+    }).join('');
+    const numbers = grouped ? fromState : [...direct,total];
+    const d = numbers[2];
+    get('#la-result').innerHTML = d ? ['元','克'].map((unit,i) => '<span>'+pretty(numbers[i])+' ÷ '+pretty(d)+' = '+pretty(numbers[i]/d)+' '+unit+'</span>').join('') :
+      '<span>匹配分总和为 0，归一化无定义</span>';
+  }
+  get('#la-steps').addEventListener('click',e => {
+    const button=e.target.closest('[data-step]');
+    if(button){state.step=Number(button.dataset.step);render();}
+  });
+  get('#la-modes').addEventListener('click',e => {
+    const button=e.target.closest('[data-mode]');
+    if(button){state.mode=button.dataset.mode;render();}
+  });
+  get('#la-query').addEventListener('input',e => {state.mix=Number(e.target.value);render();});
+  render();
+})();
+</script>
+
+<p class="guide"><strong>动手试试</strong>　把滑块留在「运动」，依次点击「2 · 耳机」和「3 · 球鞋」，观察运动这一行。然后保持第三步，拖动滑块，看哪些数会变化。切到「逐件打分」，核对两种算法的输出。</p>
+<article>
+<h2>为什么可以先累计？</h2>
+<p>这个例子用两个特征标记「运动」和「数码」。球鞋的 key 是 [1, 0]，它把 600 元、200 克写进运动行，计数加 1。运动手表的 key 是 [1, 1]，所以两行各收到一次写入。真实模型里的特征可以是连续值，相应的「计数」也可以是小数。</p>
+<p>记映射后的查询和键为 q′ 和 k′，商品的值向量为 v。把每件商品的相似度乘以它的 v 再求和，可以利用分配律把 q′ 提到求和外面。</p>
+<p class="math" aria-label="逐件打分与预先累计的分子等价">∑<sub>j</sub> (q′<sup>⊤</sup>k′<sub>j</sub>) v<sub>j</sub><sup>⊤</sup>　=　q′<sup>⊤</sup> (∑<sub>j</sub> k′<sub>j</sub> v<sub>j</sub><sup>⊤</sup>)</p>
+<p>图里的「价格、重量」两列组成矩阵 S，「计数」列就是向量 z。查询用自己的偏好对各行加权，最后除以总匹配分。比如读到第三件且只关注运动时，跑鞋和球鞋各占一半，输出是 500 元、250 克。</p>
+<p class="math">S = ∑<sub>j</sub> k′<sub>j</sub> v<sub>j</sub><sup>⊤</sup>　　 z = ∑<sub>j</sub> k′<sub>j</sub><br>输出 = (q′<sup>⊤</sup> S) / (q′<sup>⊤</sup> z)</p>
+<p>对每个新位置做因果注意力时，一件件重算匹配分，一共要算 1 + 2 + … + N 次匹配。累计法在每个位置只做一次定长状态更新和一次读取。特征维度和值维度固定时，总计算量就随 N 线性增长。两种计算顺序的等价性针对同一个特征内积核；标准 softmax attention 的指数运算不能直接这样移进求和。</p>
+</article>
+<footer>原论文 · Katharopoulos 等，ICML 2020　<a href="https://arxiv.org/abs/2006.16236" target="_blank" rel="noopener noreferrer">Transformers are RNNs</a></footer>
+</main>
+</body></html>
