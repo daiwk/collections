@@ -44,6 +44,10 @@ rm -rf ../daiwk_llm_pdfs/*
 mv ./pdfs/* ~/Downloads/同步空间/daiwk_llm_pdfs/
 rm -rf ./pdfs
 
+python3 gen_learning.py
+
+git add ./learning
+
 git add ./assets
 git add posts
 git add gen_pdfs.sh

@@ -17,5 +17,6 @@
 * [4.llm\_note](4.llm_note.md)
 * [5.llm\_agentic](5.llm_agentic.md)
 * [6.llm\_math](6.llm_math.md)
+* [7.learning](7.learning.md)
 * [8.int-ml](8.int-ml.md)
 * [9.collections](9.collections.md)
