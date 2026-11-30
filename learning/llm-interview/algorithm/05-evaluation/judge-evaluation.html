@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="把位置偏差注入一个裁判，再用换位盲评观察分歧。">
-  <title>LLM-as-a-Judge 与成对对照 · 大模型面试实验室</title>
+  <meta name="description" content="让模型当裁判，怎样知道它有没有偏心？ 模型裁判的胜率需要同时报告判分规则和偏差检查。">
+  <title>LLM-as-a-Judge 与成对对照 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-05-evaluation">评测、检索与多模态</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-05-evaluation">评测、检索与多模态</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>LLM-as-a-Judge 与成对对照</h1>
-      <p>把位置偏差注入一个裁判，再用换位盲评观察分歧。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>LLM-as-a-Judge 与成对对照</h1><p class="lead">让模型当裁判，怎样知道它有没有偏心？ 模型裁判的胜率需要同时报告判分规则和偏差检查。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>让模型当裁判，怎样知道它有没有偏心？</h2><p>作文评审可能受到署名、顺序和篇幅影响，模型裁判也会如此。一个回答写得更长或摆在前面，可能获得额外好感。成对评测先固定同一问题，再让裁判比较两个匿名回答，并交换左右顺序复评。最终还要用人工抽检和不同切片检验，明确“赢”是否真的符合产品目标。</p>
+      <div class="everyday-example"><p>同一对回答先把 A 放左边，再把 A 放右边。若两次都选 A，结果较稳定。若总选左边，就存在位置偏好。下面调整偏置和回答质量，观察表面胜率与真实质量差异的关系。</p></div>
+      <p class="takeaway">模型裁判的胜率需要同时报告判分规则和偏差检查。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>让模型当裁判，怎样知道它有没有偏心的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先写评判标准</strong><span>明确事实性、帮助程度、简洁和格式等权重，并准备人工校准样本。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>匿名交换顺序</strong><span>把模型名称隐藏，对同一回答对互换左右位置进行复评。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>抽检与分层统计</strong><span>看裁判是否稳定，并按语言、长度和难度检查与人工意见的差异。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先写评判标准</h3><p>固定任务集、上下文与生成预算，将 A/B 输出送给裁判盲评。随机化或交换顺序，分域报告胜、平、负和不一致。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></div><div class="step-detail" id="visual-detail-1"><h3>匿名交换顺序</h3><p>位置、冗长、风格、自偏好与任务难度会改变裁判判断。采用可核验 rubric、校准集、人审复核和多裁判对照。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></div><div class="step-detail" id="visual-detail-2"><h3>抽检与分层统计</h3><p>计分可给平局半分。A 在同一道题的两次顺序评分相关，因此 bootstrap 或显著性检验按题目抽样，并记录分歧处理。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widehat w=\frac{W+\frac12D}{N},\qquad\Delta_{\mathrm{position}}=w_{A,\mathrm{left}}-w_{A,\mathrm{right}}">\widehat w=\frac{W+\frac12D}{N},\qquad\Delta_{\mathrm{position}}=w_{A,\mathrm{left}}-w_{A,\mathrm{right}}</div></div>
+          <dl class="symbol-list"><div><dt>W</dt><dd>A 获胜的题数</dd></div><div><dt>D</dt><dd>平局数</dd></div><div><dt>N</dt><dd>评测总题数</dd></div><div><dt>w_A,left、w_A,right</dt><dd>A 在左右位置时的胜率</dd></div></dl><p>模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>100 题中 A 赢 55 题，平 10 题。</li><li>平局折半后，胜率为 (55+5)/100=60%。</li><li>若 A 放左边时 70%、放右边时 50%，位置差为 20 个百分点。</li></ol><p class="worked-conclusion">模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>八道合成题有固定的 A/B 质量差。控制裁判的位置偏差和视为平局的阈值，互换顺序后不一致的题记为平局。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>同一对回答先把 A 放左边，再把 A 放右边。若两次都选 A，结果较稳定。若总选左边，就存在位置偏好。下面调整偏置和回答质量，观察表面胜率与真实质量差异的关系。 八道合成题有固定的 A/B 质量差。控制裁判的位置偏差和视为平局的阈值，互换顺序后不一致的题记为平局。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">偏好首位 b</label><output for="control-0" data-unit="" aria-hidden="true">0.5</output></div>
             <input id="control-0" name="bias" type="range" min="0" max="1.5" step="0.05" value="0.5">
@@ -45,21 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">裁判平局阈值</label><output for="control-1" data-unit="" aria-hidden="true">0.1</output></div>
             <input id="control-1" name="tie" type="range" min="0" max="0.5" step="0.05" value="0.1">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将偏差从 0 加到 1，查看哪类质量差更容易出现分歧。</li><li>调大平局阈值，对比平局数和换位分歧数。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>将偏差从 0 加到 1，查看哪类质量差更容易出现分歧。</li><li>调大平局阈值，对比平局数和换位分歧数。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>成对实验</h3><p>固定任务集、上下文与生成预算，将 A/B 输出送给裁判盲评。随机化或交换顺序，分域报告胜、平、负和不一致。</p></div><div><h3>裁判偏差</h3><p>位置、冗长、风格、自偏好与任务难度会改变裁判判断。采用可核验 rubric、校准集、人审复核和多裁判对照。</p></div><div><h3>统计单位</h3><p>计分可给平局半分。A 在同一道题的两次顺序评分相关，因此 bootstrap 或显著性检验按题目抽样，并记录分歧处理。</p></div></div><pre class="formula" aria-label="计算公式">win_score = (wins + 0.5 × ties) / total
-示例裁判分数 Δ = (quality_A − quality_B) + (A先展示 ? b : −b)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>先写评判标准</h3><p>明确事实性、帮助程度、简洁和格式等权重，并准备人工校准样本。 固定任务集、上下文与生成预算，将 A/B 输出送给裁判盲评。随机化或交换顺序，分域报告胜、平、负和不一致。</p></section><section><h3>匿名交换顺序</h3><p>把模型名称隐藏，对同一回答对互换左右位置进行复评。 位置、冗长、风格、自偏好与任务难度会改变裁判判断。采用可核验 rubric、校准集、人审复核和多裁判对照。</p></section><section><h3>抽检与分层统计</h3><p>看裁判是否稳定，并按语言、长度和难度检查与人工意见的差异。 计分可给平局半分。A 在同一道题的两次顺序评分相关，因此 bootstrap 或显著性检验按题目抽样，并记录分歧处理。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把模型名称交给裁判，会引入品牌或自偏好。</li><li>只报一个平均胜率，遗漏评测分歧和关键场景退化。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>裁判模型越强，结果就绝对可靠吗？</summary><p>更强模型仍可能受位置、格式和自身风格影响。应通过人工标注样本测一致性，并对严重错误建立专门复核规则，尤其注意难题和少数语言。</p></details><details><summary>产品升级胜率 55% 就能上线吗？</summary><p>还要看样本量、不确定区间、关键场景回归与延迟成本。可以提前规定主指标和切片门槛，再用固定请求集比较，避免只挑有利题目。</p></details><details><summary>怎样减少长度偏差？</summary><p>在评分规则中明确冗余的代价，分析同质量不同长度样本，并按长度分层报告。简单截断答案可能伤害完整性，需使用符合真实体验的评测设计。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>A 先、B 先各评一次，该如何计算置信区间？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 只保留 A 获胜项</label><label><input type="radio" name="quiz-1" value="1"> 以题为单位处理相关观测</label><label><input type="radio" name="quiz-1" value="2"> 视为完全独立样本</label></div>
@@ -71,18 +82,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 字符编码</label><label><input type="radio" name="quiz-2" value="1"> 位置偏差</label><label><input type="radio" name="quiz-2" value="2"> 训练卡数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>同一对答案换位后结论变化，需检验裁判位置偏好。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎么验证裁判对新任务靠谱？</summary><p>准备分难度、领域、答案长度的小型人工金标，估计一致性，交换答案顺序并复核分歧，再报告裁判无法可靠判断的题型。</p></details><details><summary>怎么比较两个模型总分差 1% 的意义？</summary><p>基于同题成对差计算置信区间，报告题目样本量和分域表现，必要时重复采样并检查高影响题。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="retrieval-rag.html">检索增强与 RRF 排名融合</a></li><li><a href="../../practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener noreferrer">MT-Bench 与 Chatbot Arena 的裁判偏差分析</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></div><div><span>下一篇</span><a href="multimodal-patches.html">视觉 Token、投影与多模态预算</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎么验证裁判对新任务靠谱？</summary><p>准备分难度、领域、答案长度的小型人工金标，估计一致性，交换答案顺序并复核分歧，再报告裁判无法可靠判断的题型。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></details><details><summary>怎么比较两个模型总分差 1% 的意义？</summary><p>基于同题成对差计算置信区间，报告题目样本量和分域表现，必要时重复采样并检查高影响题。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="retrieval-rag.html">检索增强与 RRF 排名融合</a></li><li><a href="../../practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener noreferrer">MT-Bench 与 Chatbot Arena 的裁判偏差分析</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></div><div><span>下一篇</span><a href="multimodal-patches.html">视觉 Token、投影与多模态预算</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const deltas=[-1.35,-0.9,-0.5,-0.12,0.25,0.45,0.7,1.1];
 const judge=x=>x>p.tie?"A":x < -p.tie?"B":"平";
 const rows=deltas.map((d,i)=>{
@@ -93,8 +99,6 @@ const percent=i=>fmt(100*rows.reduce((s,row)=>s+(row[i]==="A"?1:row[i]==="平"?0
 const disagreements=rows.filter(r=>r[2]!==r[3]).length;
 return {metrics:[["仅 A 先展示的 A 得分",percent(2)],["换位一致性规则下的 A 得分",percent(4)],["换位分歧数",disagreements+" / "+deltas.length]],
   table:{headers:["题目","真实质量差 A−B","A 先展示","B 先展示","合并判定"],rows}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

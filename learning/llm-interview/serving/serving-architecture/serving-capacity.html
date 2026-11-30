@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="把业务到达速率换成两段 token/s 和 Decode KV，给出分池的初始副本数。">
-  <title>容量规划 · RPS、token/s 与 KV 并发 · 大模型面试实验室</title>
+  <meta name="description" content="容量规划把请求量转换为 token 工作量和活跃 KV，再按最紧约束与故障余量配卡。">
+  <title>容量规划 · RPS、token/s 与 KV 并发 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-architecture">服务架构、路由与容量</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-architecture">服务架构、路由与容量</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>容量规划 · RPS、token/s 与 KV 并发</h1>
-      <p>把业务到达速率换成两段 token/s 和 Decode KV，给出分池的初始副本数。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>容量规划 · RPS、token/s 与 KV 并发</h1><p class="lead">容量规划把请求量转换为 token 工作量和活跃 KV，再按最紧约束与故障余量配卡。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道到达率与服务时间 · 理解并发数会占用缓存</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>每天一百万次请求，到底需要多少张 GPU？</h2><p>只看请求数，就像只看餐厅来了多少桌，却不问每桌点几道菜、坐多久。推理容量应分别看输入 token、输出 token、活跃生成时间和 KV 占用。到达率乘平均停留时间，可估稳态活跃请求数，再据此估缓存。最终设备数要同时满足计算、显存、延迟和故障余量，真实长度分布与突发会让平均预算偏离高峰。</p>
+      <div class="everyday-example"><p>每秒到达 20 个请求，每条平均生成 5 秒，稳态约有 100 条活跃流。若每条平均驻留 4000 token、每 token KV 为 128 KiB，仅逻辑 KV 就约 48.8 GiB，需要与每副本可用缓存和分片布局比较。</p></div>
+      <p class="takeaway">容量规划把请求量转换为 token 工作量和活跃 KV，再按最紧约束与故障余量配卡。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>从流量走到设备预算</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>按 token 算工作</strong><span>输入长度决定 Prefill 需求，输出长度决定持续生成的工作量。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>估活跃与缓存</strong><span>到达率乘平均生成停留时间，得到平均活跃数，再估每流驻留状态。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>取最大需求</strong><span>计算、缓存和网络分别换算副本数，取约束最大值并加冗余。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>按 token 算工作</h3><p>20 req/s、每条输出 200 token，就需平均 4000 输出 token/s。单池速率必须在对应长度、并发与延迟目标下实测。</p></div><div class="step-detail" id="visual-detail-1"><h3>估活跃与缓存</h3><p>停留更久的长请求在任一时刻出现概率更高，所以活跃流的长度分布可能比入场请求更长。平均乘积只是起点。</p></div><div class="step-detail" id="visual-detail-2"><h3>取最大需求</h3><p>还需预留滚动更新、故障与突发空间。容量刚好覆盖平均到达时，任何波动都可能变成队列，不能据此承诺 P99 延迟。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="N_{\mathrm{live}}\approx\lambda\mathbb E[T],\qquad M_{\mathrm{KV}}\approx N_{\mathrm{live}}\mathbb E[L]b_{kv}">N_{\mathrm{live}}\approx\lambda\mathbb E[T],\qquad M_{\mathrm{KV}}\approx N_{\mathrm{live}}\mathbb E[L]b_{kv}</div></div>
+          <dl class="symbol-list"><div><dt>Nlive</dt><dd>稳态平均活跃请求数</dd></div><div><dt>λ</dt><dd>进入服务的到达率，请求每秒</dd></div><div><dt>E[T]</dt><dd>平均生成服务停留秒数</dd></div><div><dt>E[L]</dt><dd>活跃流平均驻留 token 数</dd></div><div><dt>bkv</dt><dd>每 token 逻辑 KV 字节数</dd></div><div><dt>MKV</dt><dd>平均逻辑 KV 字节数</dd></div></dl><p>Little 定律将平均到达和停留时间连接到在系统中的平均数量。再乘活跃流平均历史与每 token 字节，得到缓存数量级。需要稳定时间窗和一致服务边界，长度与停留相关时应直接用 trace 求总量与分位数。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>20 req/s×5 秒=100 条平均活跃流。</li><li>100×4000×128 KiB≈48.8 GiB 逻辑 KV。</li><li>若一个副本实际可用 KV 为 24 GiB，平均容量已需至少 3 份等效空间，再检查计算与冗余。</li></ol><p class="worked-conclusion">平均容量能验数量级，达标副本数必须通过真实到达和长度分布压测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>教学用独立 P/D 池。每个 P 副本有效 16000 输入 token/s，每个 D 副本有效 2000 输出 token/s 且 KV 24 GiB。工作量与内存只用 75%，固定 128 KiB/token，假设请求等长、无前缀命中。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学用独立 P/D 池。每个 P 副本有效 16000 输入 token/s，每个 D 副本有效 2000 输出 token/s 且 KV 24 GiB。工作量与内存只用 75%，固定 128 KiB/token，假设请求等长、无前缀命中。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">到达率</label><output for="control-0" data-unit="请求/s" aria-hidden="true">12 请求/s</output></div>
             <input id="control-0" name="rps" type="range" min="1" max="100" step="1" value="12">
@@ -53,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">Decode 每个间隔</label><output for="control-3" data-unit="ms" aria-hidden="true">25 ms</output></div>
             <input id="control-3" name="itl" type="range" min="5" max="100" step="5" value="25">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>延长输出并抬高 ITL，观察 KV 约束如何超过 D 池算力。</li><li>保持输出长度，增大 prompt，判断 P 与 D 两池哪一条约束在改变。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>延长输出并抬高 ITL，观察 KV 约束如何超过 D 池算力。</li><li>保持输出长度，增大 prompt，判断 P 与 D 两池哪一条约束在改变。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>用工作量代替请求数</h3><p>不同输入和输出长度对 Prefill、Decode 的负载不同。估算分别使用每秒有效输入 token 与生成 token，再用实测下的单池速率和 SLO 做校准。</p></div><div><h3>活跃流与 KV</h3><p>Little 定律给出稳态平均在服务数等于到达率乘平均停留时间。每条活跃流的 KV 随生成增长，容量设计还需考虑并发峰值和长度相关性。</p></div><div><h3>成本瓶颈</h3><p>计算、显存和网络都可能限制容量。最终副本数取相应约束的最大值，并补上失败、滚动更新与到达波动的预算。</p></div></div><pre class="formula" aria-label="计算公式">N_live ≈ λ × E[T_decode]；KV_live ≈ N_live × E[resident tokens] × bytes_KV/token</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>用工作量代替请求数</h3><p>先把业务量翻译成模型实际做的工作。 不同输入和输出长度对 Prefill、Decode 的负载不同。估算分别使用每秒有效输入 token 与生成 token，再用实测下的单池速率和 SLO 做校准。</p></section><section><h3>活跃流与 KV</h3><p>平均在服务量与停留时间相连。 Little 定律给出稳态平均在服务数等于到达率乘平均停留时间。每条活跃流的 KV 随生成增长，容量设计还需考虑并发峰值和长度相关性。</p></section><section><h3>成本瓶颈</h3><p>容量承诺还要经受尾部、突发与故障。 计算、显存和网络都可能限制容量。最终副本数取相应约束的最大值，并补上失败、滚动更新与到达波动的预算。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>用 RPS 直接横向比较不同长度负载，会混淆工作量。</li><li>把输入样本平均长度当活跃流平均长度，可能低估驻留。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>并发和每秒请求数有何区别？</summary><p>每秒请求数描述进入速度，并发描述同一时刻仍在服务的数量。请求越慢，同样到达率下同时活跃的请求越多，缓存与排队压力也更大。</p></details><details><summary>预算里要给多少冗余？</summary><p>取决于故障域、上线流程、突发幅度和延迟目标。应明确一台或一个节点失效时仍需承接多少达标流量，再用实际压测确定余量，而非统一加一个固定百分比。</p></details><details><summary>平均历史为何可能低估峰值？</summary><p>长请求驻留更久，活跃池会偏向长流，且输入与输出长度可能相关。需要从真实 trace 模拟缓存随时间变化，并保留尾部和突发场景。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>同样 10 RPS，长 prompt 和短 prompt 会给出同一 Prefill 容量吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 会，只看请求数</label><label><input type="radio" name="quiz-1" value="1"> 不会，输入 token/s 和工作形状可能不同</label><label><input type="radio" name="quiz-1" value="2"> 会，只看输出采样温度</label></div>
@@ -78,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 长度和停留相关、并发尖峰、页舍入和故障都影响峰值</label><label><input type="radio" name="quiz-2" value="1"> 因为 KV 只存输出 token</label><label><input type="radio" name="quiz-2" value="2"> 因为 Little 定律只适用 GPU 高精度运算</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>长请求通常驻留更久并占用更多 KV，要用流量重放和极端分位确认。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何从压测反推出一个模型的可服务容量？</summary><p>按真实长度和到达分布做开环递增压测。对各流量类找同时满足 TTFT、TPOT/ITL、可用率和错误预算的最大 RPS，再预留故障或滚动更新容量。</p></details><details><summary>何时应将长上下文请求单独分池？</summary><p>当它们在负载上和主流显著不同，造成严重干扰或需要不同精度/并行配置，并且隔离收益大于专池利用率下降与扩容成本时。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="../serving-operations/serving-goodput.html">SLO Goodput 与开环压测</a></li><li><a href="serving-autoscaling.html">推理自动扩容与冷启动预算</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-cache-routing.html">KV-aware 路由与热点控制</a></div><div><span>下一篇</span><a href="serving-autoscaling.html">推理自动扩容与冷启动预算</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何从压测反推出一个模型的可服务容量？</summary><p>按真实长度和到达分布做开环递增压测。对各流量类找同时满足 TTFT、TPOT/ITL、可用率和错误预算的最大 RPS，再预留故障或滚动更新容量。</p></details><details><summary>何时应将长上下文请求单独分池？</summary><p>当它们在负载上和主流显著不同，造成严重干扰或需要不同精度/并行配置，并且隔离收益大于专池利用率下降与扩容成本时。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="../serving-operations/serving-goodput.html">SLO Goodput 与开环压测</a></li><li><a href="serving-autoscaling.html">推理自动扩容与冷启动预算</a></li><li><a href="../../foundations/product-decisions/foundation-cost.html">质量、延迟与费用 · 怎样算一次任务的成本</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-cache-routing.html">KV-aware 路由与热点控制</a></div><div><span>下一篇</span><a href="serving-autoscaling.html">推理自动扩容与冷启动预算</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const inRate = p.rps*p.prompt;
 const outRate = p.rps*(p.output-1);
 const active = p.rps*(p.output-1)*p.itl/1000;
@@ -99,8 +106,6 @@ const dReplicas = Math.max(Math.ceil(outRate/(2000*0.75)),Math.ceil(kvGiB/(24*0.
 return {metrics:[['Prefill 副本（初估）',pReplicas],['Decode 副本（初估）',dReplicas],['稳态活跃 Decode 流',fmt(active,1)]],
   table:{headers:['预算','总需求','单副本规划容量','对应副本'],rows:[['输入速率',fmt(inRate,0)+' token/s','12000 token/s',pReplicas],['Decode 输出速率',fmt(outRate,0)+' token/s','1500 token/s',Math.ceil(outRate/1500)],['Decode KV',fmt(kvGiB)+' GiB','18 GiB',Math.ceil(kvGiB/18)]]},
   note:'首 token 算在 Prefill。表用平均值和展开后的请求确定性长度做初估，未纳入队列非线性、缓存共享、网络与机架失效。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

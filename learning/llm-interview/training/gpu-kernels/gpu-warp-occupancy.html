@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从寄存器、共享内存和线程上限估算 SM 的驻留并行度。">
-  <title>Warp、SM 与 Occupancy · 大模型面试实验室</title>
+  <meta name="description" content="Occupancy 描述可驻留线程组的比例，要结合就绪线程和资源消耗判断性能。">
+  <title>Warp、SM 与 Occupancy · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Warp、SM 与 Occupancy</h1>
-      <p>从寄存器、共享内存和线程上限估算 SM 的驻留并行度。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>Warp、SM 与 Occupancy</h1><p class="lead">Occupancy 描述可驻留线程组的比例，要结合就绪线程和资源消耗判断性能。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道线程可以同时执行 · 知道寄存器和共享内存也是有限资源</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>GPU 上的线程越多，程序就越快吗？</h2><p>一个 GPU 的计算单元像有许多候诊位置的诊室。某组线程等待数据时，调度器可以改为执行另一组已经就绪的线程。NVIDIA 把 32 个线程编成一个 warp。一个 SM 能同时容纳多少 warp，又受寄存器、共享内存和线程数限制。Occupancy 描述这些候诊位置坐了多少人，帮助理解能否隐藏等待。位置坐满以后，访存冲突和指令依赖仍会让任务慢下来。</p>
+      <div class="everyday-example"><p>同一个 kernel 每个线程要占 128 个寄存器，可能只能在 SM 放下少数 block。把寄存器降到 64 后能多放几组线程，但如果编译器把溢出的临时值写进显存，等待反而可能更多。</p></div>
+      <p class="takeaway">Occupancy 描述可驻留线程组的比例，要结合就绪线程和资源消耗判断性能。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一个 SM 怎样安排线程组</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先编成组</strong><span>一个 block 有 256 个线程，按 32 个线程一组，共得到 8 个 warp。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>检查座位</strong><span>如果线程数上限允许 8 个 block，但寄存器只够 2 个，就只能驻留 2 个。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>轮换执行</strong><span>2 个 block 提供 16 个 warp，与该 SM 的 warp 容量比较即可计算占用率。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先编成组</h3><p>一个 block 只能整体放到一个 SM。线程在逻辑上分成 warp，硬件从满足依赖的 warp 发射指令，等待数据的 warp 暂时让出机会。</p></div><div class="step-detail" id="visual-detail-1"><h3>检查座位</h3><p>寄存器和共享内存由驻留 block 分摊。实际硬件还有分配粒度和分区限制，因此手算结果是帮助理解的估计，精确值应查看编译器与硬件工具。</p></div><div class="step-detail" id="visual-detail-2"><h3>轮换执行</h3><p>驻留不等于就绪。若 16 个 warp 都依赖同一次慢访存，调度器仍无事可做。需同时观察可发射 warp、访存等待与指令依赖。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="W_b=\left\lceil\frac{T_b}{32}\right\rceil,\qquad O=\frac{n_b W_b}{W_{\mathrm{SM}}}">W_b=\left\lceil\frac{T_b}{32}\right\rceil,\qquad O=\frac{n_b W_b}{W_{\mathrm{SM}}}</div></div>
+          <dl class="symbol-list"><div><dt>Wb</dt><dd>每个 block 所需 warp 数</dd></div><div><dt>Tb</dt><dd>每个 block 的线程数</dd></div><div><dt>nb</dt><dd>资源约束下每个 SM 可驻留的 block 数</dd></div><div><dt>WSM</dt><dd>每个 SM 的最大驻留 warp 数</dd></div><div><dt>O</dt><dd>occupancy，占用率</dd></div></dl><p>先把一个 block 的线程数向上换算成 warp，再乘可同时驻留的 block 数。除以硬件给出的 warp 上限，就得到占用率。这里的可驻留数量必须同时满足线程、寄存器和共享内存约束，不能只看一个资源。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>256 个线程组成 8 个 warp。</li><li>若寄存器只允许每个 SM 驻留 2 个 block，就有 16 个驻留 warp。</li><li>如果硬件上限为 64 个 warp，占用率为 16÷64=25%。</li></ol><p class="worked-conclusion">25% 说明可用来隐藏等待的线程组较少，是否值得提高仍取决于当前瓶颈和提高占用率所付出的代价。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>使用虚拟 SM 的 2048 线程、64 warp、65536 个 32-bit 寄存器、96 KiB 共享内存和 16 个 block 上限。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>使用虚拟 SM 的 2048 线程、64 warp、65536 个 32-bit 寄存器、96 KiB 共享内存和 16 个 block 上限。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">每 block 线程数</label><output for="control-0" data-unit="" aria-hidden="true">256</output></div>
             <input id="control-0" name="threads" type="range" min="32" max="1024" step="32" value="256">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">每 block 共享内存</label><output for="control-2" data-unit="KiB" aria-hidden="true">24 KiB</output></div>
             <input id="control-2" name="shared" type="range" min="0" max="96" step="4" value="24">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>默认组中哪两项资源同时达到最紧限制？</li><li>将每线程寄存器减到 32，再降低共享内存，比较哪个调整能提高并行度。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>默认组中哪两项资源同时达到最紧限制？</li><li>将每线程寄存器减到 32，再降低共享内存，比较哪个调整能提高并行度。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>调度单位</h3><p>CUDA block 驻留在一个 SM 上，block 中的线程按 warp 编组。NVIDIA CUDA warp 有 32 个线程。warp 调度器从可发射的 warp 中发射指令。</p></div><div><h3>驻留上限</h3><p>同一 SM 的活跃 block 数受线程、warp、寄存器、共享内存和 block 个数限制。硬件还对资源分配粒度和分区施加约束。</p></div><div><h3>延迟隐藏</h3><p>Occupancy 是活跃 warp 数占可驻留 warp 上限的比率。同时查看 eligible warps、寄存器 spill 和瓶颈。更高的占用率可能用计算重复或更少复用换来。</p></div></div><pre class="formula" aria-label="计算公式">W_block = ⌈T / 32⌉，blocks ≤ min(线程限制, warp 限制, 寄存器限制, shared 限制, block 限制)，occupancy = blocks × W_block / W_SM</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>调度单位</h3><p>从线程组怎样轮换来理解调度。 CUDA block 驻留在一个 SM 上，block 中的线程按 warp 编组。NVIDIA CUDA warp 有 32 个线程。warp 调度器从可发射的 warp 中发射指令。</p></section><section><h3>驻留上限</h3><p>每个驻留 block 都需要一份有限资源。 同一 SM 的活跃 block 数受线程、warp、寄存器、共享内存和 block 个数限制。硬件还对资源分配粒度和分区施加约束。</p></section><section><h3>延迟隐藏</h3><p>占用率只描述容量使用情况，还要看线程是否准备好执行。 Occupancy 是活跃 warp 数占可驻留 warp 上限的比率。同时查看 eligible warps、寄存器 spill 和瓶颈。更高的占用率可能用计算重复或更少复用换来。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只追求 100% 占用率，会忽略寄存器复用和指令并行度。</li><li>把驻留 warp 数当成正在执行的 warp 数，会误读硬件指标。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>warp 可以理解成什么？</summary><p>它是硬件调度线程时的一组执行伙伴。常见 NVIDIA CUDA warp 包含 32 个线程，各线程处理自己的数据，但共享指令发射过程。理解这一组如何访问数据有助于解释合并访存。</p></details><details><summary>产品为什么要关心线程配置？</summary><p>它影响同一张卡的实际吞吐和成本。产品侧可以要求基准涵盖常见 batch 与长度，不必直接选线程数，但应让工程优化以延迟和成本目标验收。</p></details><details><summary>提高占用率有什么代价？</summary><p>可能缩小 tile、降低数据复用或增加寄存器溢出。优化应同时对比执行时间、有效就绪 warp、寄存器使用和实际显存流量，确认新增线程确实减少了等待。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>固定 256 线程和 64 个寄存器/线程。只看 65536 个寄存器的预算，最多驻留几个 block？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 2 个</label><label><input type="radio" name="quiz-1" value="1"> 8 个</label><label><input type="radio" name="quiz-1" value="2"> 4 个</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> warp 变成 16 线程</label><label><input type="radio" name="quiz-2" value="1"> 寄存器 spill 增加，可能带来额外访存</label><label><input type="radio" name="quiz-2" value="2"> 每个 SM 的物理寄存器减少</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>编译器可能将部分值溢出到 local memory，读写可能经缓存并触及 HBM。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>Occupancy 只有 50%，你会怎么验证影响？</summary><p>先看 active 和 eligible warp、stall 分类与 DRAM/计算单元利用率。试一个更小的 block 或降低寄存器压力，比较实测时间与数值一致性。</p></details><details><summary>分支发散的成本是什么？</summary><p>同一 warp 的 lane 选择不同分支时，会出现部分 lane 在某些路径处于屏蔽状态。可通过增大同路径数据聚集减轻发散，另需衡量重排成本。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li><li><a href="gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-roofline.html">Roofline 与算术强度</a></div><div><span>下一篇</span><a href="gpu-memory-coalescing.html">Coalescing 与 Bank Conflict</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>Occupancy 只有 50%，你会怎么验证影响？</summary><p>先看 active 和 eligible warp、stall 分类与 DRAM/计算单元利用率。试一个更小的 block 或降低寄存器压力，比较实测时间与数值一致性。</p></details><details><summary>分支发散的成本是什么？</summary><p>同一 warp 的 lane 选择不同分支时，会出现部分 lane 在某些路径处于屏蔽状态。可通过增大同路径数据聚集减轻发散，另需衡量重排成本。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li><li><a href="gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-roofline.html">Roofline 与算术强度</a></div><div><span>下一篇</span><a href="gpu-memory-coalescing.html">Coalescing 与 Bank Conflict</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const warps = Math.ceil(p.threads / 32);
 const ceilings = [["线程", Math.floor(2048 / p.threads)], ["warp", Math.floor(64 / warps)],
   ["寄存器", Math.floor(65536 / (p.threads * p.registers))],
@@ -97,8 +104,6 @@ return {
   table: {headers: ["单项资源限制", "最多驻留 block"], rows: ceilings},
   note: blocks ? "估算忽略分配粒度、SM 分区和全局 grid 大小。" : "所选资源组合超出虚拟 SM 的单个 block 寄存器预算。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

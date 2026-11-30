@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="改变单轮 Prefill token 预算，观察首 token 与在途流式请求卡顿的权衡。">
-  <title>Chunked Prefill 与 Decode 干扰 · 大模型面试实验室</title>
+  <meta name="description" content="Chunked Prefill 把长输入处理拆成多轮，控制对正在生成请求的单次干扰。">
+  <title>Chunked Prefill 与 Decode 干扰 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Chunked Prefill 与 Decode 干扰</h1>
-      <p>改变单轮 Prefill token 预算，观察首 token 与在途流式请求卡顿的权衡。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>Chunked Prefill 与 Decode 干扰</h1><p class="lead">Chunked Prefill 把长输入处理拆成多轮，控制对正在生成请求的单次干扰。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解 Prefill 与 Decode · 知道长任务会阻塞后面的短任务</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>新来一篇长文档，为什么正在回答的人突然卡顿？</h2><p>如果把很长输入一次全部排进 GPU，当前轮可能占用很久，其他正在生成的请求就等不到下一个 token。切块 Prefill 像让长任务分几次使用工作台，每完成一块，就给在途 Decode 一个推进机会。块小能限制单次停顿，却增加调度和分块开销，也可能让这篇长文档的首 token 更晚出现，需要按用户体验折中。</p>
+      <div class="everyday-example"><p>一个 8192 token prompt，Prefill 有效速率假设 100000 token/s。整段一次至少占约 82 毫秒。切成 1024 token 后，每块约 10 毫秒，块之间能安排 Decode，但总共要调度 8 块。</p></div>
+      <p class="takeaway">Chunked Prefill 把长输入处理拆成多轮，控制对正在生成请求的单次干扰。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>长输入分块穿插输出</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>处理第一块</strong><span>先为长 prompt 前 1024 token 建立 KV，保留它们供后续块查询。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>给 Decode 一轮</strong><span>在下个 Prefill 块开始前，推进已在输出的请求。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>继续后续块</strong><span>重复处理直到读完整篇 prompt，再产生该请求首个输出。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>处理第一块</h3><p>后继块依赖前面已建立的历史，所以这些块必须按因果顺序处理。切块改变调度粒度，不能把原本依赖前文的块随意独立计算。</p></div><div class="step-detail" id="visual-detail-1"><h3>给 Decode 一轮</h3><p>这使长输入占用被分散，减少一次连续等待。实际引擎也可能将不同阶段混排，单轮 token 预算应体现延迟目标和算子效率。</p></div><div class="step-detail" id="visual-detail-2"><h3>继续后续块</h3><p>块太小会多次启动、降低矩阵效率，并延长长请求完成 Prefill 的日历时间。块大小要按输入分布和在途流压力调节。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="n=\left\lceil\frac{T}{c}\right\rceil,\qquad t_{\mathrm{block}}\approx\frac{c}{R}+a">n=\left\lceil\frac{T}{c}\right\rceil,\qquad t_{\mathrm{block}}\approx\frac{c}{R}+a</div></div>
+          <dl class="symbol-list"><div><dt>n</dt><dd>Prefill 块数</dd></div><div><dt>T</dt><dd>prompt token 总数</dd></div><div><dt>c</dt><dd>每块 token 数</dd></div><div><dt>R</dt><dd>假定有效 Prefill token/s</dd></div><div><dt>a</dt><dd>每块固定调度与启动耗时</dd></div><div><dt>tblock</dt><dd>简化单块耗时</dd></div></dl><p>prompt 除块长向上取整得到调度次数，单块时间近似为处理 token 的时间加固定开销。块长减少，单次阻塞变短，次数和固定成本增加。真实速率还随形状和历史长度变化，公式适合说明取舍。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>8192÷1024=8 块。</li><li>假设速率 100000 token/s，单块计算约 10.24 毫秒。</li><li>若每块固定开销 0.2 毫秒，8 块共增加约 1.6 毫秒固定开销，还未计穿插 Decode 的等待。</li></ol><p class="worked-conclusion">应同时观察长请求 TTFT 与在途流 ITL，才能判断块长是否适合。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>用串行教学模型比较。一轮先处理 3 ms 的 Decode，再做 0.25 ms 固定开销与每 token 0.005 ms 的 Prefill。每一个合并轮结束时发出 Decode token，最后一轮结束后发出新请求首 token。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用串行教学模型比较。一轮先处理 3 ms 的 Decode，再做 0.25 ms 固定开销与每 token 0.005 ms 的 Prefill。每一个合并轮结束时发出 Decode token，最后一轮结束后发出新请求首 token。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">新请求的 prompt</label><output for="control-0" data-unit="token" aria-hidden="true">4096 token</output></div>
             <input id="control-0" name="prompt" type="range" min="256" max="32768" step="256" value="4096">
@@ -45,20 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">每轮 Prefill 上限</label><output for="control-1" data-unit="token" aria-hidden="true">512 token</output></div>
             <input id="control-1" name="chunk" type="range" min="128" max="4096" step="128" value="512">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把 chunk 从 4096 降到 512，比较两个延迟指标的变化方向。</li><li>固定较小的 chunk 后增加 prompt，检查在途最大 ITL 与新请求 TTFT 的差别。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把 chunk 从 4096 降到 512，比较两个延迟指标的变化方向。</li><li>固定较小的 chunk 后增加 prompt，检查在途最大 ITL 与新请求 TTFT 的差别。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>大段 Prefill 干扰</h3><p>长输入通常集中消耗较多算力。若一轮排入整个 prompt，在途请求等待当前轮结束后才得到下一个 token，ITL 会出现尖峰。</p></div><div><h3>切块的调度</h3><p>把 prompt 按可用 token 预算切成块，块之间可推进 Decode。后继块需要已有块的 KV 以满足因果依赖。</p></div><div><h3>两种成本</h3><p>更小的块限制单轮停顿，可能增加调度次数和构建部分请求的总时间。过长的块会重新制造尾延迟。</p></div></div><pre class="formula" aria-label="计算公式">chunks = ceil(prompt / chunk)；chunk stall ≈ tokens_chunk / R_prefill + a</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>大段 Prefill 干扰</h3><p>把长任务占用拆成可调度的小片。 长输入通常集中消耗较多算力。若一轮排入整个 prompt，在途请求等待当前轮结束后才得到下一个 token，ITL 会出现尖峰。</p></section><section><h3>切块的调度</h3><p>保持前后块的历史依赖。 把 prompt 按可用 token 预算切成块，块之间可推进 Decode。后继块需要已有块的 KV 以满足因果依赖。</p></section><section><h3>两种成本</h3><p>小块有更多固定成本，需双向看体验。 更小的块限制单轮停顿，可能增加调度次数和构建部分请求的总时间。过长的块会重新制造尾延迟。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>后块使用错误的位置 ID，会让分块与完整执行不一致。</li><li>只报告在途卡顿改善而忽略长请求 TTFT，会隐藏取舍。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>切块会丢掉前面的内容吗？</summary><p>正确实现保留前块 KV，后块在因果约束下访问它们。改变的是运行时排队与分块，而非自动缩短上下文，仍需处理位置与掩码一致性。</p></details><details><summary>块大小该按什么目标选？</summary><p>交互场景通常关心在途流的卡顿和新请求首 token，离线场景更关注吞吐。可以用不同负载下的两类分位数与成本曲线选择，而非只固定一个经验值。</p></details><details><summary>为什么更小块的总 Prefill 反而更慢？</summary><p>多次调度、启动、边界处理和较小矩阵都会降低效率，穿插其他请求也增加日历等待。应区分 GPU 纯计算耗时和请求从入队到首 token 的时间。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>Chunked prefill 直接改善的是哪种干扰？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 多个模型版本的词表冲突</label><label><input type="radio" name="quiz-1" value="1"> 长 prompt 抢占一整个很长的 GPU 迭代</label><label><input type="radio" name="quiz-1" value="2"> 缓存分配中 K/V 的 dtype 不同</label></div>
@@ -70,26 +82,19 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 对 TTFT 和 ITL 都总是更好</label><label><input type="radio" name="quiz-2" value="1"> 只有当不做 Decode 时才总更好</label><label><input type="radio" name="quiz-2" value="2"> 存在折中，轮次与固定开销会上升</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>较小的 chunk 通常降低单轮停顿，同时可能增加新请求的首 token 时间。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么把 max batched tokens 设得很大可能让 ITL 恶化？</summary><p>一轮容纳的 prompt token 更多，即使整体 throughput 变好，活跃流仍需等更长的一轮结束。分长度与负载测 p95/p99。</p></details><details><summary>Chunked Prefill 与 P/D 分离怎样选？</summary><p>先通过同机切块验证干扰是否可控。若严格 ITL、阶段容量不匹配或隔离要求主导，再估算分离新增的传输与调度开销。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></li><li><a href="../serving-architecture/serving-pd-disaggregation.html">Prefill/Decode 分离与 KV 传输</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/agrawal" target="_blank" rel="noopener noreferrer">Sarathi-Serve 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/configuration/optimization/" target="_blank" rel="noopener noreferrer">vLLM 优化说明</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></div><div><span>下一篇</span><a href="serving-kv-preemption.html">KV 压力、抢占与恢复</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么把 max batched tokens 设得很大可能让 ITL 恶化？</summary><p>一轮容纳的 prompt token 更多，即使整体 throughput 变好，活跃流仍需等更长的一轮结束。分长度与负载测 p95/p99。</p></details><details><summary>Chunked Prefill 与 P/D 分离怎样选？</summary><p>先通过同机切块验证干扰是否可控。若严格 ITL、阶段容量不匹配或隔离要求主导，再估算分离新增的传输与调度开销。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></li><li><a href="../serving-architecture/serving-pd-disaggregation.html">Prefill/Decode 分离与 KV 传输</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/agrawal" target="_blank" rel="noopener noreferrer">Sarathi-Serve 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/configuration/optimization/" target="_blank" rel="noopener noreferrer">vLLM 优化说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></div><div><span>下一篇</span><a href="serving-kv-preemption.html">KV 压力、抢占与恢复</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const chunks = Math.ceil(p.prompt/p.chunk);
 const step = 3 + 0.25 + Math.min(p.prompt,p.chunk)*0.005;
 const unchunked = 3 + 0.25 + p.prompt*0.005;
 const ttft = 3.25*chunks + p.prompt*0.005;
 return {metrics:[['分块轮数',chunks],['在途流的最大 ITL',fmt(step)+' ms'],['新请求 TTFT',fmt(ttft)+' ms']], bars:{title:'同一输入的两个延迟指标',unit:'ms',items:[['整段 Prefill · 在途 ITL',unchunked],['切块 Prefill · 在途 ITL',step],['整段 Prefill · 新请求 TTFT',unchunked],['切块 Prefill · 新请求 TTFT',ttft]]},
   note:'真实 fused batch 的耗时取决于两类 token 的并行与硬件利用率，需要用实际延迟曲线选预算。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

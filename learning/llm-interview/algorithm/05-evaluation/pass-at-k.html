@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用有限候选的组合数计算 pass@k，区分选择器的实测质量。">
-  <title>Pass@k、Best-of-N 与推理采样 · 大模型面试实验室</title>
+  <meta name="description" content="试十次总有一次成功，和一次就能答对差多少？ Pass@k 表示候选集合里出现成功答案的机会。">
+  <title>Pass@k、Best-of-N 与推理采样 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-05-evaluation">评测、检索与多模态</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-05-evaluation">评测、检索与多模态</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Pass@k、Best-of-N 与推理采样</h1>
-      <p>用有限候选的组合数计算 pass@k，区分选择器的实测质量。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>Pass@k、Best-of-N 与推理采样</h1><p class="lead">试十次总有一次成功，和一次就能答对差多少？ Pass@k 表示候选集合里出现成功答案的机会。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>试十次总有一次成功，和一次就能答对差多少？</h2><p>编程考试允许交十份程序，只要其中一份通过就算成功，会比一次作答宽松。Pass@k 衡量一组候选中至少一条成功的概率，它需要外部判定成功，也不自动解决怎样挑出正确答案。常用估计量根据总采样数与成功数，计算随机取 k 条时全部失败的比例，再用 1 减去它。</p>
+      <div class="everyday-example"><p>对一道题采样 10 次，3 次通过。随机取 2 次都失败的组合有 C(7,2)=21 种，总组合 C(10,2)=45 种，因此估计 Pass@2=1−21/45≈53.3%。下面对比单次准确率与多次试验的区别。</p></div>
+      <p class="takeaway">Pass@k 表示候选集合里出现成功答案的机会。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>试十次总有一次成功，和一次就能答对差多少的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>固定题目采样</strong><span>对每道题用相同解码与预算生成多条候选，记录总数和成功数。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>算全失败组合</strong><span>计算随机选 k 条时都没过测试的组合比例。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>分清挑选结果</strong><span>候选中存在正确答案，与系统最终提交正确答案分别统计。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>固定题目采样</h3><p>对一道题采样 n 条答案，其中 c 条通过。在这 n 条里选 k 条至少有一个通过的比例为 1−C(n−c,k)/C(n,k)。多题各自计算再平均。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></div><div class="step-detail" id="visual-detail-1"><h3>算全失败组合</h3><p>pass@k 把正确性当作已知，衡量正确候选覆盖。best-of-k 用实际 verifier 或投票选一个结果，质量受候选集和排序能力共同影响。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></div><div class="step-detail" id="visual-detail-2"><h3>分清挑选结果</h3><p>报告样本数、采样温度、输出预算、超时、执行和判题口径。重复采样相关时，独立假设公式可能误判增加预算的收益。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widehat{\operatorname{pass@}k}=1-\frac{\binom{n-c}{k}}{\binom nk},\qquad \operatorname{Pr}(\ge1\ \mathrm{success})=1-(1-p)^k">\widehat{\operatorname{pass@}k}=1-\frac{\binom{n-c}{k}}{\binom nk},\qquad \operatorname{Pr}(\ge1\ \mathrm{success})=1-(1-p)^k</div></div>
+          <dl class="symbol-list"><div><dt>n</dt><dd>对该题生成的候选总数</dd></div><div><dt>c</dt><dd>其中通过判定的数量</dd></div><div><dt>k</dt><dd>随机抽取的候选数，满足 k≤n</dd></div><div><dt>p</dt><dd>独立同分布假设下的单次成功概率</dd></div></dl><p>Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>10 个候选中有 3 个成功，7 个失败。</li><li>抽 2 个共有 45 组，双失败共有 21 组。</li><li>估计 Pass@2 约为 53.3%。</li></ol><p class="worked-conclusion">Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>模拟一道题已经获得 20 条候选，改变命中数 c 和候选预算 k。并列展示用 c/n 代入独立公式的近似。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>对一道题采样 10 次，3 次通过。随机取 2 次都失败的组合有 C(7,2)=21 种，总组合 C(10,2)=45 种，因此估计 Pass@2=1−21/45≈53.3%。下面对比单次准确率与多次试验的区别。 模拟一道题已经获得 20 条候选，改变命中数 c 和候选预算 k。并列展示用 c/n 代入独立公式的近似。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">已通过的候选 c</label><output for="control-0" data-unit="" aria-hidden="true">4</output></div>
             <input id="control-0" name="correct" type="range" min="0" max="20" step="1" value="4">
@@ -45,21 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">抽取的候选 k</label><output for="control-1" data-unit="" aria-hidden="true">5</output></div>
             <input id="control-1" name="k" type="range" min="1" max="20" step="1" value="5">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定 c=4，比较 k=1、k=5、k=20 三个位置。</li><li>设 c=0，检查增加推理预算在这批历史候选上能否创造正确解。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>固定 c=4，比较 k=1、k=5、k=20 三个位置。</li><li>设 c=0，检查增加推理预算在这批历史候选上能否创造正确解。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>指标定义</h3><p>对一道题采样 n 条答案，其中 c 条通过。在这 n 条里选 k 条至少有一个通过的比例为 1−C(n−c,k)/C(n,k)。多题各自计算再平均。</p></div><div><h3>选择器区别</h3><p>pass@k 把正确性当作已知，衡量正确候选覆盖。best-of-k 用实际 verifier 或投票选一个结果，质量受候选集和排序能力共同影响。</p></div><div><h3>公平比较</h3><p>报告样本数、采样温度、输出预算、超时、执行和判题口径。重复采样相关时，独立假设公式可能误判增加预算的收益。</p></div></div><pre class="formula" aria-label="计算公式">pass@k 估计 = 1 − C(n−c,k)/C(n,k), n≥k
-已知独立每次命中率 p 时，P(至少一次命中)=1−(1−p)ᵏ</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>固定题目采样</h3><p>对每道题用相同解码与预算生成多条候选，记录总数和成功数。 对一道题采样 n 条答案，其中 c 条通过。在这 n 条里选 k 条至少有一个通过的比例为 1−C(n−c,k)/C(n,k)。多题各自计算再平均。</p></section><section><h3>算全失败组合</h3><p>计算随机选 k 条时都没过测试的组合比例。 pass@k 把正确性当作已知，衡量正确候选覆盖。best-of-k 用实际 verifier 或投票选一个结果，质量受候选集和排序能力共同影响。</p></section><section><h3>分清挑选结果</h3><p>候选中存在正确答案，与系统最终提交正确答案分别统计。 报告样本数、采样温度、输出预算、超时、执行和判题口径。重复采样相关时，独立假设公式可能误判增加预算的收益。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>将 Pass@k 当作没有验证器时的最终答案正确率。</li><li>采样数 n 小于 k 时仍机械使用组合估计。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>Pass@10 高，就代表用户第一次提问很准吗？</summary><p>它说明十个候选中出现成功答案的机会。用户若只得到一条回答，还要看单次表现或真实选择器的结果，二者在成本和体验上有明显差别。</p></details><details><summary>产品能一直增加采样次数吗？</summary><p>采样越多会增加 token、费用和等待时间，而且候选可能高度相似。应比较预算下的最终提交成功率，同时验证测试器或选择器是否足够可靠。</p></details><details><summary>公式为什么用组合数？</summary><p>它把已经得到的 n 条候选看成一个有限集合，计算不放回抽 k 条全失败的概率。直接用独立公式代入成功比例与这一估计量并不完全相同。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>单题 n=20，c=5，pass@1 的估计值是多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 5%</label><label><input type="radio" name="quiz-1" value="1"> 25%</label><label><input type="radio" name="quiz-1" value="2"> 75%</label></div>
@@ -71,18 +82,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 一样</label><label><input type="radio" name="quiz-2" value="1"> 取决于实际选择器能否选中正确候选</label><label><input type="radio" name="quiz-2" value="2"> 一定比它更高</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>oracle 覆盖率代表候选集中有正确解的潜力，需要单独度量实际选择结果。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>pass@k 怎样用于推理预算决策？</summary><p>同时测不同 k 下的 pass@k、验证器后准确率、生成 token 成本和超时。用同一题集和采样设置形成收益曲线。</p></details><details><summary>pass@k 省略输出截断失败会怎样？</summary><p>若从 n 移除截断或超时结果，会改变采样口径并可能高估成功率。部署预算对照应明确将相关失败计入。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../04-posttraining/grpo.html">GRPO 与可验证奖励</a></li><li><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../06-decoding/test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener noreferrer">Evaluating Large Language Models Trained on Code</a></li><li><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../04-posttraining/distillation.html">知识蒸馏与温度</a></div><div><span>下一篇</span><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>pass@k 怎样用于推理预算决策？</summary><p>同时测不同 k 下的 pass@k、验证器后准确率、生成 token 成本和超时。用同一题集和采样设置形成收益曲线。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></details><details><summary>pass@k 省略输出截断失败会怎样？</summary><p>若从 n 移除截断或超时结果，会改变采样口径并可能高估成功率。部署预算对照应明确将相关失败计入。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../04-posttraining/grpo.html">GRPO 与可验证奖励</a></li><li><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../06-decoding/test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener noreferrer">Evaluating Large Language Models Trained on Code</a></li><li><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../04-posttraining/distillation.html">知识蒸馏与温度</a></div><div><span>下一篇</span><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const n=20,c=p.correct;
 const exact=k=>{
   let failures=1;
@@ -94,8 +100,6 @@ const percentage=x=>fmt(100*x,2)+"%";
 const budgets=[...new Set([1,2,4,8,12,16,20,p.k])].sort((a,b)=>a-b);
 return {metrics:[["当前 k 的 pass@k 估计",percentage(exact(p.k))],["单样本通过率",percentage(c/n)]],
   table:{headers:["k","无放回估计","代入 c/n 的独立公式"],rows:budgets.map(k=>[k,percentage(exact(k)),percentage(approx(k))])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   const filters = document.querySelector(".filters");
   const search = document.getElementById("search");
   const trackFilter = document.getElementById("track-filter");
-  const priorityFilter = document.getElementById("priority-filter");
+  const levelFilter = document.getElementById("level-filter");
   const count = document.getElementById("catalog-count");
   const empty = document.getElementById("no-results");
   const tracks = Array.from(document.querySelectorAll("[data-track]"), (track) => ({
@@ -14,8 +14,8 @@
       node: section,
       rows: Array.from(section.querySelectorAll(".lesson-row"), (row) => ({
         node: row,
-        priority: row.dataset.priority,
-        text: (section.querySelector("h3").textContent + " " + row.textContent).toLowerCase()
+        level: row.dataset.level,
+        text: (track.querySelector("h2").textContent + " " + section.querySelector("h3").textContent + " " + row.textContent).toLowerCase()
       }))
     }))
   }));
@@ -29,8 +29,8 @@
       for (const section of track.sections) {
         let sectionCount = 0;
         for (const row of section.rows) {
-          const inPriority = !priorityFilter.value || priorityFilter.value === row.priority;
-          const matches = inTrack && inPriority && tokens.every((token) => row.text.includes(token));
+          const inLevel = !levelFilter.value || levelFilter.value === row.level;
+          const matches = inTrack && inLevel && tokens.every((token) => row.text.includes(token));
           row.node.hidden = !matches;
           if (matches) sectionCount++;
         }
@@ -47,7 +47,7 @@
   function clearFilters() {
     search.value = "";
     trackFilter.value = "";
-    priorityFilter.value = "";
+    levelFilter.value = "";
     applyFilters();
   }
 
@@ -63,7 +63,7 @@
   count.hidden = false;
   search.addEventListener("input", applyFilters);
   trackFilter.addEventListener("change", applyFilters);
-  priorityFilter.addEventListener("change", applyFilters);
+  levelFilter.addEventListener("change", applyFilters);
   document.getElementById("clear-filters").addEventListener("click", () => {
     clearFilters();
     search.focus();

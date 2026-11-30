@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="核算不同 sharding 阶段的常驻状态，并观察参数聚合峰值。">
-  <title>ZeRO 与 FSDP：模型状态分片 · 大模型面试实验室</title>
+  <meta name="description" content="ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。">
+  <title>ZeRO 与 FSDP：模型状态分片 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-distributed-training">分布式训练</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-distributed-training">分布式训练</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>ZeRO 与 FSDP：模型状态分片</h1>
-      <p>核算不同 sharding 阶段的常驻状态，并观察参数聚合峰值。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>ZeRO 与 FSDP：模型状态分片</h1><p class="lead">ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道训练还要保存梯度和优化器状态 · 理解复制与切片的区别</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>四张卡为什么每张都要保存完整的训练账本？</h2><p>训练除了模型权重，还要保存梯度、优化器的历史统计，有时还有高精度主权重。每张卡都复制这些账本，很快就放不下。ZeRO 逐步把账本分给不同设备，FSDP 也通过模型状态分片节省显存。用到某一层时临时把需要的参数凑齐，算完再释放完整副本。它把长期驻留的压力转化为临时峰值与更多通信。</p>
+      <div class="everyday-example"><p>一个 10 亿参数模型若每参数训练状态合计 16 字节，完整副本约 16 GB。8 卡理想完全分片后常驻每卡约 2 GB，但执行某层时还要额外装入该层完整参数，并留出激活和通信空间。</p></div>
+      <p class="takeaway">ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一层计算前后，参数住在哪里</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>平时各存一份</strong><span>八张卡各保留完整状态的八分之一，减少长期重复副本。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>用前临时收齐</strong><span>某层即将执行时，相关 rank 用 AllGather 凑齐所需参数。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>算完恢复分片</strong><span>前向后可重分片，反向再收齐并将归约后的梯度分发给各卡。</span>
+          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>平时各存一份</h3><p>ZeRO-1 先切优化器状态，ZeRO-2 再切梯度，ZeRO-3 还切参数。不同阶段节省范围不同，选择时要看当前是哪类状态占用最大。</p></div><div class="step-detail" id="visual-detail-1"><h3>用前临时收齐</h3><p>收齐粒度可能是一个模块或一组模块。更大的粒度减少通信启动次数，却增加临时参数峰值，预取下一层还可能同时保留两组参数。</p></div><div class="step-detail" id="visual-detail-2"><h3>算完恢复分片</h3><p>ReduceScatter 让每张卡拿到自己负责参数的聚合梯度。是否在前向后立即释放完整参数由配置决定，需同时考虑显存和重复收集成本。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M_{\mathrm{state}}\approx\frac{N(b_w+b_g+b_o)}{P}">M_{\mathrm{state}}\approx\frac{N(b_w+b_g+b_o)}{P}</div></div>
+          <dl class="symbol-list"><div><dt>Mstate</dt><dd>完全分片后的单卡常驻模型状态字节数</dd></div><div><dt>N</dt><dd>参数数量</dd></div><div><dt>bw</dt><dd>每参数权重字节数</dd></div><div><dt>bg</dt><dd>每参数梯度字节数</dd></div><div><dt>bo</dt><dd>每参数优化器与主权重字节数</dd></div><div><dt>P</dt><dd>分片组设备数</dd></div></dl><p>把每参数的状态字节加起来，乘参数量，再按分片设备数均摊。它估计常驻状态，未覆盖激活、临时完整参数、预取、通信与分配器余量。不同精度或优化器的每参数字节数需要重新列账。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>10 亿参数、权重 2 字节、梯度 2 字节、优化器及主权重 12 字节，共 16 GB。</li><li>8 卡完全分片理想常驻为每卡 2 GB。</li><li>若单个模块有 1 GB 参数，执行时还需预算它的收集峰值和其他活跃张量。</li></ol><p class="worked-conclusion">静态占用下降能让模型放得下，能否跑快还要测参数收集的通信与峰值。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>假定 BF16 参数和梯度，另有 FP32 master 参数和两个 FP32 Adam 矩。对每一步更新的主状态字节记账，添加一个 ZeRO-3 聚合单元的额外参数。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假定 BF16 参数和梯度，另有 FP32 master 参数和两个 FP32 Adam 矩。对每一步更新的主状态字节记账，添加一个 ZeRO-3 聚合单元的额外参数。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">模型参数量</label><output for="control-0" data-unit="十亿" aria-hidden="true">14 十亿</output></div>
             <input id="control-0" name="params" type="range" min="1" max="120" step="1" value="14">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">最大聚合单元占模型的比例</label><output for="control-2" data-unit="%" aria-hidden="true">5 %</output></div>
             <input id="control-2" name="wrap" type="range" min="1" max="100" step="1" value="5">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>默认 14B、8 rank，手算 ZeRO-2 与 ZeRO-3 的静态差额。</li><li>把聚合单元从 5% 增至 50%，找出静态分片公式漏掉的显存。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>默认 14B、8 rank，手算 ZeRO-2 与 ZeRO-3 的静态差额。</li><li>把聚合单元从 5% 增至 50%，找出静态分片公式漏掉的显存。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>分片范围</h3><p>ZeRO-1 分片优化器状态，ZeRO-2 增加梯度分片，ZeRO-3 再分片参数。FSDP FULL_SHARD 或 FSDP2 fully_shard 的常见路径也会分片参数、梯度与优化器状态。</p></div><div><h3>参数展开</h3><p>FSDP 在 module 计算前 all-gather 参数，可根据 reshard 策略在前向后重分片，反向前再聚合。反向用 reduce-scatter 归约并分发梯度。</p></div><div><h3>峰值影响</h3><p>常驻模型状态下降后，仍需预算参数聚合、通信预取、激活、梯度、allocator 与工作区。wrap 粒度决定聚合消息数与每次峰值。</p></div></div><pre class="formula" aria-label="计算公式">按 C=2 B 参数、G=2 B 梯度、O=12 B 优化器状态，单卡 ZeRO-3 静态状态约 N(C+G+O)/P</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>分片范围</h3><p>先列出训练账本，再讨论哪本可以分摊。 ZeRO-1 分片优化器状态，ZeRO-2 增加梯度分片，ZeRO-3 再分片参数。FSDP FULL_SHARD 或 FSDP2 fully_shard 的常见路径也会分片参数、梯度与优化器状态。</p></section><section><h3>参数展开</h3><p>分片节省常驻空间，也创造临时收集峰值。 FSDP 在 module 计算前 all-gather 参数，可根据 reshard 策略在前向后重分片，反向前再聚合。反向用 reduce-scatter 归约并分发梯度。</p></section><section><h3>峰值影响</h3><p>模块划分决定峰值大小和通信粒度。 常驻模型状态下降后，仍需预算参数聚合、通信预取、激活、梯度、allocator 与工作区。wrap 粒度决定聚合消息数与每次峰值。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把全部显存都按分片数相除，会漏掉复制和临时张量。</li><li>模块切得过碎，会增加很多短通信和调度开销。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>模型分片以后还算完整模型吗？</summary><p>每张卡按需拿到当前模块完整参数，仍完成对应的前后向。分片改变存放与通信方式，逻辑上的模型和一次更新可保持等价，具体数值仍受浮点顺序影响。</p></details><details><summary>它会让训练成本更低吗？</summary><p>它可能让更大模型在现有卡上运行，也可能支持更大的微批。额外通信若暴露在关键路径，单步会变慢，应比较可行配置下的工期和总 GPU 小时。</p></details><details><summary>为什么常驻算得下还会 OOM？</summary><p>参数收集、预取、激活和通信缓冲可能在同一时刻重叠。需要抓峰值所在阶段，调整模块划分与预取，而不是只拿总状态除设备数。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>ZeRO-2 在 ZeRO-1 的基础上，额外分片哪个对象？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 梯度</label><label><input type="radio" name="quiz-1" value="1"> 输入 token</label><label><input type="radio" name="quiz-1" value="2"> 整层的前向计算</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 只有 GPU 核心温度</label><label><input type="radio" name="quiz-2" value="1"> all-gather 峰值、激活和工作区</label><label><input type="radio" name="quiz-2" value="2"> 源数据总下载次数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>峰值是同一时间点的存活分配之和，包含静态状态外的对象。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>调小每个 FSDP 单元通常改变什么？</summary><p>降低一次参数展开峰值，并允许更细粒度预取。消息数量会上升，单个消息更小，可能削弱带宽并增加调度负担。</p></details><details><summary>什么时候在节点内分片、跨节点复制？</summary><p>节点内链路较快，模型能在单节点组内分片装下时，可考虑混合分片。测量节点内参数聚合和跨副本梯度同步对关键路径的影响。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../training-systems/training-memory-budget.html">训练显存预算与 OOM</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener noreferrer">ZeRO 原论文</a></li><li><a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html" target="_blank" rel="noopener noreferrer">PyTorch FSDP2 fully_shard</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a></div><div><span>下一篇</span><a href="sequence-parallel-activations.html">Sequence Parallel 与激活布局</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>调小每个 FSDP 单元通常改变什么？</summary><p>降低一次参数展开峰值，并允许更细粒度预取。消息数量会上升，单个消息更小，可能削弱带宽并增加调度负担。</p></details><details><summary>什么时候在节点内分片、跨节点复制？</summary><p>节点内链路较快，模型能在单节点组内分片装下时，可考虑混合分片。测量节点内参数聚合和跨副本梯度同步对关键路径的影响。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../training-systems/training-memory-budget.html">训练显存预算与 OOM</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener noreferrer">ZeRO 原论文</a></li><li><a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html" target="_blank" rel="noopener noreferrer">PyTorch FSDP2 fully_shard</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a></div><div><span>下一篇</span><a href="sequence-parallel-activations.html">Sequence Parallel 与激活布局</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const n = p.params, d = Number(p.ranks);
 const atStage = [
   ["DDP", 2*n, 2*n, 12*n],
@@ -103,8 +110,6 @@ return {
     rows:atStage.map(([name,a,b,c]) => [name,fmt(a),fmt(b),fmt(c),fmt(a+b+c)])},
   note:"静态 + 单组额外假设全参数聚合缓冲可复用本地 shard 的字节。实际独立缓冲、prefetch 与其他阶段可能让峰值更高。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

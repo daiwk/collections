@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="固定 FLOPs，分配参数和训练 token，观察拟合损失变化。">
-  <title>Scaling Law 与计算预算 · 大模型面试实验室</title>
+  <meta name="description" content="同样的训练预算，模型越大越好吗？ 固定训练计算时，参数与数据要共同配置。">
+  <title>Scaling Law 与计算预算 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Scaling Law 与计算预算</h1>
-      <p>固定 FLOPs，分配参数和训练 token，观察拟合损失变化。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>Scaling Law 与计算预算</h1><p class="lead">同样的训练预算，模型越大越好吗？ 固定训练计算时，参数与数据要共同配置。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>同样的训练预算，模型越大越好吗？</h2><p>把训练模型想成培养一位阅读者。脑容量很大却只读很少材料，知识覆盖会不足。读了很多材料却容量太小，也可能记不住复杂规律。Scaling Law 用一组实验拟合这种“容量、数据、损失”关系，再为给定计算预算寻找合适组合。规律来自特定数据和训练设置，换领域后需要重新校准。</p>
+      <div class="everyday-example"><p>按简化训练量 6ND，10B 参数读 200B token，与 20B 参数读 100B token 的理论矩阵计算相近。两者的质量未必相同，而且后者在每次推理时通常需要更多权重计算。下面的损失曲线使用教学系数。</p></div>
+      <p class="takeaway">固定训练计算时，参数与数据要共同配置。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>同样的训练预算，模型越大越好吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>限定可花预算</strong><span>先给训练 FLOPs、GPU 工期或费用设范围，再明确哪一种质量指标最重要。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>拟合容量与数据</strong><span>用小规模实验估计增加参数和增加数据分别带来多大边际收益。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>验证目标组合</strong><span>在预算约束下挑候选，再测训练、推理和具体任务，更新拟合与决策。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>限定可花预算</h3><p>常见可分离拟合将损失分成不可约项、参数不足项与数据不足项。系数依赖数据分布、架构与训练方案，应先用小规模实验拟合。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></div><div class="step-detail" id="visual-detail-1"><h3>拟合容量与数据</h3><p>稠密模型的大矩阵运算常用 6ND 作数量级近似，N 和 D 分别表示参数量与训练 token。长上下文注意力、输出层、重算与实际硬件效率需要分别盘点。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></div><div class="step-detail" id="visual-detail-2"><h3>验证目标组合</h3><p>固定理论训练 FLOPs 的最低验证损失是一种最优。生命周期内的推理量、显存预算和目标任务会改变参数与训练数据的选择。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C\approx6ND,\qquad \mathcal L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}}">C\approx6ND,\qquad \mathcal L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}}</div></div>
+          <dl class="symbol-list"><div><dt>C</dt><dd>近似训练 FLOPs</dd></div><div><dt>N</dt><dd>模型参数数</dd></div><div><dt>D</dt><dd>训练 token 数</dd></div><div><dt>E</dt><dd>不可约损失拟合项</dd></div><div><dt>A、B、α、β</dt><dd>由具体实验拟合的正系数</dd></div></dl><p>固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>方案一为 10×10⁹ 参数和 200×10⁹ token。</li><li>近似计算量为 6×10×200×10¹⁸=1.2×10²² FLOPs。</li><li>方案二 20B×100B 得到相同理论计算量。</li></ol><p class="worked-conclusion">固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 C，用示例系数计算若干网络规模的拟合 loss。数值仅为演示，不复制论文系数。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>按简化训练量 6ND，10B 参数读 200B token，与 20B 参数读 100B token 的理论矩阵计算相近。两者的质量未必相同，而且后者在每次推理时通常需要更多权重计算。下面的损失曲线使用教学系数。 固定 C，用示例系数计算若干网络规模的拟合 loss。数值仅为演示，不复制论文系数。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">训练预算</label><output for="control-0" data-unit="×10²¹ FLOPs" aria-hidden="true">6 ×10²¹ FLOPs</output></div>
             <input id="control-0" name="compute" type="range" min="1" max="24" step="1" value="6">
@@ -45,21 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">当前参数</label><output for="control-1" data-unit="B" aria-hidden="true">8 B</output></div>
             <input id="control-1" name="params" type="range" min="1" max="40" step="1" value="8">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定预算把参数从 4B 提到 16B，观察两种误差项各如何变化。</li><li>提高预算，检查表中最优模型与训练 token 是否同步增加。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>固定预算把参数从 4B 提到 16B，观察两种误差项各如何变化。</li><li>提高预算，检查表中最优模型与训练 token 是否同步增加。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>经验拟合</h3><p>常见可分离拟合将损失分成不可约项、参数不足项与数据不足项。系数依赖数据分布、架构与训练方案，应先用小规模实验拟合。</p></div><div><h3>训练预算</h3><p>稠密模型的大矩阵运算常用 6ND 作数量级近似，N 和 D 分别表示参数量与训练 token。长上下文注意力、输出层、重算与实际硬件效率需要分别盘点。</p></div><div><h3>最优目标</h3><p>固定理论训练 FLOPs 的最低验证损失是一种最优。生命周期内的推理量、显存预算和目标任务会改变参数与训练数据的选择。</p></div></div><pre class="formula" aria-label="计算公式">示例拟合 L = 1.5 + 0.8(N/1B)⁻⁰·³ + 0.6(D/20B)⁻⁰·²⁸
-C ≈ 6ND</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>限定可花预算</h3><p>先给训练 FLOPs、GPU 工期或费用设范围，再明确哪一种质量指标最重要。 常见可分离拟合将损失分成不可约项、参数不足项与数据不足项。系数依赖数据分布、架构与训练方案，应先用小规模实验拟合。</p></section><section><h3>拟合容量与数据</h3><p>用小规模实验估计增加参数和增加数据分别带来多大边际收益。 稠密模型的大矩阵运算常用 6ND 作数量级近似，N 和 D 分别表示参数量与训练 token。长上下文注意力、输出层、重算与实际硬件效率需要分别盘点。</p></section><section><h3>验证目标组合</h3><p>在预算约束下挑候选，再测训练、推理和具体任务，更新拟合与决策。 固定理论训练 FLOPs 的最低验证损失是一种最优。生命周期内的推理量、显存预算和目标任务会改变参数与训练数据的选择。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把示例拟合系数当成所有模型的自然常数。</li><li>只优化训练成本，遗漏长期推理成本与延迟。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>论文里的比例可以直接套到所有项目吗？</summary><p>拟合系数取决于语料、模型、训练时长和测量范围。可以把它当作实验起点，再用自己的数据做小规模学习曲线，尤其要检查是否超出已有实验支持的区间。</p></details><details><summary>产品团队为什么要懂计算最优？</summary><p>一次训练的最优与长期部署的总成本目标可能不同。若服务量很大，小一些但训练更充分的模型可能降低推理开销，最后仍需满足质量和延迟目标。</p></details><details><summary>6ND 为什么只是近似？</summary><p>它粗略统计 dense 模型主要权重矩阵的前向与反向。注意力随序列长度增长的部分、激活重算、优化器和非矩阵操作都可能产生额外成本。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>固定 6ND 预算，参数翻倍会让可训练 token 如何变化？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 翻倍</label><label><input type="radio" name="quiz-1" value="1"> 减半</label><label><input type="radio" name="quiz-1" value="2"> 保持不变</label></div>
@@ -71,18 +82,13 @@ C ≈ 6ND</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 重测少量锚点并重新校准</label><label><input type="radio" name="quiz-2" value="1"> 直接复用固定比例</label><label><input type="radio" name="quiz-2" value="2"> 只测 GPU 数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>更换数据或架构后，拟合系数可能变化。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎样推导最优 N 和 D 的关系？</summary><p>将 D=C/(6N) 代入 L，令对 log N 的导数为零，得到 αA N⁻ᵅ=βB D⁻ᵝ。两种加权误差的边际贡献相等。</p></details><details><summary>为什么小模型可能值得训练超过计算最优点？</summary><p>大量推理请求会放大参数量带来的常驻内存和算量成本，提高训练 token 可换取较低服务成本下的任务质量。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../03-pretraining/data-mixture.html">预训练数据配比与去重</a></li><li><a href="../03-pretraining/lr-token-schedule.html">学习率调度与有效 Token 计数</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Chinchilla 与计算最优训练</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a></div><div><span>下一篇</span><a href="moe-routing.html">MoE 路由与专家容量</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样推导最优 N 和 D 的关系？</summary><p>将 D=C/(6N) 代入 L，令对 log N 的导数为零，得到 αA N⁻ᵅ=βB D⁻ᵝ。两种加权误差的边际贡献相等。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></details><details><summary>为什么小模型可能值得训练超过计算最优点？</summary><p>大量推理请求会放大参数量带来的常驻内存和算量成本，提高训练 token 可换取较低服务成本下的任务质量。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../03-pretraining/data-mixture.html">预训练数据配比与去重</a></li><li><a href="../03-pretraining/lr-token-schedule.html">学习率调度与有效 Token 计数</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Chinchilla 与计算最优训练</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a></div><div><span>下一篇</span><a href="moe-routing.html">MoE 路由与专家容量</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const fit = n => {
   const d=p.compute*1e21/(6*n*1e9)/1e9;
   const sizeTerm=0.8*n**(-0.3), dataTerm=0.6*(d/20)**(-0.28);
@@ -94,8 +100,6 @@ const current=fit(p.params);
 return {metrics:[["当前训练 tokens",fmt(current.d,1)+" B"],["当前拟合 loss",fmt(current.loss,4)],["表内最低 loss 的规模",best+" B"]],
   table:{headers:["参数（B）","训练 token（B）","参数项","数据项","预测 loss"],
     rows:sizes.map(n=>{ const x=fit(n); return [n,fmt(x.d,1),fmt(x.sizeTerm,3),fmt(x.dataTerm,3),fmt(x.loss,4)]; })}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

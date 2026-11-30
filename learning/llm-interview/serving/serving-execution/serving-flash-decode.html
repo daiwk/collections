@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="亲手把多个 KV 分块的 softmax 统计合并，理解长上下文、小 batch decode 的并行。">
-  <title>FlashAttention 到 Flash-Decoding · 大模型面试实验室</title>
+  <meta name="description" content="Flash-Decoding 沿长 KV 序列增加并行任务，并用稳定归一化合并局部注意力。">
+  <title>FlashAttention 到 Flash-Decoding · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>FlashAttention 到 Flash-Decoding</h1>
-      <p>亲手把多个 KV 分块的 softmax 统计合并，理解长上下文、小 batch decode 的并行。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>FlashAttention 到 Flash-Decoding</h1><p class="lead">Flash-Decoding 沿长 KV 序列增加并行任务，并用稳定归一化合并局部注意力。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解注意力的加权平均 · 知道 GPU 需要足够多并行任务</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>只生成一个新 token 时，长历史能不能分给更多计算单元同时查？</h2><p>Decode 常常每条请求只有一个 query。如果只按 query 分工作，GPU 上可能没有足够多任务。Flash-Decoding 将长 KV 历史切成几段，让多个计算单元并行查不同段，再合并局部统计。它像让几位读者各查一章，交回答案时同时交分数刻度和权重总量，统一刻度后才能合成正确的加权结果。</p>
+      <div class="everyday-example"><p>历史分两段，第一段局部最大分数为 2，第二段为 4。两段输出不能直接各占一半，因为它们的归一化基准和权重总量不同。必须把第一段统计乘 exp(−2)，再与第二段合并。</p></div>
+      <p class="takeaway">Flash-Decoding 沿长 KV 序列增加并行任务，并用稳定归一化合并局部注意力。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>长历史拆开查，再统一刻度</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>分给不同组</strong><span>同一个 query 交给多个计算组，每组负责一段 KV 历史。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>各算局部统计</strong><span>每组返回局部最大分数、缩放指数和、缩放加权 value 和。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>归并成全局结果</strong><span>找到各段最大值的最大值，把每段统计重缩放，再相除。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>分给不同组</h3><p>query 很少时，按历史维度切分可增加并行工作。分段也增加局部统计和归并成本，因此长度、batch 与硬件决定是否值得。</p></div><div class="step-detail" id="visual-detail-1"><h3>各算局部统计</h3><p>这些统计足以恢复全局归一化，但局部输出的平均值没有包含每段所占的概率质量，不能直接相加或等权平均。</p></div><div class="step-detail" id="visual-detail-2"><h3>归并成全局结果</h3><p>归并与在线 softmax 遵循同一数学关系。实际实现仍处理所有可见历史，主要优化并行度和数据组织，数值差异来自浮点执行顺序。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m=\max_i m_i,\qquad o=\frac{\sum_i e^{m_i-m}u_i}{\sum_i e^{m_i-m}\ell_i}">m=\max_i m_i,\qquad o=\frac{\sum_i e^{m_i-m}u_i}{\sum_i e^{m_i-m}\ell_i}</div></div>
+          <dl class="symbol-list"><div><dt>mi</dt><dd>第 i 段局部最大分数</dd></div><div><dt>m</dt><dd>全局最大分数</dd></div><div><dt>ui</dt><dd>该段减去局部最大值后的加权 value 和</dd></div><div><dt>ℓi</dt><dd>该段相同刻度下的指数和</dd></div><div><dt>o</dt><dd>全局注意力输出</dd></div></dl><p>把每段分子和分母都乘上从局部最大值到全局最大值的换算因子，再分别求和。最后做一次除法即可合并。它保持完整注意力语义，分段数量增加后是否提速还要扣除归并和调度成本。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>段 1 的最大值为 2、指数和为 1.5，段 2 最大值为 4、指数和为 1。</li><li>全局最大值 4，段 1 的指数和换算为 1.5×exp(−2)≈0.203。</li><li>总分母约 1.203，加权 value 和也按相同因子换算后相除。</li></ol><p class="worked-conclusion">局部结果应按概率质量合并。长历史、少 query 的性能收益需在目标引擎上实测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>用一个 query 与四个已经算好的 logits，把标量 V 的 softmax 加权输出分别按全局和分块计算。块末行展示该块对全局归一化的权重。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用一个 query 与四个已经算好的 logits，把标量 V 的 softmax 加权输出分别按全局和分块计算。块末行展示该块对全局归一化的权重。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">最后一个 logit 加值</label><output for="control-0" data-unit="" aria-hidden="true">7</output></div>
             <input id="control-0" name="delta" type="range" min="-10" max="20" step="0.5" value="7">
@@ -45,20 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">KV 分块</label></div>
             <select id="control-1" name="parts"><option value="1">1 块</option><option value="2" selected>2 块</option><option value="4">4 块</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把 2 块变成 4 块，检查全局结果。</li><li>增大最后一个 logit，查看末块权重，判断直接平均各块输出的偏差。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把 2 块变成 4 块，检查全局结果。</li><li>增大最后一个 logit，查看末块权重，判断直接平均各块输出的偏差。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>FlashAttention 的 IO 优化</h3><p>以 tile 在片上计算局部点积和 softmax 统计，避免把整张 attention score / probability 矩阵写回 HBM。稠密全注意力依然处理所有可见的 Q、K 配对。</p></div><div><h3>沿 KV 维并行</h3><p>Decode 常只有一个 query token，query 或 batch 维度可能不足以占满 GPU。Flash-Decoding 将 KV 序列切分后并行求局部注意力和归一化统计，末尾再归并。</p></div><div><h3>归并稳定性</h3><p>块内减局部最大值可防止指数溢出。不同块的归一化基准各异，合并时把块的分母和加权和重标定到同一个全局最大值。</p></div></div><pre class="formula" aria-label="计算公式">m=max_i m_i；Z=Σ_i e^(m_i−m) Z_i；output=Σ_i e^(m_i−m) N_i / Z</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>FlashAttention 的 IO 优化</h3><p>先看 query 维是否提供足够并行工作。 以 tile 在片上计算局部点积和 softmax 统计，避免把整张 attention score / probability 矩阵写回 HBM。稠密全注意力依然处理所有可见的 Q、K 配对。</p></section><section><h3>沿 KV 维并行</h3><p>局部归一化统计是正确归并的必要信息。 Decode 常只有一个 query token，query 或 batch 维度可能不足以占满 GPU。Flash-Decoding 将 KV 序列切分后并行求局部注意力和归一化统计，末尾再归并。</p></section><section><h3>归并稳定性</h3><p>把并行收益与归并成本一起计量。 块内减局部最大值可防止指数溢出。不同块的归一化基准各异，合并时把块的分母和加权和重标定到同一个全局最大值。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>直接平均局部 softmax 输出，会得到错误权重。</li><li>只报告长序列最佳点，会掩盖短输入或高并发的回退。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>为什么不能平均每段答案？</summary><p>每段可能有不同数量的 key，也可能有非常不同的分数。直接等权平均会忽略段与段的概率质量差异，需要连同局部归一化统计一起合并。</p></details><details><summary>它适合什么产品负载？</summary><p>长历史、并发较小、每轮 query 少时可能更有价值。短上下文或高并发已有足够并行度时，归并开销可能抵消收益，应测输出间隔和成本。</p></details><details><summary>分段越多就越快吗？</summary><p>分段增加可调度工作，也增加中间统计和合并成本。每段太短还可能降低加载与矩阵运算效率，需要随 batch、头布局和长度调优。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>分块输出能否直接取平均？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 可以，每块 token 数相同时</label><label><input type="radio" name="quiz-1" value="1"> 可以，只要减去局部最大值</label><label><input type="radio" name="quiz-1" value="2"> 一般不行，要按全局 softmax 质量加权</label></div>
@@ -70,18 +82,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> query 很少且 KV 历史长</label><label><input type="radio" name="quiz-2" value="1"> KV 只有一个元素</label><label><input type="radio" name="quiz-2" value="2"> 输出 token 已经预先确定</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>沿 KV 维分块为更多 thread blocks 提供并行工作。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么切更多 KV 分块不一定更快？</summary><p>计算和显存流量之外，还有部分输出写回和二次 reduction。短序列或大 batch 已有足够并行时，这些成本可能盖过收益。</p></details><details><summary>FlashAttention 会改变全注意力的模型结果吗？</summary><p>算法计算同一个稠密注意力。低精度和运算重排会带来数值误差，应按 dtype 对比参考输出容差。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li><li><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="../../training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">FlashAttention 论文</a></li><li><a href="https://pytorch.org/blog/flash-decoding/" target="_blank" rel="noopener noreferrer">PyTorch Flash-Decoding 实现说明</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></div><div><span>下一篇</span><a href="serving-sliding-window.html">滑动窗口与混合长上下文 KV</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么切更多 KV 分块不一定更快？</summary><p>计算和显存流量之外，还有部分输出写回和二次 reduction。短序列或大 batch 已有足够并行时，这些成本可能盖过收益。</p></details><details><summary>FlashAttention 会改变全注意力的模型结果吗？</summary><p>算法计算同一个稠密注意力。低精度和运算重排会带来数值误差，应按 dtype 对比参考输出容差。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li><li><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="../../training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">FlashAttention 论文</a></li><li><a href="https://pytorch.org/blog/flash-decoding/" target="_blank" rel="noopener noreferrer">PyTorch Flash-Decoding 实现说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></div><div><span>下一篇</span><a href="serving-sliding-window.html">滑动窗口与混合长上下文 KV</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const scores = [0.4, 1.4, 0.9, 0.4 + p.delta];
 const values = [1, 3, -2, 8];
 const blockSize = scores.length / Number(p.parts);
@@ -100,8 +107,6 @@ const z = parts.reduce((acc,x,i)=>acc+x.z*weights[i],0);
 const out = parts.reduce((acc,x,i)=>acc+x.n*weights[i],0) / z;
 return {metrics:[['全局 softmax',fmt(direct, 6)],['分块归并',fmt(out, 6)],['绝对误差',Math.abs(direct-out).toExponential(2)]],
   table:{headers:['块','局部 max','局部 Z','局部输出 N/Z','对全局 Z 的占比'],rows:parts.map((x,i)=>[i+1,fmt(x.max),fmt(x.z),fmt(x.n/x.z),fmt(x.z*weights[i]/z*100)+'%'])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

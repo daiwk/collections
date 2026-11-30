@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="对照偏好模型概率和 PPO 的裁剪分支。">
-  <title>RLHF、奖励模型与 PPO · 大模型面试实验室</title>
+  <meta name="description" content="给模型一位打分老师，怎样防止它只钻评分空子？ PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。">
+  <title>RLHF、奖励模型与 PPO · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>RLHF、奖励模型与 PPO</h1>
-      <p>对照偏好模型概率和 PPO 的裁剪分支。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>RLHF、奖励模型与 PPO</h1><p class="lead">给模型一位打分老师，怎样防止它只钻评分空子？ PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>给模型一位打分老师，怎样防止它只钻评分空子？</h2><p>监督学习像照着范文练习，强化学习则让模型自己写，再看结果获得奖励。RLHF 常先让人比较回答并训练奖励模型，然后用奖励指导策略更新。PPO 会限制新策略相对采样时策略的变化幅度，参考策略的 KL 约束还可控制偏离。评分器能够被误导，所以奖励提高之后仍要检查真实任务表现。</p>
+      <div class="everyday-example"><p>一条回答在旧策略下的概率为 0.1，新策略为 0.13，重要性比为 1.3。若优势为正且裁剪上界为 1.2，PPO 的这部分收益会被截在 1.2 倍优势。下面观察不同优势正负号下的裁剪效果。</p></div>
+      <p class="takeaway">PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>给模型一位打分老师，怎样防止它只钻评分空子的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先生成再评分</strong><span>用采样策略产生回答，让奖励模型或可验证规则给出反馈。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>估计相对优势</strong><span>借助价值基线或其他估计方法，判断这次行为比预期好多少。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>限制策略更新</strong><span>用旧策略概率校正采样分布，配合裁剪和参考约束更新模型。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先生成再评分</h3><p>常用 Bradley–Terry 模型拟合成对偏好，以两个奖励标量之差预测 chosen 胜率。奖励数值的绝对偏移不可由同 prompt 成对数据直接识别。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></div><div class="step-detail" id="visual-detail-1"><h3>估计相对优势</h3><p>旧策略采样 rollout，当前策略对同一 token 重新打分。PPO-Clip 比较 ratio×advantage 与裁剪后的乘积，取较小代理目标。裁剪限制的是优化激励。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></div><div class="step-detail" id="visual-detail-2"><h3>限制策略更新</h3><p>old policy 用于比率，reference policy 常用于 KL 正则，value model 为优势估计提供基线。reward model 或 verifier 为 rollout 给反馈。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="r_t=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)},\qquad J=\mathbb E\!\left[\min\left(r_tA_t,\operatorname{clip}(r_t,1-\epsilon,1+\epsilon)A_t\right)\right]">r_t=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)},\qquad J=\mathbb E\!\left[\min\left(r_tA_t,\operatorname{clip}(r_t,1-\epsilon,1+\epsilon)A_t\right)\right]</div></div>
+          <dl class="symbol-list"><div><dt>sₜ</dt><dd>当前提示与已经生成的前缀</dd></div><div><dt>aₜ</dt><dd>当前生成 token</dd></div><div><dt>rₜ</dt><dd>新旧策略的重要性比</dd></div><div><dt>Aₜ</dt><dd>相对基线的优势估计</dd></div><div><dt>ε</dt><dd>裁剪范围超参数</dd></div></dl><p>PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>旧概率为 0.1，新概率为 0.13，比值为 1.3。</li><li>优势设为 2，未裁剪项为 2.6。</li><li>裁剪到 1.2 后为 2.4，取较小值得 2.4。</li></ol><p class="worked-conclusion">PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>改变一个偏好对的奖励差，并模拟一个 PPO token 的 ratio 和优势。表格展示正负优势的两个代理目标。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一条回答在旧策略下的概率为 0.1，新策略为 0.13，重要性比为 1.3。若优势为正且裁剪上界为 1.2，PPO 的这部分收益会被截在 1.2 倍优势。下面观察不同优势正负号下的裁剪效果。 改变一个偏好对的奖励差，并模拟一个 PPO token 的 ratio 和优势。表格展示正负优势的两个代理目标。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">奖励差 Δr</label><output for="control-0" data-unit="" aria-hidden="true">1</output></div>
             <input id="control-0" name="reward" type="range" min="-6" max="6" step="0.25" value="1">
@@ -53,21 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">裁剪区间 ε</label><output for="control-3" data-unit="" aria-hidden="true">0.2</output></div>
             <input id="control-3" name="epsilon" type="range" min="0.05" max="0.4" step="0.05" value="0.2">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将 ρ 调到 1+ε 以上，确认哪个优势符号的改进被限制。</li><li>将 ρ 调低到 1−ε 以下，再比较正负优势分支。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>将 ρ 调到 1+ε 以上，确认哪个优势符号的改进被限制。</li><li>将 ρ 调低到 1−ε 以下，再比较正负优势分支。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>奖励模型</h3><p>常用 Bradley–Terry 模型拟合成对偏好，以两个奖励标量之差预测 chosen 胜率。奖励数值的绝对偏移不可由同 prompt 成对数据直接识别。</p></div><div><h3>PPO 更新</h3><p>旧策略采样 rollout，当前策略对同一 token 重新打分。PPO-Clip 比较 ratio×advantage 与裁剪后的乘积，取较小代理目标。裁剪限制的是优化激励。</p></div><div><h3>三类角色</h3><p>old policy 用于比率，reference policy 常用于 KL 正则，value model 为优势估计提供基线。reward model 或 verifier 为 rollout 给反馈。</p></div></div><pre class="formula" aria-label="计算公式">P(y⁺≻y⁻)=σ(r_good−r_bad)
-ρ=πθ(a|s)/π_old(a|s)    J_clip=min(ρA, clip(ρ,1−ε,1+ε)A)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>先生成再评分</h3><p>用采样策略产生回答，让奖励模型或可验证规则给出反馈。 常用 Bradley–Terry 模型拟合成对偏好，以两个奖励标量之差预测 chosen 胜率。奖励数值的绝对偏移不可由同 prompt 成对数据直接识别。</p></section><section><h3>估计相对优势</h3><p>借助价值基线或其他估计方法，判断这次行为比预期好多少。 旧策略采样 rollout，当前策略对同一 token 重新打分。PPO-Clip 比较 ratio×advantage 与裁剪后的乘积，取较小代理目标。裁剪限制的是优化激励。</p></section><section><h3>限制策略更新</h3><p>用旧策略概率校正采样分布，配合裁剪和参考约束更新模型。 old policy 用于比率，reference policy 常用于 KL 正则，value model 为优势估计提供基线。reward model 或 verifier 为 rollout 给反馈。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>未记录 rollout 的策略版本，会让概率比失去对应关系。</li><li>只凭奖励均值选 checkpoint，可能放大奖励投机。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>奖励模型的分数就是客观正确率吗？</summary><p>它是从数据学到的评价函数，可能偏爱格式、长度或某种措辞。应通过人工抽检和独立任务指标确认分数与真实目标是否一致。</p></details><details><summary>为什么训练奖励提高，用户体验仍可能下降？</summary><p>模型可能找到评分器喜欢但用户不喜欢的模式。产品验收应固定任务集，单独测事实性、简洁性、拒答和安全行为，并查看奖励分布与真实成功率的相关性。</p></details><details><summary>旧策略与参考策略有什么不同？</summary><p>旧策略是产生这一批 rollout 的策略，用于重要性比。参考策略通常是较固定的锚点，用于控制偏移。两者生命周期与算法作用都不同。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>PPO 的 ratio 分母使用什么？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 奖励模型概率</label><label><input type="radio" name="quiz-1" value="1"> 本批 rollout 的旧行为策略概率</label><label><input type="radio" name="quiz-1" value="2"> 任意冻结的 reference 概率</label></div>
@@ -79,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 会线性提高</label><label><input type="radio" name="quiz-2" value="1"> 保持在裁剪上限</label><label><input type="radio" name="quiz-2" value="2"> 变成负优势</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>min 选 (1+ε)A 这一较小值。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>奖励上涨而真实效果下跌，怎么排查？</summary><p>从盲审与规则测试看质量，再切分输出长度、样式和任务。核对模型是否利用奖励漏洞、出现分布外高分或参考 KL 快速漂移。</p></details><details><summary>PPO clip 能保证更新后的全局 KL 上界吗？</summary><p>它限制已采样项在特定方向的代理收益。全局策略变化需要用观测 KL、步长、目标 KL 或额外约束管理。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="dpo.html">DPO 与偏好对</a></li><li><a href="grpo.html">GRPO 与可验证奖励</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener noreferrer">PPO</a></li><li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 与 RLHF</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="dpo.html">DPO 与偏好对</a></div><div><span>下一篇</span><a href="grpo.html">GRPO 与可验证奖励</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>奖励上涨而真实效果下跌，怎么排查？</summary><p>从盲审与规则测试看质量，再切分输出长度、样式和任务。核对模型是否利用奖励漏洞、出现分布外高分或参考 KL 快速漂移。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></details><details><summary>PPO clip 能保证更新后的全局 KL 上界吗？</summary><p>它限制已采样项在特定方向的代理收益。全局策略变化需要用观测 KL、步长、目标 KL 或额外约束管理。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="dpo.html">DPO 与偏好对</a></li><li><a href="grpo.html">GRPO 与可验证奖励</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener noreferrer">PPO</a></li><li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 与 RLHF</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="dpo.html">DPO 与偏好对</a></div><div><span>下一篇</span><a href="grpo.html">GRPO 与可验证奖励</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const clip=Math.max(1-p.epsilon,Math.min(1+p.epsilon,p.ratio));
 const rows=[p.adv,-p.adv].map(a=>{
   const raw=p.ratio*a, limited=clip*a;
@@ -99,8 +105,6 @@ const rows=[p.adv,-p.adv].map(a=>{
 return {metrics:[["奖励模型偏好概率",fmt(1/(1+Math.exp(-p.reward)),4)],["原始 ρ",fmt(p.ratio,2)],["裁剪后 ρ",fmt(clip,2)]],
   table:{headers:["优势","原始目标","裁剪目标","PPO 代理目标","取值分支"],rows},
   note:"展示要最大化的单 token 代理目标，完整 PPO 还会处理批量有效 token、value loss 等。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

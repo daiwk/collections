@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用每字节运算量区分带宽瓶颈与算力瓶颈。">
-  <title>Roofline 与算术强度 · 大模型面试实验室</title>
+  <meta name="description" content="Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。">
+  <title>Roofline 与算术强度 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Roofline 与算术强度</h1>
-      <p>用每字节运算量区分带宽瓶颈与算力瓶颈。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>Roofline 与算术强度</h1><p class="lead">Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道 GPU 有计算单元和显存 · 会做速率乘时间的换算</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>显卡标着更高的算力，为什么程序仍然没有变快？</h2><p>可以把 GPU 想成厨房。厨师决定每秒能切多少菜，传菜口决定食材每秒能送进多少。菜还没送到，再多厨师也只能等。一个算子每搬入一字节数据能完成多少次计算，叫算术强度。把它与显存带宽相乘，就得到由供料速度限定的计算速率。Roofline 把这条限制和计算单元的上限画在一起，帮助我们决定先减少搬运，还是提高计算效率。</p>
+      <div class="everyday-example"><p>假设算力上限是每秒 600 万亿次浮点运算，显存每秒能传 3 万亿字节。某算子每搬一字节只做 50 次运算，那么供料最多支持每秒 150 万亿次运算。此时升级计算单元，时间下界也不会改变。</p></div>
+      <p class="takeaway">Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>同一道菜的两条速度上限</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>计算单元</strong><span>算力上限是 600 TFLOP/s，代表理想情况下每秒可完成的浮点运算数。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>显存供料</strong><span>强度 50 FLOP/B 乘带宽 3 TB/s，只能支持 150 TFLOP/s。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>慢的一侧</strong><span>实际吞吐受较低的上限约束，两个阶段若能重叠便取较长的耗时。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>计算单元</h3><p>这条水平上限要选对精度和硬件路径。BF16 Tensor Core 的标称峰值不能直接拿来代表所有 FP32 或逐元素算子的上限。</p></div><div class="step-detail" id="visual-detail-1"><h3>显存供料</h3><p>减少重复读写可提高算术强度，例如把相邻算子融合。带宽这一上限按实际 HBM 流量估算，缓存命中会改变真正搬运的字节数。</p></div><div class="step-detail" id="visual-detail-2"><h3>慢的一侧</h3><p>达到理论边界仍需要足够并行度和高效访问。若实测远低于两条上限，还要查看线程等待、启动空洞与访存延迟。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="I=\frac{F}{Q},\qquad P\leq\min(P_{\max},I B_{\mathrm{HBM}})">I=\frac{F}{Q},\qquad P\leq\min(P_{\max},I B_{\mathrm{HBM}})</div></div>
+          <dl class="symbol-list"><div><dt>I</dt><dd>算术强度，每字节完成的浮点运算次数</dd></div><div><dt>F</dt><dd>算子需要的浮点运算总次数</dd></div><div><dt>Q</dt><dd>读取和写入 HBM 的总字节数</dd></div><div><dt>P</dt><dd>实际计算速率，单位 FLOP/s</dd></div><div><dt>Pmax</dt><dd>所选数据精度下的峰值计算速率</dd></div><div><dt>BHBM</dt><dd>HBM 显存带宽，单位字节每秒</dd></div></dl><p>先用运算次数除以搬运字节得到强度。强度乘带宽说明显存每秒能喂饱多少运算，再与计算单元上限取较小值。单位必须一致，且这给出理想性能上界，启动、同步等额外开销会使实际值更低。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>1 TFLOP 的工作在 600 TFLOP/s 下至少需要 1.67 毫秒。</li><li>强度 50 FLOP/B 意味着需搬 20 GB，在 3 TB/s 下至少需要 6.67 毫秒。</li><li>理想重叠时总时间至少 6.67 毫秒，对应 150 TFLOP/s。</li></ol><p class="worked-conclusion">这组参数提示先减少显存流量。提高强度后可能换成计算受限，真实实现要用性能分析器复核。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>对一个固定 1 TFLOP 的假想 kernel，换算计算和 HBM 传输的理想时间，观察转折点。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>对一个固定 1 TFLOP 的假想 kernel，换算计算和 HBM 传输的理想时间，观察转折点。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">HBM 算术强度</label><output for="control-0" data-unit="FLOPs/B" aria-hidden="true">64 FLOPs/B</output></div>
             <input id="control-0" name="intensity" type="range" min="1" max="1024" step="1" value="64">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">HBM 带宽</label><output for="control-2" data-unit="TB/s" aria-hidden="true">3 TB/s</output></div>
             <input id="control-2" name="bw" type="range" min="0.5" max="8" step="0.1" value="3">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>保持默认峰值与带宽，将强度调到 200，检查两条时间下界。</li><li>把强度调到 400，再提高 HBM 带宽，观察吞吐上界变化。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持默认峰值与带宽，将强度调到 200，检查两条时间下界。</li><li>把强度调到 400，再提高 HBM 带宽，观察吞吐上界变化。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>统一计量</h3><p>算术强度 I=FLOPs/Bytes。字节数要对应具体存储层级，HBM Roofline 使用 HBM 读写流量。矩阵乘法的乘加按 2 FLOPs 计。</p></div><div><h3>转折点</h3><p>带宽上界为 I×带宽，算力上界由数据类型与硬件单元决定。两条上界的交点给出转折强度。</p></div><div><h3>结合测量</h3><p>算子可以同时远离两条上界。用实测 DRAM 流量、执行指令、占用率和访存延迟继续定位，端到端吞吐还受到 kernel 启动、通信与输入管线影响。</p></div></div><pre class="formula" aria-label="计算公式">I = F / Q，F_achieved ≤ min(P_peak, I × B_HBM)，I_turn = P_peak / B_HBM</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>统一计量</h3><p>先回答“每搬一次数据能干多少活”。 算术强度 I=FLOPs/Bytes。字节数要对应具体存储层级，HBM Roofline 使用 HBM 读写流量。矩阵乘法的乘加按 2 FLOPs 计。</p></section><section><h3>转折点</h3><p>把转折点理解为厨房从等食材变成等厨师的位置。 带宽上界为 I×带宽，算力上界由数据类型与硬件单元决定。两条上界的交点给出转折强度。</p></section><section><h3>结合测量</h3><p>上界用于缩小排查范围，最后需要解释实际时间线。 算子可以同时远离两条上界。用实测 DRAM 流量、执行指令、占用率和访存延迟继续定位，端到端吞吐还受到 kernel 启动、通信与输入管线影响。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把模型文件大小当作一次执行的显存流量，会漏掉激活和缓存读写。</li><li>把不同精度的峰值直接放在同一公式里，会得到无法达到的上限。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>算术强度高就一定快吗？</summary><p>高强度说明搬来的数据被多次利用。一个任务也可能因为工作量巨大而总时间更长，或因线程不足无法用满计算单元。比较速度时还要对齐工作量和硬件参数。</p></details><details><summary>产品该买更贵的 GPU 吗？</summary><p>先对代表性负载做测量。若主要时间花在搬权重和缓存，带宽、显存容量与更好的批处理可能更有价值。采购应比较满足响应目标时的每请求成本。</p></details><details><summary>怎么确认实际卡在带宽？</summary><p>固定输入形状和精度，测显存流量、DRAM 吞吐和 kernel 时间。再改变 batch 或融合方案，检查算术强度变化与耗时是否符合预测，避免只凭 GPU 利用率判断。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>算力 600 TFLOP/s、带宽 3 TB/s，强度 50 FLOPs/B。带宽给出的上界是多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 50 TFLOP/s</label><label><input type="radio" name="quiz-1" value="1"> 150 TFLOP/s</label><label><input type="radio" name="quiz-1" value="2"> 200 TFLOP/s</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 实际 HBM 流量或可解释的 HBM 流量估算</label><label><input type="radio" name="quiz-2" value="1"> 模型文件大小</label><label><input type="radio" name="quiz-2" value="2"> 所有寄存器读写字节</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>Roofline 的字节数与所选存储层级一致。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>长向量上的 RMSNorm 可能卡在哪里？</summary><p>每个元素只做少量算术，数据还要从显存读入并写回。先测 DRAM 吞吐和流量，再检查归约、启动与融合机会。</p></details><details><summary>理论 TFLOPS 翻倍，训练速度会怎样？</summary><p>分别估算主 kernel 的算术强度，再看通信、数据等待和可能重叠的阶段。只对受计算上界限制的部分预期收益。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a></li><li><a href="../training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>长向量上的 RMSNorm 可能卡在哪里？</summary><p>每个元素只做少量算术，数据还要从显存读入并写回。先测 DRAM 吞吐和流量，再检查归约、启动与融合机会。</p></details><details><summary>理论 TFLOPS 翻倍，训练速度会怎样？</summary><p>分别估算主 kernel 的算术强度，再看通信、数据等待和可能重叠的阶段。只对受计算上界限制的部分预期收益。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a></li><li><a href="../training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const turn = p.peak / p.bw;
 const limit = Math.min(p.peak, p.intensity * p.bw);
 return {
@@ -95,8 +102,6 @@ return {
     ["计算", 1000 / p.peak], ["访存", 1000 / (p.intensity * p.bw)]]},
   note: "理想重叠时，总时间至少是两者中的较大值。硬件参数由滑块设定。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="估算带分组元数据的权重存储，将容量变化与吞吐变化分开。">
-  <title>权重量化、激活量化与 Kernel 支持 · 大模型面试实验室</title>
+  <meta name="description" content="权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。">
+  <title>权重量化、激活量化与 Kernel 支持 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-optimization">量化、推测解码与模型部署</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-optimization">量化、推测解码与模型部署</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>权重量化、激活量化与 Kernel 支持</h1>
-      <p>估算带分组元数据的权重存储，将容量变化与吞吐变化分开。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>权重量化、激活量化与 Kernel 支持</h1><p class="lead">权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解更少位数能表示更少离散数值 · 知道模型由权重和运行时激活组成</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>把模型从 16 位改成 4 位，显存能直接降到四分之一吗？</h2><p>量化像把连续刻度改成较少的刻度点，用更短的编号保存数值，再借助 scale 还原近似值。W4A16 通常表示权重 4 位、激活 16 位，但还要存缩放参数，有些格式还有零点。量化能减少权重容量与读取流量，速度却依赖 GPU 上是否有高效适配的内核。数值压缩也会带来误差，需要用目标任务验证。</p>
+      <div class="everyday-example"><p>每 128 个权重共享一个 16 位 scale，4 位权重的有效平均位数是 4+16÷128=4.125 位。8B 权重约占 4.125 GB，尚未包括未量化层、对齐、临时反量化和 KV。</p></div>
+      <p class="takeaway">权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>权重从实数到低位编号</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>选量化尺度</strong><span>按张量、通道或小组确定 scale，有些格式还设置 zero point。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>压缩编号</strong><span>将权重映射到较少离散值，保存低位编号与对应缩放信息。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>内核执行</strong><span>读取压缩权重，通过适配路径参与矩阵计算，再检查质量与性能。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>选量化尺度</h3><p>分组更细能适应局部数值范围，但需要更多元数据。校准样本应代表真实激活分布，异常大值可能让多数普通值挤在粗糙刻度里。</p></div><div class="step-detail" id="visual-detail-1"><h3>压缩编号</h3><p>4 位只提供有限刻度。部分敏感层或通道可保留更高精度，压缩率必须按真实格式和全部张量统计。</p></div><div class="step-detail" id="visual-detail-2"><h3>内核执行</h3><p>有的路径边读边反量化，有的使用低精度硬件指令。速度由 batch、形状和内核决定，模型文件更小并不自动代表所有请求都更快。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="b_{\mathrm{effective}}=b_w+\frac{b_s+b_z}{G},\qquad M\approx\frac{N b_{\mathrm{effective}}}{8}">b_{\mathrm{effective}}=b_w+\frac{b_s+b_z}{G},\qquad M\approx\frac{N b_{\mathrm{effective}}}{8}</div></div>
+          <dl class="symbol-list"><div><dt>beffective</dt><dd>平均每权重有效位数</dd></div><div><dt>bw</dt><dd>权重编号位数</dd></div><div><dt>bs</dt><dd>每组 scale 位数</dd></div><div><dt>bz</dt><dd>每组 zero point 位数，不使用时为 0</dd></div><div><dt>G</dt><dd>每组权重数量</dd></div><div><dt>N</dt><dd>量化权重数</dd></div><div><dt>M</dt><dd>未计额外对齐的近似字节数</dd></div></dl><p>权重编号以外还要分摊每组元数据，位数再除八换成字节。该式假定统一分组与位宽，真实模型可能有部分高精度层、padding 与不同张量格式，部署峰值还包括加载和工作区。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>4 位编号，每 128 个权重共享 16 位 scale，无零点。</li><li>平均 4+16÷128=4.125 位。</li><li>8×10⁹ 个权重约 4.125×10⁹ 字节，约 3.84 GiB，另加其他状态。</li></ol><p class="worked-conclusion">压缩率和提速都应按真实格式计量，且通过关键任务质量门槛。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>估算所有权重都按同一格式打包的空间，忽略混合精度、组末对齐与临时反量化缓冲。模型参数量按十亿计，存储结果以 GiB 显示。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>估算所有权重都按同一格式打包的空间，忽略混合精度、组末对齐与临时反量化缓冲。模型参数量按十亿计，存储结果以 GiB 显示。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">参数规模</label><output for="control-0" data-unit="B" aria-hidden="true">13 B</output></div>
             <input id="control-0" name="model" type="range" min="1" max="100" step="1" value="13">
@@ -53,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">每组元数据</label></div>
             <select id="control-3" name="metadata"><option value="16" selected>16-bit scale</option><option value="32">16-bit scale + 16-bit zero</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把 group size 从 128 调到 32，比较元数据比例变化。</li><li>比较 W4 和 W8，计算当前模型可给 KV 留下多少额外显存。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把 group size 从 128 调到 32，比较元数据比例变化。</li><li>比较 W4 和 W8，计算当前模型可给 KV 留下多少额外显存。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>精度记法</h3><p>W4A16 常表示权重为 4-bit，激活以 16-bit 计算，具体由内核决定。W8A8 则需要权重和激活的量化及适配的整数或 FP8 矩阵乘。</p></div><div><h3>带元数据的压缩</h3><p>每组需 scale，有些格式还保存 zero point。张量 padding、对齐、部分高精度权重和加载阶段的临时内存也要预算。</p></div><div><h3>标定与性能</h3><p>AWQ 以激活统计保护更敏感的权重通道，SmoothQuant 通过等价缩放把部分量化难度从激活转向权重。跑任务质量和不同 batch/上下文的实际 kernel 基准。</p></div></div><pre class="formula" aria-label="计算公式">effective_bits ≈ weight_bits + scale_and_zero_bits / group_size</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>精度记法</h3><p>量化需要数值刻度和编码一起定义。 W4A16 常表示权重为 4-bit，激活以 16-bit 计算，具体由内核决定。W8A8 则需要权重和激活的量化及适配的整数或 FP8 矩阵乘。</p></section><section><h3>带元数据的压缩</h3><p>元数据与敏感张量会改变真实压缩率。 每组需 scale，有些格式还保存 zero point。张量 padding、对齐、部分高精度权重和加载阶段的临时内存也要预算。</p></section><section><h3>标定与性能</h3><p>质量与性能都依赖实际部署条件。 AWQ 以激活统计保护更敏感的权重通道，SmoothQuant 通过等价缩放把部分量化难度从激活转向权重。跑任务质量和不同 batch/上下文的实际 kernel 基准。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>按位宽比例直接除总显存，会漏掉 KV、激活和元数据。</li><li>校准数据与用户输入分布差太大，可能放大量化误差。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>量化会让模型忘记知识吗？</summary><p>它近似原权重而非直接删训练样本，误差可能影响某些任务和输出。常见文本平均分变化小，也不能保证数值、代码或长尾任务都稳定，需做切片验证。</p></details><details><summary>产品应选几位量化？</summary><p>先确定质量容忍度、硬件和延迟目标，再比较候选位宽的任务表现、首 token、输出速率与并发成本。最低位数不一定给出最佳可用体验。</p></details><details><summary>为什么小 batch 快、大 batch 反而一般？</summary><p>小 batch 可能主要受权重带宽限制，压缩帮助明显。batch 增大后矩阵计算成为主导，低位内核、反量化和硬件吞吐决定收益，必须扫负载形状。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>W4A16 表示 KV cache 必须是 4-bit 吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 必须</label><label><input type="radio" name="quiz-1" value="1"> KV 精度是另一个选择</label><label><input type="radio" name="quiz-1" value="2"> 只有 GQA 时必须</label></div>
@@ -78,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 每参数元数据开销可能上升</label><label><input type="radio" name="quiz-2" value="1"> scale 数量下降</label><label><input type="radio" name="quiz-2" value="2"> 模型参数数下降</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>每组一个 scale，组越小，需存 scale 的组越多。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么 W4 weight-only 在大 batch 上有时加速有限？</summary><p>大 batch 权重复用更好，瓶颈可能转到矩阵乘或 KV。反量化、packing 布局、融合与低比特 Tensor Core 路径也决定真实耗时。</p></details><details><summary>灰度验证关注哪些输出？</summary><p>用领域任务、长输入、稀有 token、结构化输出与多语言等分片比较质量，记录同请求对照、近似 logits 漂移和端到端延迟。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-kv-quantization.html">KV Cache 量化与长上下文</a></li><li><a href="../serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener noreferrer">AWQ 论文</a></li><li><a href="https://arxiv.org/abs/2211.10438" target="_blank" rel="noopener noreferrer">SmoothQuant 论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-scheduler/serving-cuda-graphs.html">CUDA Graph 捕获、Batch Bucket 与 Padding</a></div><div><span>下一篇</span><a href="serving-kv-quantization.html">KV Cache 量化与长上下文</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么 W4 weight-only 在大 batch 上有时加速有限？</summary><p>大 batch 权重复用更好，瓶颈可能转到矩阵乘或 KV。反量化、packing 布局、融合与低比特 Tensor Core 路径也决定真实耗时。</p></details><details><summary>灰度验证关注哪些输出？</summary><p>用领域任务、长输入、稀有 token、结构化输出与多语言等分片比较质量，记录同请求对照、近似 logits 漂移和端到端延迟。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-kv-quantization.html">KV Cache 量化与长上下文</a></li><li><a href="../serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener noreferrer">AWQ 论文</a></li><li><a href="https://arxiv.org/abs/2211.10438" target="_blank" rel="noopener noreferrer">SmoothQuant 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-scheduler/serving-cuda-graphs.html">CUDA Graph 捕获、Batch Bucket 与 Padding</a></div><div><span>下一篇</span><a href="serving-kv-quantization.html">KV Cache 量化与长上下文</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const n = p.model * 1e9, group = Number(p.group), bits = Number(p.bits), meta = Number(p.metadata);
 const raw = n*bits/8/1024**3;
 const metadata = Math.ceil(n/group)*meta/8/1024**3;
@@ -98,8 +105,6 @@ const quant = raw + metadata;
 return {metrics:[['等效位宽',fmt(quant*1024**3*8/n,3)+' bit/参数'],['相对 BF16 压缩比',fmt(bf16/quant)+'×'],['量化后合计',fmt(quant)+' GiB']],
   bars:{title:'权重和元数据',unit:'GiB',items:[['BF16',bf16],['量化参数本体',raw],['量化元数据',metadata],['量化合计',quant]]},
   note:'没有计入 KV、算子 workspace、通信缓冲与捕获额外占用。显存减少也需要内核支持才能变成时延收益。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

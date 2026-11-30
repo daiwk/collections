@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="拖动中间卡顿，观察同一流式请求的平均生成时间与最大间隔。">
-  <title>TTFT、ITL、TPOT 与端到端时间 · 大模型面试实验室</title>
+  <meta name="description" content="用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。">
+  <title>TTFT、ITL、TPOT 与端到端时间 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>TTFT、ITL、TPOT 与端到端时间</h1>
-      <p>拖动中间卡顿，观察同一流式请求的平均生成时间与最大间隔。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>TTFT、ITL、TPOT 与端到端时间</h1><p class="lead">用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道流式响应分多次到达 · 理解平均值可能掩盖长停顿</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>“回复很慢”指开始等太久，还是写到一半卡住？</h2><p>流式体验至少有三种时间。TTFT 是发出请求到收到第一个有效 token 的等待，ITL 是相邻输出 token 的到达间隔，TPOT 是一条请求首尾之间的平均每 token 时间。首 token 很快却中间停顿，用户仍会觉得卡。测量还应区分模型内部生成时刻与客户端收到的时刻，因为网络和缓冲可能把几个 token 合在一个 chunk。</p>
+      <div class="everyday-example"><p>请求从 0 毫秒开始，token 在 100、110、120、320 毫秒到达。TTFT 为 100 毫秒，三个 ITL 为 10、10、200 毫秒，TPOT 为 220÷3≈73.3 毫秒。均值没有直接展示最后一次 200 毫秒停顿。</p></div>
+      <p class="takeaway">用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>沿客户端收到 token 的时刻读指标</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>请求发出</strong><span>记录 t₀，定义是客户端开始发送还是服务端接收，统计口径需固定。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>首 token 到达</strong><span>记录 t₁，t₁−t₀ 就是客户端 TTFT。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>后续逐个到达</strong><span>记录 t₂ 到 tₙ，逐间隔看 ITL，用首尾差除 n−1 得 TPOT。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>请求发出</h3><p>客户端端点包括网络和网关，更接近用户体验。内部计时有助于定位问题，但不能与客户端数字直接混比或混用时钟。</p></div><div class="step-detail" id="visual-detail-1"><h3>首 token 到达</h3><p>心跳、空 chunk 或协议角色事件通常不算有效输出 token。需要定义首个有效内容，避免不同客户端因为事件处理不同而产生指标差异。</p></div><div class="step-detail" id="visual-detail-2"><h3>后续逐个到达</h3><p>单 token 请求没有后续间隔，TPOT 应标记不可用。若 chunk 含多个 token，应区分 chunk 到达与引擎 token 时刻，不伪造精确到达。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathrm{TTFT}=t_1-t_0,\quad \mathrm{ITL}_i=t_i-t_{i-1},\quad \mathrm{TPOT}=\frac{t_n-t_1}{n-1}">\mathrm{TTFT}=t_1-t_0,\quad \mathrm{ITL}_i=t_i-t_{i-1},\quad \mathrm{TPOT}=\frac{t_n-t_1}{n-1}</div></div>
+          <dl class="symbol-list"><div><dt>t₀</dt><dd>请求计时起点</dd></div><div><dt>t₁</dt><dd>第一个有效输出 token 到达时刻</dd></div><div><dt>ti</dt><dd>第 i 个输出 token 到达时刻</dd></div><div><dt>n</dt><dd>输出 token 数，TPOT 要求 n 大于 1</dd></div><div><dt>TTFT</dt><dd>首次输出等待</dd></div><div><dt>ITLi</dt><dd>相邻 token 到达间隔</dd></div><div><dt>TPOT</dt><dd>一条请求的平均后续 token 时间</dd></div></dl><p>首 token 用请求起点到第一次内容的差，逐 token 间隔使用相邻时刻，TPOT 把首尾跨度平均到 n−1 个间隔。它们回答不同问题，分位数也应注明按请求还是按间隔统计，以及是否包括失败与超时。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>token 时刻为 100、110、120、320 毫秒，起点 0。</li><li>TTFT=100，ITL 为 10、10、200 毫秒。</li><li>TPOT=(320−100)÷3≈73.3 毫秒，最长卡顿仍是 200 毫秒。</li></ol><p class="worked-conclusion">用户体验需要同时看起步和停顿分布，平均速率无法替代尾部间隔。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>从客户端请求时刻 0 开始，输入第一个 token 到达时间。从第 2 个输出开始，在中间某个间隔叠加额外停顿，之后恢复相同节奏。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>从客户端请求时刻 0 开始，输入第一个 token 到达时间。从第 2 个输出开始，在中间某个间隔叠加额外停顿，之后恢复相同节奏。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">第一个 token 到达</label><output for="control-0" data-unit="ms" aria-hidden="true">180 ms</output></div>
             <input id="control-0" name="first" type="range" min="20" max="1000" step="10" value="180">
@@ -53,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">中段附加停顿</label><output for="control-3" data-unit="ms" aria-hidden="true">100 ms</output></div>
             <input id="control-3" name="stall" type="range" min="0" max="500" step="5" value="100">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>增加中段卡顿，比较 TTFT、TPOT 和最大 ITL 分别如何变化。</li><li>固定一处卡顿并增加输出 token 数，比较平均值对异常的敏感度。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>增加中段卡顿，比较 TTFT、TPOT 和最大 ITL 分别如何变化。</li><li>固定一处卡顿并增加输出 token 数，比较平均值对异常的敏感度。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>统一时钟与端点</h3><p>客户端 TTFT 从发出请求到收到第一个有效输出 token。E2E 要说明截止于最后 token 或协议完成事件。本页用最后 token。引擎内部指标的起点可以不同。</p></div><div><h3>逐间隔和请求均值</h3><p>ITL 在本页指每对相邻输出 token 的到达间隔。TPOT 指按请求取第一个到最后一个 token 的时间，再除以 n−1。单 token 请求没有这个均值。</p></div><div><h3>采集口径</h3><p>流式框架可能将多个 token 合在一个 chunk。可以分别记录 chunk 间隔与引擎真实 token 时刻，并区分客户端网络、缓冲和 GPU step。</p></div></div><pre class="formula" aria-label="计算公式">TTFT = t₁ − t₀；ITL_i = tᵢ − tᵢ₋₁；TPOT = (tₙ − t₁)/(n−1)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>统一时钟与端点</h3><p>先统一端点，再比较时间数字。 客户端 TTFT 从发出请求到收到第一个有效输出 token。E2E 要说明截止于最后 token 或协议完成事件。本页用最后 token。引擎内部指标的起点可以不同。</p></section><section><h3>逐间隔和请求均值</h3><p>平均间隔与单次长停顿要分别观察。 ITL 在本页指每对相邻输出 token 的到达间隔。TPOT 指按请求取第一个到最后一个 token 的时间，再除以 n−1。单 token 请求没有这个均值。</p></section><section><h3>采集口径</h3><p>传输 chunk 和模型 token 是不同事件。 流式框架可能将多个 token 合在一个 chunk。可以分别记录 chunk 间隔与引擎真实 token 时刻，并区分客户端网络、缓冲和 GPU step。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>用 n 而非 n−1 计算首尾平均间隔，会系统性低估。</li><li>把心跳或空事件算首 token，会虚假改善 TTFT。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>总耗时短就一定体验好吗？</summary><p>长等待后瞬间吐完和立即开始稳定输出，完成时间可能相同，感受却不同。产品应根据任务关注首 token、长停顿和最后完成时间，并配合进度反馈。</p></details><details><summary>产品看哪个指标最合适？</summary><p>交互问答通常同时看 TTFT 和输出间隔，长报告还看总完成时间。为长短输出分别设目标，单 token 请求不要硬算 TPOT，失败和超时也需保留。</p></details><details><summary>客户端一次收到多个 token 怎么算？</summary><p>先如实记录 chunk 到达与内容 token 数。若要精确引擎 ITL，需要服务端 token 时间戳，不能把同一 chunk 的 token 人为均匀摊开当作真实到达。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>TPOT 中为何通常除以 n−1？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> token id 从 1 开始</label><label><input type="radio" name="quiz-1" value="1"> n 个输出 token 之间只有 n−1 个间隔</label><label><input type="radio" name="quiz-1" value="2"> 为了把请求量算进分母</label></div>
@@ -78,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 一定相同</label><label><input type="radio" name="quiz-2" value="1"> 如果输出 token 总数一样就一定相同</label><label><input type="radio" name="quiz-2" value="2"> 可能不同，均值会掩盖局部卡顿</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>例如 20/20/20 ms 与 5/5/50 ms 平均一样，体验不同。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何比较两个工具报告的 ITL？</summary><p>先核对是单个 gap、chunk 间隔按 token 平均还是逐请求 TPOT。再确认聚合维度、起点、超时和无输出请求的处理。</p></details><details><summary>为什么 p99(TTFT)+p99(Decode) 通常不等于 p99(E2E)？</summary><p>两段 p99 可能来自不同请求，它们的相关性也未知。要逐个请求求和再聚合端到端分位。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-goodput.html">SLO Goodput 与开环压测</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></div><div><span>下一篇</span><a href="serving-goodput.html">SLO Goodput 与开环压测</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何比较两个工具报告的 ITL？</summary><p>先核对是单个 gap、chunk 间隔按 token 平均还是逐请求 TPOT。再确认聚合维度、起点、超时和无输出请求的处理。</p></details><details><summary>为什么 p99(TTFT)+p99(Decode) 通常不等于 p99(E2E)？</summary><p>两段 p99 可能来自不同请求，它们的相关性也未知。要逐个请求求和再聚合端到端分位。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-goodput.html">SLO Goodput 与开环压测</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></div><div><span>下一篇</span><a href="serving-goodput.html">SLO Goodput 与开环压测</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 let now = p.first;
 const intervals=[];
 const stallAt=Math.floor((p.count+2)/2);
@@ -102,8 +109,6 @@ for (let i=2;i<=p.count;i++) {
 }
 return {metrics:[['客户端 TTFT',p.first+' ms'],['逐请求 TPOT',p.count>1?fmt((now-p.first)/(p.count-1))+' ms':'—'],['最大 ITL',intervals.length?Math.max(...intervals)+' ms':'—'],['末 token E2E',now+' ms']],
   table:{headers:['输出位置','到达时刻 ms','距上一个 token ms'],rows}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

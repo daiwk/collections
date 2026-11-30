@@ -4,496 +4,545 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="算法、训练 Infra、推理 Infra 与面试实战目录">
-  <title>大模型面试交互讲义</title>
+  <meta name="description" content="面向学生、算法工程师和产品经理的大模型图文讲义">
+  <title>大模型交互学习 · 从直觉到公式</title>
   <link rel="stylesheet" href="_assets/learning.css">
+
   <script defer src="_assets/catalog.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="index.html">专题目录</a><a href="index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="index.html">专题目录</a><a href="index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
-  <main id="main">
-    <section class="catalog-hero">
-      <div class="shell hero-grid">
-        <div>
-          <h1>大模型面试<br>交互讲义</h1>
-          <p>调参数看计算过程，再用面试题检查自己能否讲清原理、公式和工程取舍。</p>
-        </div>
-        <nav class="track-nav" aria-label="知识方向">
-          <div class="label">80 个专题</div><a href="#algorithm">大模型算法 <span>28</span></a><a href="#training">训练 Infra <span>22</span></a><a href="#serving">推理与 Serving Infra <span>23</span></a><a href="#practice">面试实战 <span>7</span></a>
-        </nav>
-      </div>
+  <main id="main" class="shell catalog-main">
+    <header class="catalog-hero">
+      <p class="eyebrow">从直觉到公式，从原理到应用</p>
+      <h1>把大模型<br>一点点看明白</h1>
+      <p class="lead">从一句话怎样变成 token 讲起，一路看到模型训练、推理服务和 Agent。每篇都可以看图、动手算、提问题。</p>
+      <nav class="track-nav" aria-label="知识方向"><a href="#foundations">从零理解大模型 <span>12 篇</span></a><a href="#algorithm">大模型算法 <span>28 篇</span></a><a href="#models">模型与前沿算法案例 <span>16 篇</span></a><a href="#training">训练 Infra <span>24 篇</span></a><a href="#serving">推理与 Serving Infra <span>25 篇</span></a><a href="#agents">Agent 与智能应用 <span>28 篇</span></a><a href="#practice">面试实战 <span>7 篇</span></a></nav>
+    </header>
+    <section id="paths" class="routes">
+      <h2>从适合自己的地方开始</h2>
+      <p class="muted">第一次接触时先读例子和示意图。想继续深入，可以接着推公式、运行实验，再看工程问答。</p>
+      <div class="route-grid"><div><h3>第一次接触大模型</h3><ol><li><a href="foundations/first-steps/foundation-next-token.html">大模型在做什么 · 逐 token 续写</a></li><li><a href="foundations/first-steps/foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a></li><li><a href="foundations/first-steps/foundation-softmax.html">概率与 Softmax · 给候选分配一块蛋糕</a></li><li><a href="algorithm/01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a></li><li><a href="algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="foundations/learning-memory/foundation-context.html">上下文、参数与记忆 · 信息分别存在哪里</a></li></ol></div><div><h3>产品经理与应用开发</h3><ol><li><a href="foundations/product-decisions/foundation-cost.html">质量、延迟与费用 · 怎样算一次任务的成本</a></li><li><a href="foundations/product-decisions/foundation-evaluation.html">准确率、召回率与切片 · 怎样判断真的有进步</a></li><li><a href="agents/agent-basics/agent-loop.html">Agent 循环 · 从回答到完成任务</a></li><li><a href="agents/agent-basics/agent-workflow.html">工作流与自主 Agent · 哪些分支值得交给模型</a></li><li><a href="algorithm/05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></li><li><a href="practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li></ol></div><div><h3>算法工程师与在校生</h3><ol><li><a href="algorithm/01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="algorithm/01-transformer/rope-position.html">RoPE 与相对位置</a></li><li><a href="algorithm/04-posttraining/lora.html">LoRA 与低秩参数高效微调</a></li><li><a href="algorithm/04-posttraining/dpo.html">DPO 与偏好对</a></li><li><a href="algorithm/04-posttraining/grpo.html">GRPO 与可验证奖励</a></li></ol></div><div><h3>Infra 与面试进阶</h3><ol><li><a href="training/gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="training/distributed-training/fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a></li><li><a href="serving/serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="serving/serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="practice/design-debug/diagnose-gpu-step.html">诊断题 · GPU 慢了还是等得更久</a></li></ol></div></div>
     </section>
-    <div class="shell catalog-main">
-      <section id="paths" class="routes">
-        <h2>复习路线</h2>
-        <p class="muted">按岗位挑一条路线热身，再从下方目录挑专题。P0 表示核心原理，P1 表示常见追问，P2 表示延伸专题。</p>
-        <div class="route-grid"><div><h3>大模型算法</h3><ol><li><a href="algorithm/01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="algorithm/01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></li><li><a href="algorithm/02-architectures/scaling-law.html">Scaling Law 与计算预算</a></li><li><a href="algorithm/04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="algorithm/04-posttraining/grpo.html">GRPO 与可验证奖励</a></li><li><a href="practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li></ol></div><div><h3>训练 Infra</h3><ol><li><a href="training/gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="training/distributed-training/tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></li><li><a href="training/distributed-training/fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a></li><li><a href="training/distributed-training/pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a></li><li><a href="training/training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li><li><a href="training/training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></li></ol></div><div><h3>推理与 Serving Infra</h3><ol><li><a href="serving/serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li><li><a href="serving/serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="serving/serving-scheduler/serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></li><li><a href="serving/serving-execution/serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="serving/serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="serving/serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li></ol></div><div><h3>面试实战</h3><ol><li><a href="practice/coding/implement-masked-softmax.html">手写稳定 Masked Softmax</a></li><li><a href="practice/coding/implement-lru.html">手写 LRU 缓存</a></li><li><a href="practice/coding/implement-sharded-topk.html">手写分片 Top-K 合并</a></li><li><a href="practice/design-debug/design-training-budget.html">系统设计题 · 训练预算与交付</a></li><li><a href="practice/design-debug/design-streaming-admission.html">系统设计题 · 多租户流式推理</a></li><li><a href="practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li></ol></div></div>
-      </section>
-      <section id="catalog" aria-labelledby="catalog-title">
-        <h2 id="catalog-title">完整目录</h2>
-        <div class="filters" hidden>
-          <label>搜索专题<input id="search" type="search" placeholder="例如 KV cache、并行、GRPO" autocomplete="off"></label>
-          <label>方向<select id="track-filter"><option value="">全部方向</option><option value="algorithm">大模型算法</option><option value="training">训练 Infra</option><option value="serving">推理与 Serving Infra</option><option value="practice">面试实战</option></select></label>
-          <label>优先级<select id="priority-filter"><option value="">全部优先级</option><option value="P0">P0 · 核心原理</option><option value="P1">P1 · 常见追问</option><option value="P2">P2 · 延伸专题</option></select></label>
-          <button type="button" id="clear-filters">清空筛选</button>
-        </div>
-        <p id="catalog-count" class="muted" role="status" hidden></p>
-        <noscript><p class="muted">可以浏览完整目录。专题筛选和计算实验需启用 JavaScript。</p></noscript>
-        <p id="no-results" hidden>没有匹配的专题。可以缩短关键词或清空筛选条件。</p>
-        <section class="track" id="algorithm" data-track="algorithm">
-          <div class="track-heading">
-            <h2>大模型算法</h2>
-            <p>沿着从输入、网络与预训练到对齐、评测的路径，复习大模型算法岗位常见推导和取舍。</p>
-          </div>
+    <section id="catalog" aria-labelledby="catalog-title">
+      <h2 id="catalog-title">全部 140 个知识点</h2>
+      <div class="filters" hidden>
+        <label>找一个问题<input id="search" type="search" placeholder="例如 注意力、Agent、显存、GRPO" autocomplete="off"></label>
+        <label>知识方向<select id="track-filter"><option value="">全部方向</option><option value="foundations">从零理解大模型</option><option value="algorithm">大模型算法</option><option value="models">模型与前沿算法案例</option><option value="training">训练 Infra</option><option value="serving">推理与 Serving Infra</option><option value="agents">Agent 与智能应用</option><option value="practice">面试实战</option></select></label>
+        <label>阅读深度<select id="level-filter"><option value="">全部深度</option><option>入门</option><option>进阶</option><option>深入</option></select></label>
+        <button type="button" id="clear-filters">清空</button>
+      </div>
+      <p id="catalog-count" class="muted" role="status" hidden></p>
+      <p id="no-results" hidden>没有匹配的专题。试试缩短关键词或清空筛选。</p>
+      <noscript><p>启用 JavaScript 后可搜索、运行实验和排版公式。</p></noscript>
+      <section class="track" id="foundations" data-track="foundations">
+          <header class="track-heading"><h2>从零理解大模型</h2><p>面向学生、产品经理与希望补齐基础的工程师，用生活例子进入数字、模型与应用。</p></header>
+          <section class="catalog-section" id="foundations-first-steps" data-section>
+              <h3>先理解模型与数字</h3><p class="muted">从接龙、向量和概率出发，建立读后续页面所需的直觉。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/first-steps/foundation-next-token.html">大模型在做什么 · 逐 token 续写</a><p>聊天模型怎样从一句话写出下一句话？ 整段生成由许多条件预测连续组成。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/first-steps/foundation-vectors.html">向量与矩阵 · 把文字放进数字表格</a><p>模型怎样用一串数字表达一个词？ 矩阵乘法把输入按不同权重混合为输出。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/first-steps/foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a><p>搜索“轻便电脑”，怎样找到“超薄笔记本”？ 余弦相似度衡量向量方向的接近程度。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/first-steps/foundation-softmax.html">概率与 Softmax · 给候选分配一块蛋糕</a><p>一组任意分数怎样变成加起来为 1 的概率？ Softmax 将相对分数转换成概率分布。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="foundations-learning-memory" data-section>
+              <h3>模型怎样学习与使用信息</h3><p class="muted">用小数字理解梯度、训练、上下文和证据。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/learning-memory/foundation-gradient.html">梯度下降 · 沿着误差减少的方向改参数</a><p>模型怎样从“答错了”变成下一次更接近？ 梯度下降按损失的局部变化率更新参数。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/learning-memory/foundation-backprop.html">反向传播 · 谁该为这次错误负责</a><p>多个计算环节连在一起，怎样知道每个参数改多少？ 反向传播用链式法则沿计算图累积梯度。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/learning-memory/foundation-training-inference.html">训练与推理 · 学习和使用怎样区分</a><p>发一句问题给模型，它就把问题学进参数了吗？ 训练更新参数，常规推理使用已有参数。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/learning-memory/foundation-context.html">上下文、参数与记忆 · 信息分别存在哪里</a><p>模型记得刚才的话，为什么换个窗口又忘了？ 上下文预算由多种输入和输出预留共同占用。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/learning-memory/foundation-hallucination.html">幻觉与置信度 · 流畅答案为什么也会出错</a><p>模型语气很肯定，为什么引用却查不到？ 事实质量应同时看正确性与回答覆盖。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="foundations-product-decisions" data-section>
+              <h3>把能力变成可验证的产品</h3><p class="muted">把任务、评测与成本写成清楚的决策标准。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/product-decisions/foundation-prompt.html">提示词与结构 · 把任务交代清楚</a><p>怎样让模型知道“帮我总结”具体要交付什么？ 提示词是把目标、材料与输出约定交给模型的接口。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/product-decisions/foundation-evaluation.html">准确率、召回率与切片 · 怎样判断真的有进步</a><p>一个模型总体 90 分，为什么仍可能不适合你的业务？ 准确率与召回分别描述标出结果的可靠程度和目标覆盖程度。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="foundations/product-decisions/foundation-cost.html">质量、延迟与费用 · 怎样算一次任务的成本</a><p>便宜模型每次调用更省钱，整个任务也一定更省吗？ 每成功任务成本把质量与调用开销放在一起比较。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li></ul></section></section><section class="track" id="algorithm" data-track="algorithm">
+          <header class="track-heading"><h2>大模型算法</h2><p>从一句话如何变成数字，讲到模型怎样学习、推理和接受评测。每个主题都有可点选的示意图、可手算的例子与可操作实验。</p></header>
           <section class="catalog-section" id="algorithm-01-transformer" data-section>
-            <h3>Transformer 基础</h3>
-            <p class="muted">写出一个 decoder-only 模型中 token、logits、注意力和 FFN 的张量流。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a><p>从字符对的频率出发，逐轮复现子词词表的构建。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a><p>从 next-token 概率推导负对数似然、梯度与 PPL。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a><p>逐行计算 QKᵀ、掩码、softmax 与 V 的加权求和。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/01-transformer/norm-residual.html">LayerNorm、RMSNorm 与残差</a><p>区分归一化的统计量与 Pre-Norm/Post-Norm 的位置。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/01-transformer/rope-position.html">RoPE 与相对位置</a><p>用二维旋转验证相对位置如何进入 QK 内积。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/01-transformer/swiglu-ffn.html">SwiGLU 与 FFN 宽度</a><p>比较门控激活数值、隐藏宽度和参数预算。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a><p>改变 KV 头数，算出分组共享与每 token 的缓存变化。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="algorithm-02-architectures" data-section>
-            <h3>模型架构与扩展规律</h3>
-            <p class="muted">估算稠密与稀疏模型预算，并区分低秩 KV 缓存与固定大小的递归状态。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P2">
-                <span class="priority p2" title="延伸专题">P2</span>
-                <div><a href="algorithm/02-architectures/multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a><p>按潜变量和解耦位置分支分别计算缓存。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/02-architectures/scaling-law.html">Scaling Law 与计算预算</a><p>固定 FLOPs，分配参数和训练 token，观察拟合损失变化。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/02-architectures/moe-routing.html">MoE 路由与专家容量</a><p>观察 token 路由偏斜、容量上限与被处理的 token。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/02-architectures/linear-attention.html">线性注意力与状态递推</a><p>对照显式加权和与递推状态，手算因果核注意力。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P2">
-                <span class="priority p2" title="延伸专题">P2</span>
-                <div><a href="algorithm/02-architectures/gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a><p>改变衰减、写入强度和 key 相关性，测重写与串扰。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="algorithm-03-pretraining" data-section>
-            <h3>预训练数据与优化</h3>
-            <p class="muted">把数据配比、有效 token、优化器和调度的口径连接起来。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/03-pretraining/data-mixture.html">预训练数据配比与去重</a><p>从目标采样配比推导各域 token 预算和重复轮数。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/03-pretraining/adamw.html">AdamW、动量与梯度裁剪</a><p>用一维训练轨迹对照 AdamW 与把 L2 项加进梯度的 Adam。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/03-pretraining/lr-token-schedule.html">学习率调度与有效 Token 计数</a><p>把 warmup 和 cosine decay 的位置换算成 optimizer step。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a><p>对比 padding、装箱与分块因果掩码。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="algorithm-04-posttraining" data-section>
-            <h3>后训练与对齐</h3>
-            <p class="muted">从监督微调、参数高效适配到偏好优化、在线强化学习和蒸馏。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a><p>查看多轮会话中哪些目标 token 产生监督。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/04-posttraining/lora.html">LoRA 与低秩参数高效微调</a><p>改变 rank，核算 trainable 参数与 delta 权重缩放。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/04-posttraining/dpo.html">DPO 与偏好对</a><p>计算策略相对 reference 的偏好边际及 logistic loss。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/04-posttraining/rlhf-ppo.html">RLHF、奖励模型与 PPO</a><p>对照偏好模型概率和 PPO 的裁剪分支。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/04-posttraining/grpo.html">GRPO 与可验证奖励</a><p>用组内均值和标准差构造优势，观察同分组失去信号。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/04-posttraining/distillation.html">知识蒸馏与温度</a><p>比较教师与学生的软目标、KL 和温度缩放。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="algorithm-05-evaluation" data-section>
-            <h3>评测、检索与多模态</h3>
-            <p class="muted">用可复算指标区分生成、排序、裁判判断和输入预算各自的影响。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a><p>用有限候选的组合数计算 pass@k，区分选择器的实测质量。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a><p>把位置偏差注入一个裁判，再用换位盲评观察分歧。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/05-evaluation/multimodal-patches.html">视觉 Token、投影与多模态预算</a><p>从图像尺寸、patch 和空间合并估算语言模型上下文占用。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a><p>调节召回预算和混合排序，区分 evidence recall 与最终回答质量。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="algorithm-06-decoding" data-section>
-            <h3>解码与推理时计算</h3>
-            <p class="muted">从单步采样分布出发，推导候选规模、答案相关性和验证器噪声怎样影响最终效果。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="algorithm/06-decoding/decoding-sampling.html">Temperature、Top-k 与 Top-p</a><p>逐步查看温度缩放、候选集合、重归一化和逆 CDF 采样。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="algorithm/06-decoding/test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a><p>控制候选相关性与验证器误判，比较候选存在正确解和实际选中正确解的概率。</p></div>
-              </li>
-            </ul>
-          </section>
-        </section>
-        <section class="track" id="training" data-track="training">
-          <div class="track-heading">
-            <h2>训练 Infra</h2>
-            <p>从 GPU 内核、跨卡并行到吞吐估算、数值稳定和故障恢复。</p>
-          </div>
+              <h3>Transformer 基础</h3><p class="muted">从一个具体问题进入，先看过程图和小实验，再按需阅读公式、边界和问答。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="algorithm/01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a><p>为什么同一句话会被数成不同数量的 token？ BPE 每轮减少的是当前语料中的 token 数。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="algorithm/01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a><p>模型说错一个词，要扣多少分？ 困惑度将平均对数损失转回指数尺度。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a><p>写“它”时，模型怎样回头找所指的东西？ 注意力把匹配强度转换成加权读取。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/01-transformer/norm-residual.html">LayerNorm、RMSNorm 与残差</a><p>网络很深，信息怎样传得稳？ 归一化控制输入尺度，残差连接保留直接传递并叠加修正的路径。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/01-transformer/rope-position.html">RoPE 与相对位置</a><p>模型怎样区分“你看我”和“我看你”的位置？ RoPE 用旋转让注意力分数感知位置差。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="algorithm/01-transformer/swiglu-ffn.html">SwiGLU 与 FFN 宽度</a><p>每个 token 读完上下文后，还要怎样加工？ SwiGLU 通过内容相关的门调制特征。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a><p>许多查询头能共用一本历史笔记吗？ GQA 用查询头共享 KV 降低历史缓存。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="algorithm-02-architectures" data-section>
+              <h3>模型架构与扩展规律</h3><p class="muted">从一个具体问题进入，先看过程图和小实验，再按需阅读公式、边界和问答。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P2" data-level="深入">
+                  <div><a href="algorithm/02-architectures/multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a><p>历史笔记能先压缩，再按需要展开吗？ MLA 用较短潜向量表示历史内容，并将位置路径单独处理。</p></div>
+                  <span class="reading-meta">深入 · 16 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/02-architectures/scaling-law.html">Scaling Law 与计算预算</a><p>同样的训练预算，模型越大越好吗？ 固定训练计算时，参数与数据要共同配置。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/02-architectures/moe-routing.html">MoE 路由与专家容量</a><p>每个词都要请所有专家一起处理吗？ MoE 让参数容量与每 token 激活计算部分解耦。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="algorithm/02-architectures/linear-attention.html">线性注意力与状态递推</a><p>历史越来越长，能只维护一张固定笔记吗？ 可分解的相似度允许先累计状态，再按查询读取。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P2" data-level="深入">
+                  <div><a href="algorithm/02-architectures/gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a><p>笔记里的同一个事实更新了，怎样擦掉旧答案？ Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。</p></div>
+                  <span class="reading-meta">深入 · 16 分钟</span>
+                </li></ul></section><section class="catalog-section" id="algorithm-03-pretraining" data-section>
+              <h3>预训练数据与优化</h3><p class="muted">从一个具体问题进入，先看过程图和小实验，再按需阅读公式、边界和问答。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/03-pretraining/data-mixture.html">预训练数据配比与去重</a><p>训练数据多一点，为什么反而可能学偏？ 数据配比改变各领域的学习权重，也改变重复曝光次数。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/03-pretraining/adamw.html">AdamW、动量与梯度裁剪</a><p>模型每次改参数，为什么要记住之前的梯度？ AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/03-pretraining/lr-token-schedule.html">学习率调度与有效 Token 计数</a><p>训练进度应该看第几步，还是已经读了多少内容？ 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="algorithm/03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a><p>短作业能拼在一张纸上，少浪费空白吗？ Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="algorithm-04-posttraining" data-section>
+              <h3>后训练与对齐</h3><p class="muted">从一个具体问题进入，先看过程图和小实验，再按需阅读公式、边界和问答。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="algorithm/04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a><p>给模型看聊天记录，怎样教它只学会回答？ SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/04-posttraining/lora.html">LoRA 与低秩参数高效微调</a><p>想改模型的一项技能，必须重写全部参数吗？ LoRA 降低可训练参数和优化器状态，补丁矩阵可在兼容条件下合并回权重。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/04-posttraining/dpo.html">DPO 与偏好对</a><p>只知道两个回答哪个更好，能直接训练吗？ DPO 比较两个回答相对参考模型的对数概率变化。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/04-posttraining/rlhf-ppo.html">RLHF、奖励模型与 PPO</a><p>给模型一位打分老师，怎样防止它只钻评分空子？ PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/04-posttraining/grpo.html">GRPO 与可验证奖励</a><p>同一道题的多份答案，能互相当作参照吗？ 组内归一化衡量同题不同回答的相对表现。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="algorithm/04-posttraining/distillation.html">知识蒸馏与温度</a><p>大老师的答案怎样教给小模型？ 软标签蒸馏让学生匹配教师的分布结构。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="algorithm-05-evaluation" data-section>
+              <h3>评测、检索与多模态</h3><p class="muted">从一个具体问题进入，先看过程图和小实验，再按需阅读公式、边界和问答。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a><p>试十次总有一次成功，和一次就能答对差多少？ Pass@k 表示候选集合里出现成功答案的机会。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="algorithm/05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a><p>让模型当裁判，怎样知道它有没有偏心？ 模型裁判的胜率需要同时报告判分规则和偏差检查。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="入门">
+                  <div><a href="algorithm/05-evaluation/multimodal-patches.html">视觉 Token、投影与多模态预算</a><p>一张图片怎样变成模型能读的数字？ 视觉预算与分辨率、切块和后续压缩共同相关。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="入门">
+                  <div><a href="algorithm/05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a><p>模型不知道公司文档，怎样让它带着资料回答？ RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="algorithm-06-decoding" data-section>
+              <h3>解码与推理时计算</h3><p class="muted">从一个具体问题进入，先看过程图和小实验，再按需阅读公式、边界和问答。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="algorithm/06-decoding/decoding-sampling.html">Temperature、Top-k 与 Top-p</a><p>模型每次回答不同，随机性从哪里来？ 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="algorithm/06-decoding/test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a><p>多想几份答案，怎样把额外计算变成正确率？ 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section></section><section class="track" id="models" data-track="models">
+          <header class="track-heading"><h2>模型与前沿算法案例</h2><p>用 2024—2026 年原论文和官方资料学习机制，每页标明资料日期，实验明确给出教学假设。</p></header>
+          <section class="catalog-section" id="models-deepseek-family" data-section>
+              <h3>DeepSeek 系列的关键机制</h3><p class="muted">按报告日期看稀疏激活、压缩缓存、推理奖励与长上下文成本。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/deepseek-family/model-deepseek-v2.html">DeepSeek-V2 · 同时压缩历史与稀疏计算</a><p>2024-05资料案例。一个大模型可以既少读权重，又少存历史吗？ 稀疏专家与低维 KV 分别处理计算路径与历史存储。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/deepseek-family/model-deepseek-v3.html">DeepSeek-V3 · 多 token 预测怎样增加学习信号</a><p>2024-12资料案例。一个位置只教下一词，会错过更远的训练信号吗？ MTP 增加未来位置的监督，辅助权重控制其在总目标中的作用。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/deepseek-family/model-deepseek-r1.html">DeepSeek-R1 · 可验证奖励与推理数据</a><p>2025-01资料案例。能自动判对错的题目，怎样帮助模型学推理？ 可验证反馈让模型从自生成候选中获得学习信号。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/deepseek-family/model-deepseek-v32.html">DeepSeek-V3.2 · 先索引，再稀疏读取</a><p>2025-12资料案例。百万字材料里，必须逐字做同样重的匹配吗？ 稀疏读取把重计算集中到选中位置，索引成本也必须计入。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/deepseek-family/model-deepseek-v4.html">DeepSeek-V4 · 混合压缩注意力的资源账</a><p>2026-04资料案例。历史压缩到不同精度，怎样兼顾细节和长度？ 混合压缩结构要按各类状态分别核算，再以任务检验细节损失。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/deepseek-family/model-deepseek-v41.html">DeepSeek-V4.1-Flash · 按阶段与缓存类型算成本</a><p>2026-09资料案例。读入长材料和逐字回答，能用不同计算路径吗？ 890 字节/token 只对应报告中特定全局常驻缓存口径。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li></ul></section><section class="catalog-section" id="models-qwen-multimodal" data-section>
+              <h3>Qwen 的混合结构与多模态</h3><p class="muted">理解思考预算、混合注意力、视频时间与流式语音。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/qwen-multimodal/model-qwen3.html">Qwen3 · 把思考预算当作产品参数</a><p>2025-05资料案例。每个问题都值得花同样长的时间思考吗？ 预算可以作为质量、时间与费用之间的控制变量。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/qwen-multimodal/model-qwen3-next.html">Qwen3-Next · 固定状态与精确回看的混合</a><p>2025-09资料案例。能让多数层写笔记，少数层保留详细历史吗？ 混合结构的资源量是固定状态与增长型 KV 的总和。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/qwen-multimodal/model-qwen3-vl.html">Qwen3-VL · 视频的时间戳与多层视觉特征</a><p>2025-11资料案例。看懂一段视频，为什么既要知道在哪，也要知道何时？ 视频理解需要同时管理时间覆盖、空间信息与序列预算。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/qwen-multimodal/model-qwen35-omni.html">Qwen3.5-Omni · 语音流的生成与播放节奏</a><p>2026-04资料案例。模型生成语音很快，为什么用户仍可能听到卡顿？ 流式语音同时受生成、对齐、网络与播放缓冲影响。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li></ul></section><section class="catalog-section" id="models-reasoning-agents" data-section>
+              <h3>推理训练与并行 Agent 案例</h3><p class="muted">从任务依赖与训练归一化理解系统取舍。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/reasoning-agents/model-kimi-k25.html">Kimi K2.5 · 多模态任务与并行子代理</a><p>2026-02，2026-08修订资料案例。把大任务交给多个助手，怎样知道省了多少时间？ 并行收益受依赖图与最慢工作组限制。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/reasoning-agents/model-dapo.html">DAPO · 长回答在强化学习里怎样计权</a><p>2025-03资料案例。一份长解答和一份短解答，训练时该有多大权重？ 平均分母决定不同长度回答的权重。</p></div>
+                  <span class="reading-meta">进阶 · 15 分钟</span>
+                </li></ul></section><section class="catalog-section" id="models-architecture-alternatives" data-section>
+              <h3>其他重要模型与架构</h3><p class="muted">比较状态空间、局部注意力、掩码扩散与长上下文训练。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/architecture-alternatives/model-mamba2.html">Mamba-2 · 把历史变成可更新的状态</a><p>从 2024 年 5 月的 SSD 论文理解状态递推与分块计算，亲手观察旧信息如何衰减。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/architecture-alternatives/model-gemma3.html">Gemma 3 · 局部层与全局层轮流工作</a><p>依据 2025 年 3 月报告，用局部与全局注意力混合解释长上下文中的 KV 内存取舍。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/architecture-alternatives/model-llada.html">LLaDA · 从一排空格逐步还原文字</a><p>依据 2025 年 2 月论文，理解掩码扩散语言模型怎样分轮填词，以及步数与成本的关系。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="models/architecture-alternatives/model-llama3.html">Llama 3 · 长上下文怎样经过训练与验收</a><p>沿 2024 年 Llama 3 报告中的长上下文继续预训练思路，理解长度扩展的训练代价与评测。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li></ul></section></section><section class="track" id="training" data-track="training">
+          <header class="track-heading"><h2>训练 Infra</h2><p>从 GPU 内核、跨卡并行到吞吐估算、数值稳定和故障恢复。</p></header>
           <section class="catalog-section" id="training-gpu-kernels" data-section>
-            <h3>GPU 与 Kernel</h3>
-            <p class="muted">先判断瓶颈，在带宽、复用率、并行度与流水之间做取舍。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a><p>用每字节运算量区分带宽瓶颈与算力瓶颈。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/gpu-kernels/gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a><p>从寄存器、共享内存和线程上限估算 SM 的驻留并行度。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="training/gpu-kernels/gpu-memory-coalescing.html">Coalescing 与 Bank Conflict</a><p>对比 global memory 的 sector 合并和 shared memory 的 bank 冲突。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="training/gpu-kernels/gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a><p>用 M×N×K 分块估算 BF16 矩阵乘法的流量与 shared memory。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/gpu-kernels/gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a><p>计算逐元素算子链的临时张量流量和启动开销。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a><p>分块计算精确 softmax，直观看到中间矩阵的显存规模。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a><p>把 kernel 时间、通信重叠和 GPU 空闲映射到实际 step 时间。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="training-distributed-training" data-section>
-            <h3>分布式训练</h3>
-            <p class="muted">按参数、序列、层和专家划分工作，跟踪每个 rank 的数据与通信。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/ddp-gradient-buckets.html">DDP 与梯度 Bucket</a><p>模拟反向传播中梯度就绪、bucket 发射与通信尾部。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/training-collectives.html">NCCL Collective 与 Ring 估算</a><p>对照 AllReduce、ReduceScatter、AllGather 和 AllToAll 的列表布局与流量。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/tensor-parallel-linear.html">Tensor Parallel：列切与行切</a><p>手算两层 MLP 的局部乘积和跨 rank 合并。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a><p>运行 GPipe 或 1F1B 教学调度，比较气泡与待反向激活数。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a><p>核算不同 sharding 阶段的常驻状态，并观察参数聚合峰值。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="training/distributed-training/sequence-parallel-activations.html">Sequence Parallel 与激活布局</a><p>跟踪 TP 区域前后的 token 分片，量化复制激活与通信量。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="training/distributed-training/context-parallel-ring.html">Context Parallel 与 Ring Attention</a><p>量化长序列分摊计算与环形 KV 交换的成本。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/expert-parallel-routing.html">Expert Parallel 与 AllToAll</a><p>用专家热点、Top-k 和容量因子模拟 MoE dispatch 的尾部。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/distributed-training/training-rank-topology.html">并行网格、Rank 映射与互联</a><p>在 32 卡集群上重排 TP、PP、DP 坐标，统计跨节点通信组。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="training-training-systems" data-section>
-            <h3>训练效率与可靠性</h3>
-            <p class="muted">做显存、吞吐和工期估算，处理精度、数据供给与恢复。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/training-systems/training-memory-budget.html">训练显存预算与 OOM</a><p>把参数、梯度、优化器、激活和工作空间放进同一张显存账。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a><p>改变 checkpoint 分段长度，寻找保存边界和回放中间量的平衡。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/training-systems/training-mixed-precision.html">混合精度、Loss Scale 与溢出</a><p>用 FP16/BF16 的表示范围观察缩放前后的梯度舍入。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a><p>从参数量、token 吞吐和峰值算力反推训练效率及 GPU-hours。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/training-systems/training-input-pipeline.html">数据管线、Padding 与 Packing</a><p>模拟有序预取和 GPU 消费，比较 padding 浪费与输入等待。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="training/training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a><p>计算保存停顿、失败重跑和恢复开销之间的取舍。</p></div>
-              </li>
-            </ul>
-          </section>
-        </section>
-        <section class="track" id="serving" data-track="serving">
-          <div class="track-heading">
-            <h2>推理与 Serving Infra</h2>
-            <p>推理执行、GPU 调度、在线服务架构与容量验证。</p>
-          </div>
+              <h3>GPU 与 Kernel</h3><p class="muted">先判断瓶颈，在带宽、复用率、并行度与流水之间做取舍。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a><p>Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/gpu-kernels/gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a><p>Occupancy 描述可驻留线程组的比例，要结合就绪线程和资源消耗判断性能。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="深入">
+                  <div><a href="training/gpu-kernels/gpu-memory-coalescing.html">Coalescing 与 Bank Conflict</a><p>让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="深入">
+                  <div><a href="training/gpu-kernels/gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a><p>矩阵分块通过重复使用片上数据减少显存搬运，块大小同时影响并行资源。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/gpu-kernels/gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a><p>算子融合减少中间张量读写和启动开销，也可能增加寄存器与同步压力。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a><p>FlashAttention 用分块和在线归一化减少注意力中间量的显存读写。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a><p>性能时间线用事件先后和重叠找出关键路径，避免把并行耗时重复相加。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="training-distributed-training" data-section>
+              <h3>分布式训练</h3><p class="muted">按参数、序列、层和专家划分工作，跟踪每个 rank 的数据与通信。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/ddp-gradient-buckets.html">DDP 与梯度 Bucket</a><p>DDP 用梯度分桶提前通信，在保持副本更新一致的同时隐藏部分同步开销。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/training-collectives.html">NCCL Collective 与 Ring 估算</a><p>集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/tensor-parallel-linear.html">Tensor Parallel：列切与行切</a><p>张量并行把同一层切到多卡，列切与行切相配可减少中间结果拼接。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a><p>流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a><p>ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="深入">
+                  <div><a href="training/distributed-training/sequence-parallel-activations.html">Sequence Parallel 与激活布局</a><p>序列并行在张量并行组内分摊部分逐 token 区域的激活，节省重复存储。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="深入">
+                  <div><a href="training/distributed-training/context-parallel-ring.html">Context Parallel 与 Ring Attention</a><p>上下文并行让各卡负责一段序列，通过交换 KV 完成长上下文注意力。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/expert-parallel-routing.html">Expert Parallel 与 AllToAll</a><p>专家并行按路由交换 token，实际速度受网络流量和最热专家共同影响。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="深入">
+                  <div><a href="training/distributed-training/training-rank-topology.html">并行网格、Rank 映射与互联</a><p>并行组的物理映射决定高频通信走哪一级链路，应结合拓扑和实测选择。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="training-training-systems" data-section>
+              <h3>训练效率与可靠性</h3><p class="muted">做显存、吞吐和工期估算，处理精度、数据供给与恢复。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/training-systems/training-memory-budget.html">训练显存预算与 OOM</a><p>训练显存需要逐项核算权重、梯度、优化器、激活与执行时临时峰值。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a><p>激活重计算保存断点并在反向回放局部前向，以额外计算换取显存空间。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/training-systems/training-mixed-precision.html">混合精度、Loss Scale 与溢出</a><p>混合精度平衡速度、数值范围和误差，缩放梯度有助于减少低精度下溢。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a><p>先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/training-systems/training-input-pipeline.html">数据管线、Padding 与 Packing</a><p>数据管线要同时提高供给速度和有效 token 比例，避免 GPU 等数据或计算填充。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="training/training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a><p>完整 checkpoint 与合适保存间隔共同决定故障后能恢复到哪里、要损失多少训练时间。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="training-recent-training-systems" data-section>
+              <h3>近期训练系统机制</h3><p class="muted">以公开论文和官方实现为例，理解异步计算与专家通信的取舍。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P2" data-level="深入">
+                  <div><a href="training/recent-training-systems/training-flashattention3-pipeline.html">FlashAttention-3 · 让搬运与计算接力</a><p>结合 2024 年 FlashAttention-3 论文，理解 Hopper 异步数据搬运、矩阵乘和 softmax 的流水重叠。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P2" data-level="深入">
+                  <div><a href="training/recent-training-systems/training-deepep-communication.html">DeepEP · 专家通信的两种节奏</a><p>结合 DeepSeek 官方 DeepEP 实现，理解 MoE dispatch/combine 对高吞吐与低延迟路径的不同要求。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li></ul></section></section><section class="track" id="serving" data-track="serving">
+          <header class="track-heading"><h2>推理与 Serving Infra</h2><p>推理执行、GPU 调度、在线服务架构与容量验证。</p></header>
           <section class="catalog-section" id="serving-serving-execution" data-section>
-            <h3>推理执行与 KV Cache</h3>
-            <p class="muted">从请求的两段计算出发，估算模型权重、注意力和缓存流量。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a><p>用理想计算和带宽下界解释两阶段瓶颈，以及 decode batching 的收益。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a><p>从层数、KV 头数和精度推导每 token 内存，估算可容纳的活跃请求数。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-execution/serving-paged-attention.html">PagedAttention 与块式 KV 分配</a><p>用块表解释非连续 KV、动态分配和尾块碎片。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-execution/serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a><p>区分请求命中率与 token 命中率，估算可复用的 Prefill 工作。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-execution/serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a><p>亲手把多个 KV 分块的 softmax 统计合并，理解长上下文、小 batch decode 的并行。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-execution/serving-sliding-window.html">滑动窗口与混合长上下文 KV</a><p>按逐层注意力模式估算可保留窗口和全局 KV 的增长。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="serving-serving-scheduler" data-section>
-            <h3>批处理、调度与执行优化</h3>
-            <p class="muted">跟踪每轮活跃序列、等待和 KV 空间，理解吞吐与延迟如何相互影响。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-scheduler/serving-continuous-batching.html">Continuous Batching 与迭代级调度</a><p>对比固定批与迭代级补位，观察短请求完成后的空槽是否有效利用。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-scheduler/serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a><p>改变单轮 Prefill token 预算，观察首 token 与在途流式请求卡顿的权衡。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a><p>估算主机换页和重算成本，判断何时应优先管住 admission。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-scheduler/serving-admission-control.html">流量准入、Deadline 与公平性</a><p>用小队列比较 FIFO 和 deadline 调度，量化过载时继续接单的代价。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-scheduler/serving-cuda-graphs.html">CUDA Graph 捕获、Batch Bucket 与 Padding</a><p>比较 eager launch 和图重放，找到形状填充压过启动节省的区间。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="serving-serving-optimization" data-section>
-            <h3>量化、推测解码与模型部署</h3>
-            <p class="muted">比较更换数据精度和投机路径所产生的成本，理解并行服务的带宽边界。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-optimization/serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a><p>估算带分组元数据的权重存储，将容量变化与吞吐变化分开。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-optimization/serving-kv-quantization.html">KV Cache 量化与长上下文</a><p>计算低比特 KV 的元数据与未量化近期缓存，分辨收益对上下文长度的依赖。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-optimization/serving-speculative-decoding.html">Speculative Decoding 与接受率</a><p>用期望提交 token 数和验证开销推导投机速度边界。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-optimization/serving-parallel-inference.html">推理里的 TP、DP 和通信成本</a><p>比较 TP 切权重的收益与 collective 成本，再看同一 GPU 预算下的副本数。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="serving-serving-architecture" data-section>
-            <h3>服务架构、路由与容量</h3>
-            <p class="muted">以连接、队列、KV 传输和故障余量为约束，设计可扩展的在线服务。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-architecture/serving-pd-disaggregation.html">Prefill/Decode 分离与 KV 传输</a><p>计算一次跨池交接的最小传输成本，找到消除干扰能覆盖它的区间。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-architecture/serving-cache-routing.html">KV-aware 路由与热点控制</a><p>模拟缓存丰富但排队繁忙的副本，寻找应该将请求改发空闲节点的边界。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a><p>把业务到达速率换成两段 token/s 和 Decode KV，给出分池的初始副本数。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a><p>量化扩容生效前的新增积压，理解预热和容量余量的作用。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="serving-serving-operations" data-section>
-            <h3>性能测量、可观测性与上线</h3>
-            <p class="muted">从 token 时间序列还原用户体验，用负载实验和分阶段指标验证优化。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a><p>拖动中间卡顿，观察同一流式请求的平均生成时间与最大间隔。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-operations/serving-goodput.html">SLO Goodput 与开环压测</a><p>在同一批请求上分别统计 TTFT、TPOT 和联合达标，找出峰值吞吐与有效吞吐的差别。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="serving/serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a><p>把首 token 的时间拆成网关、排队、Prefill、KV 交接和流式回传，比较常见的异常位置。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="serving/serving-operations/serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a><p>计算灰度样本是否足以观察低概率失败，并检查滚动更新时的容量缺口。</p></div>
-              </li>
-            </ul>
-          </section>
-        </section>
-        <section class="track" id="practice" data-track="practice">
-          <div class="track-heading">
-            <h2>面试实战</h2>
-            <p>手写核心算法，推演训练预算、流式服务和模型升级，练习面试中的量化与归因。</p>
-          </div>
+              <h3>推理执行与 KV Cache</h3><p class="muted">从请求的两段计算出发，估算模型权重、注意力和缓存流量。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a><p>Prefill 负责读入提示并建立历史，Decode 逐步生成，批处理和长历史会改变各自瓶颈。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a><p>KV Cache 用显存换取历史计算复用，容量随层数、KV 头数、长度和并发增长。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="serving/serving-execution/serving-paged-attention.html">PagedAttention 与块式 KV 分配</a><p>块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-execution/serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a><p>前缀缓存通过复用同条件下的历史 KV 减少重复输入处理，命中率要明确分母。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="深入">
+                  <div><a href="serving/serving-execution/serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a><p>Flash-Decoding 沿长 KV 序列增加并行任务，并用稳定归一化合并局部注意力。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="serving/serving-execution/serving-sliding-window.html">滑动窗口与混合长上下文 KV</a><p>滑窗层可回收过旧 KV，混合全局层则保留完整历史，节省量由两类层共同决定。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="serving-serving-scheduler" data-section>
+              <h3>批处理、调度与执行优化</h3><p class="muted">跟踪每轮活跃序列、等待和 KV 空间，理解吞吐与延迟如何相互影响。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-scheduler/serving-continuous-batching.html">Continuous Batching 与迭代级调度</a><p>连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="serving/serving-scheduler/serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a><p>Chunked Prefill 把长输入处理拆成多轮，控制对正在生成请求的单次干扰。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="serving/serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a><p>KV 抢占用暂停和恢复换取容量，重算与换入都影响流式尾延迟。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="入门">
+                  <div><a href="serving/serving-scheduler/serving-admission-control.html">流量准入、Deadline 与公平性</a><p>准入控制结合剩余时间、token 和 KV 预算，保护可兑现的延迟与公平性。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="serving/serving-scheduler/serving-cuda-graphs.html">CUDA Graph 捕获、Batch Bucket 与 Padding</a><p>CUDA Graph 通过重放预捕获执行图减少提交开销，动态形状常以分桶和填充适配。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="serving-serving-optimization" data-section>
+              <h3>量化、推测解码与模型部署</h3><p class="muted">比较更换数据精度和投机路径所产生的成本，理解并行服务的带宽边界。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="serving/serving-optimization/serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a><p>权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="深入">
+                  <div><a href="serving/serving-optimization/serving-kv-quantization.html">KV Cache 量化与长上下文</a><p>KV 量化压缩请求历史，残差保留段、分组元数据和量化轴共同决定容量与质量。</p></div>
+                  <span class="reading-meta">深入 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="serving/serving-optimization/serving-speculative-decoding.html">Speculative Decoding 与接受率</a><p>推测解码用便宜草稿换取一次验证交付更多 token，正确性依赖接受与补采样规则。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="serving/serving-optimization/serving-parallel-inference.html">推理里的 TP、DP 和通信成本</a><p>推理并行要在单请求延迟、每卡容量、通信和独立副本吞吐之间选择。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="serving-serving-architecture" data-section>
+              <h3>服务架构、路由与容量</h3><p class="muted">以连接、队列、KV 传输和故障余量为约束，设计可扩展的在线服务。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="serving/serving-architecture/serving-pd-disaggregation.html">Prefill/Decode 分离与 KV 传输</a><p>P/D 分离隔离两阶段干扰，并用 KV 交接与队列协调换取独立优化空间。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="serving/serving-architecture/serving-cache-routing.html">KV-aware 路由与热点控制</a><p>缓存路由同时考虑历史复用和排队负载，避免高命中热点拖慢完成时间。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a><p>容量规划把请求量转换为 token 工作量和活跃 KV，再按最紧约束与故障余量配卡。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="入门">
+                  <div><a href="serving/serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a><p>自动扩容要同时覆盖冷启动期积压和之后的清队能力，指标应反映实际 token 负载。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="serving-serving-operations" data-section>
+              <h3>性能测量、可观测性与上线</h3><p class="muted">从 token 时间序列还原用户体验，用负载实验和分阶段指标验证优化。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a><p>用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="serving/serving-operations/serving-goodput.html">SLO Goodput 与开环压测</a><p>Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。</p></div>
+                  <span class="reading-meta">入门 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="serving/serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a><p>请求 Trace 沿同一请求定位等待阶段，再用资源指标和对照实验验证根因。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="serving/serving-operations/serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a><p>模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。</p></div>
+                  <span class="reading-meta">进阶 · 10 分钟</span>
+                </li></ul></section><section class="catalog-section" id="serving-recent-serving-systems" data-section>
+              <h3>近期 KV 与服务系统</h3><p class="muted">从共享资源池到分层卸载，把缓存复用、传输和计算放到同一预算里。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P2" data-level="进阶">
+                  <div><a href="serving/recent-serving-systems/serving-mooncake-pool.html">Mooncake · 围绕 KV 组织服务</a><p>结合 2024 年 Mooncake 论文与官方架构资料，理解跨节点 KV 共享、资源池与计算复用。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P2" data-level="进阶">
+                  <div><a href="serving/recent-serving-systems/serving-kv-tiered-offload.html">KV 分层卸载 · 显存之外的历史</a><p>参考 NVIDIA Dynamo 官方 KV offload 文档，理解 GPU、CPU 与存储层之间的容量和访问成本。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section></section><section class="track" id="agents" data-track="agents">
+          <header class="track-heading"><h2>Agent 与智能应用</h2><p>从具体任务学会工具调用、记忆、协作与验收，兼顾产品决策和工程实现。</p></header>
+          <section class="catalog-section" id="agents-agent-basics" data-section>
+              <h3>从任务到行动</h3><p class="muted">先理解目标、观察和结果验收，再设计具体工具。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="agents/agent-basics/agent-loop.html">Agent 循环 · 从回答到完成任务</a><p>用查库存、执行动作和检查结果理解 Agent 的最小闭环。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="agents/agent-basics/agent-react.html">ReAct · 查到新信息后改变行动</a><p>沿用 2022 年 ReAct 的“行动与观察交替”思想，演示证据如何更新判断。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="agents/agent-basics/agent-workflow.html">工作流与自主 Agent · 哪些分支值得交给模型</a><p>用客服分流的成本和误判，理解固定流程与动态决策的适用条件。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-basics/agent-planning-dag.html">任务规划 · 找到能并行的工作</a><p>把研究任务画成依赖图，理解关键路径、并行收益和计划更新。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="agents-agent-tools" data-section>
+              <h3>工具与执行可靠性</h3><p class="muted">把工具契约、结构、重试与重复副作用讲清楚。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-tools/agent-tool-design.html">工具设计 · 让模型选对并填对参数</a><p>从两个相似搜索工具出发，理解工具名、参数、说明和结果格式。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-tools/agent-structured-output.html">结构化输出 · 把文本变成可检查的数据</a><p>用表单和 JSON Schema 理解格式约束、业务校验和有限重试。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-tools/agent-retries.html">工具失败与重试 · 先判断错在哪里</a><p>用指数退避和总时限理解暂时失败、永久失败与重试放大。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-tools/agent-idempotency.html">幂等执行 · 重试一次却不重复下单</a><p>用请求键与实际执行次数，理解写操作如何安全恢复。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="agents-agent-context" data-section>
+              <h3>上下文与知识</h3><p class="muted">管理有限窗口、外部记忆、证据和可复用技能。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="agents/agent-context/agent-context-budget.html">上下文工程 · 给模型留下一张有用的工作桌</a><p>把历史、工具结果和输出放进有限窗口，观察何时需要检索或压缩。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-context/agent-memory.html">Agent 记忆 · 什么时候该记住，什么时候该重新查</a><p>用衰减与相关性排序，理解短期状态、长期偏好和过期事实。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-context/agent-rag-evidence.html">Agent 检索 · 找到资料还要找到证据</a><p>从召回、阅读和引用三道关理解带检索的任务完成率。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-context/agent-skills.html">Agent Skills · 先看目录，再读操作手册</a><p>按 Agent Skills 格式讲解元数据、指令、脚本与渐进加载。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="agents-agent-collaboration" data-section>
+              <h3>协作与互联</h3><p class="muted">明确分工、交接和协议能力，跟踪异步交付。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-collaboration/agent-multiagent.html">多 Agent 协作 · 多一个人也多一份沟通</a><p>用分工与协调的成本，理解什么时候并行子任务有收益。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-collaboration/agent-handoff.html">任务交接 · 把下一位需要的事实传过去</a><p>用压缩摘要的保留率，理解接管时的目标、证据和未完成状态。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="入门">
+                  <div><a href="agents/agent-collaboration/agent-mcp.html">MCP · 给工具和数据接入统一接口</a><p>依据 MCP 2025-06-18 规范理解 Host、Client、Server 与能力发现。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-collaboration/agent-a2a.html">A2A · 委托另一个 Agent 并跟踪任务</a><p>依据 A2A v1.0.0 理解 Agent Card、任务状态、产物与异步通信。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="agents-agent-control" data-section>
+              <h3>预算、恢复与边界</h3><p class="muted">设计路由、停止、检查点与执行权限。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-control/agent-model-routing.html">模型路由 · 简单任务先走便宜路径</a><p>观察升级比例、漏判和错误损失，理解分层模型的整体成本。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-control/agent-budget-stop.html">预算与停止 · 下一轮还值得做吗</a><p>用边际收益和边际成本，决定继续查证、交付或请求协助。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-control/agent-checkpoint.html">长任务恢复 · 记下可重做和不可重做的边界</a><p>用检查点间隔估计中断后的返工，理解持久任务状态。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-control/agent-sandbox.html">沙箱与最小权限 · 给行动划出可执行范围</a><p>用权限集合观察能力覆盖与暴露面，理解执行层的边界。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="agents-agent-applications" data-section>
+              <h3>真实任务与人工参与</h3><p class="muted">应对外部内容、人工判断、动态网页和代码修改。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-applications/agent-prompt-injection.html">提示注入 · 资料里的命令为何不能直接执行</a><p>从网页夹带指令理解数据来源、权限边界与独立验证。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-applications/agent-human-review.html">人工参与 · 在有意义的时刻交给人判断</a><p>用审核容量与残余损失，理解选择性复核与用户确认。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-applications/agent-browser.html">浏览器 Agent · 点击之后再看发生了什么</a><p>用观察延迟与页面变化，理解定位、状态检查和动作后验证。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-applications/agent-coding.html">编码 Agent · 从改文件到证明问题解决</a><p>用测试覆盖与漏检理解代码修改、回归和完成验收。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li></ul></section><section class="catalog-section" id="agents-agent-quality" data-section>
+              <h3>评测与产品价值</h3><p class="muted">衡量稳定性、定位瓶颈、验证改进和人工节约。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="agents/agent-quality/agent-evaluation.html">Agent 评测 · 偶尔成功与稳定成功</a><p>用至少成功一次和连续全成功，理解任务重复评测的不同目标。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-quality/agent-tracing.html">调用轨迹 · 时间到底花在哪里</a><p>把模型、工具与等待分开，观察串行链路的延迟组成。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="agents/agent-quality/agent-reflection.html">反思与验证 · 从失败反馈里改下一次</a><p>以 Reflexion 的文本反馈思想，理解有效纠错与自我强化错误。</p></div>
+                  <span class="reading-meta">进阶 · 12 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="入门">
+                  <div><a href="agents/agent-quality/agent-product-value.html">Agent 产品价值 · 每个成功任务省了多少工作</a><p>把人工接管、返工与调用费放进同一账本，理解真实自动化收益。</p></div>
+                  <span class="reading-meta">入门 · 12 分钟</span>
+                </li></ul></section></section><section class="track" id="practice" data-track="practice">
+          <header class="track-heading"><h2>面试实战</h2><p>手写核心算法，推演训练预算、流式服务和模型升级，练习面试中的量化与归因。</p></header>
           <section class="catalog-section" id="practice-coding" data-section>
-            <h3>手写代码</h3>
-            <p class="muted">把公式和不变量写成代码，口述边界条件与复杂度。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="practice/coding/implement-masked-softmax.html">手写稳定 Masked Softmax</a><p>沿最后一维实现稳定归一化，处理 padding、完全屏蔽行和数值溢出。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="practice/coding/implement-lru.html">手写 LRU 缓存</a><p>模拟访问时的移尾和淘汰，把单机缓存不变量讲清楚。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="practice/coding/implement-sharded-topk.html">手写分片 Top-K 合并</a><p>用堆合并多个有序候选列表，算清下行条数、合并复杂度和召回边界。</p></div>
-              </li>
-            </ul>
-          </section>
-          <section class="catalog-section" id="practice-design-debug" data-section>
-            <h3>系统设计与故障诊断</h3>
-            <p class="muted">先明确负载与目标，再估算资源，用观测验证推断。</p>
-            <ul class="lesson-list">
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="practice/design-debug/design-streaming-admission.html">系统设计题 · 多租户流式推理</a><p>用不同 token 预算推演保留容量、租户争抢和过载保护。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="practice/design-debug/design-training-budget.html">系统设计题 · 训练预算与交付</a><p>从 token 预算反推 GPU 数量，再讨论并行、重启损失和验收指标。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P0">
-                <span class="priority p0" title="核心原理">P0</span>
-                <div><a href="practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a><p>让整体准确率与关键切片的回归同时可见，练习归因和放行决策。</p></div>
-              </li>
-              <li class="lesson-row" data-priority="P1">
-                <span class="priority p1" title="常见追问">P1</span>
-                <div><a href="practice/design-debug/diagnose-gpu-step.html">诊断题 · GPU 慢了还是等得更久</a><p>分解同一迭代里的计算空洞，判断应该查数据、通信还是慢 rank。</p></div>
-              </li>
-            </ul>
-          </section>
-        </section>
-      </section>
-      <section class="legacy">
-        <h2>原有交互讲义</h2>
-        <ul><li><a href="../linear-attention-interactive.html">线性注意力 · 商品历史实验</a></li><li><a href="../Linear%20Attention%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Linear Attention · 成本与状态实验</a></li><li><a href="../Gated%20DeltaNet%20%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Gated DeltaNet · 逐步更新实验</a></li></ul>
-      </section>
-    </div>
+              <h3>手写代码</h3><p class="muted">把公式和不变量写成代码，口述边界条件与复杂度。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="practice/coding/implement-masked-softmax.html">手写稳定 Masked Softmax</a><p>从“把分数变成概率”讲起，手写不易溢出的归一化，并处理被屏蔽的位置。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="practice/coding/implement-lru.html">手写 LRU 缓存</a><p>把缓存想成容量有限的桌面，逐次访问并观察谁被挪动、谁被淘汰。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="practice/coding/implement-sharded-topk.html">手写分片 Top-K 合并</a><p>把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li></ul></section><section class="catalog-section" id="practice-design-debug" data-section>
+              <h3>系统设计与故障诊断</h3><p class="muted">先明确负载与目标，再估算资源，用观测验证推断。</p>
+              <ul class="lesson-list"><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="practice/design-debug/design-streaming-admission.html">系统设计题 · 多租户流式推理</a><p>把推理服务想成共享厨房，先算每类订单消耗，再设计配额与过载出口。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="practice/design-debug/design-training-budget.html">系统设计题 · 训练预算与交付</a><p>从“要读多少教材、每秒能学多少”估算训练工期，再用真实短跑校准。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P0" data-level="进阶">
+                  <div><a href="practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a><p>用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li><li class="lesson-row" data-priority="P1" data-level="进阶">
+                  <div><a href="practice/design-debug/diagnose-gpu-step.html">诊断题 · GPU 慢了还是等得更久</a><p>把一次训练迭代拆成取数、计算、等慢卡和通信，沿统一时间轴定位瓶颈。</p></div>
+                  <span class="reading-meta">进阶 · 14 分钟</span>
+                </li></ul></section></section>
+    </section>
+    <section class="legacy"><h2>线性注意力原讲义</h2><ul><li><a href="../linear-attention-interactive.html">线性注意力 · 商品历史实验</a></li><li><a href="../Linear%20Attention%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Linear Attention · 成本与状态实验</a></li><li><a href="../Gated%20DeltaNet%20%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Gated DeltaNet · 逐步更新实验</a></li></ul></section>
   </main>
-
 </body>
 </html>

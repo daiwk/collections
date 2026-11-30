@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用堆合并多个有序候选列表，算清下行条数、合并复杂度和召回边界。">
-  <title>手写分片 Top-K 合并 · 大模型面试实验室</title>
+  <meta name="description" content="把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。">
+  <title>手写分片 Top-K 合并 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice">面试实战</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice-coding">手写代码</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-coding">手写代码</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>手写分片 Top-K 合并</h1>
-      <p>用堆合并多个有序候选列表，算清下行条数、合并复杂度和召回边界。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 14 分钟</p>
+      <h1>手写分片 Top-K 合并</h1><p class="lead">把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解分数降序与前 K · 知道多个列表可以合并</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>三个赛区各报两名选手，能保证选出全场前六名吗？</h2><p>如果最强的六名都在同一个赛区，每区只报两名会漏掉其中四名。分片检索也一样，各片先返回本地候选，合并端才能从这些候选中选全局前 K。为了在最坏情况下保证精确前 K，每片需要能返回本地前 K。候选都已排序时，可以用堆只维护各片当前最好的一项，每弹出一项只补对应分片的下一项。</p>
+      <div class="everyday-example"><p>三片分数分别以 98、96、93 开头，以 95、88、84 开头，以 92、87、83 开头。全局前五名为 98、96、95、93、92。若每片只报两条，第一片的 93 被漏掉，合并再精确也无法把它找回来。</p></div>
+      <p class="takeaway">精确合并依赖候选覆盖，先在本地丢失的项目无法靠合并阶段恢复。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>三个赛区各报两名选手，能保证选出全场前六名吗？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>分片先排好序</strong><span>各片使用同一排序规则，返回前若干候选。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>堆维护每片头部</strong><span>先放入各非空片的第一项，弹出最高项后只补该片下一项。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>检查候选覆盖</strong><span>与全量参考榜单比较，找出截断或近似检索带来的缺失。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>分片先排好序</h3><p>分数相同也要有统一全序，例如全局文档 ID 升序。否则本地截断与全局合并对并列项处理不一致，精确性和可复现性会受影响。</p></div><div class="step-detail" id="visual-detail-1"><h3>堆维护每片头部</h3><p>其他分片头元素没有变化，仍是该片剩余候选中最好的一项。最小堆可以用负分数实现降序，次级排序字段保证并列稳定。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查候选覆盖</h3><p>合并只能在收到的候选中精确。如果本地检索本身近似、跨片有重复文档或存在超时缺片，需额外处理召回、去重和部分结果状态。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>合并复杂度</h3>
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=O(M+K\log M),\qquad S=O(M)">T=O(M+K\log M),\qquad S=O(M)</div></div>
+          <dl class="symbol-list"><div><dt>M</dt><dd>非空分片数量</dd></div><div><dt>K</dt><dd>需要返回的全局条数</dd></div><div><dt>T</dt><dd>堆初始化与弹出合并时间</dd></div><div><dt>S</dt><dd>堆所需辅助空间</dd></div></dl><p>堆初始化放入 M 个头元素，之后最多弹出 K 次，每次维护规模不超过 M 的堆。前提是各片候选已经按相同规则排序，传输、近似检索与去重成本另算。</p></section></section>
+    <section class="reading-block worked-example"><h2>每片两条为什么漏掉 93？</h2><ol><li>第一片返回 98、96，第三名 93 被截断。</li><li>第二、三片返回后，合并端能看到 95、88、92、87。</li><li>从已收到项里选前五，会把 88 放入，漏掉真正前五中的 93。</li></ol><p class="worked-conclusion">精确合并依赖候选覆盖，先在本地丢失的项目无法靠合并阶段恢复。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>三个分片的高分集中程度不同。调节每个分片上传条数，比较全量参照结果。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>三个分片各有九条已排序分数。调节全局 K 与每片上传上限，将合并结果和全量参考榜单逐名比较。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">全局 K</label><output for="control-0" data-unit="" aria-hidden="true">5</output></div>
             <input id="control-0" name="k" type="range" min="1" max="9" step="1" value="5">
@@ -45,35 +65,25 @@
           <div class="lab-control">
             <div><label for="control-1">每片上传上限</label><output for="control-1" data-unit="" aria-hidden="true">2</output></div>
             <input id="control-1" name="send" type="range" min="1" max="9" step="1" value="2">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把 K 调到 6，比较每片上传 2 条和 6 条的实际结果。</li><li>构造一个反例，让即使平均每片上传 K/3，正确候选仍被漏掉。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>设置全局 K 为 5、每片上传 2 条，找出被漏掉的 93。</li><li>让每片上传不少于 K，检查示例是否恢复精确前 K。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>一致排序键</h3><p>分片本地和合并端使用同一全序，比如分数降序和全局 doc ID 升序。每个分片只发送前 K 条，仍覆盖全局前 K 的候选。</p></div><div><h3>堆合并</h3><p>先用每个非空分片的首个元素构建堆，弹出全局最佳后只补该分片的下一条。Python 的最小堆可用负分数表示降序。</p></div><div><h3>召回边界</h3><p>分片先做近似检索时，合并只能保证在已取回候选内精确。跨分片重复文档需要去重与过采样，等分时也要沿用全局确定性规则。</p></div></div><pre class="formula" aria-label="计算公式">M 个有序分片：堆初始化 O(M)，返回 K 个结果 O(K log M)，堆空间 O(M)。</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>最坏情况保证</h3><p>全局前 K 可能都来自同一分片，因此均匀上传 K 除以分片数只是一种经验配置。保证精确覆盖需每片可提供前 K，或采用带正确性界限的渐进拉取。</p></section><section><h3>一致的排序语义</h3><p>分数尺度和次级排序规则都要统一。跨片分数未经校准时，即使用完美堆合并，也可能得到没有业务意义的总榜。</p></section><section><h3>真实检索的额外环节</h3><p>候选常来自近似向量索引，需要评估本地召回。重复文档要去重并可能过采样，慢分片要明确超时后的部分结果语义，避免静默返回不完整总榜。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>按平均每片 K/M 上传，无法保证高分集中时的精确全局前 K。</li><li>实验分数互不重复且本地精确，真实近似检索和去重需额外验证。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>为什么合并不能补回漏掉的候选？</summary><p>合并端只知道收到的数据。一个被本地截断的高分项完全不可见，因此必须在上传数量、渐进拉取或本地检索阶段保证足够覆盖。</p></details><details><summary>多上传候选会有什么代价？</summary><p>网络、序列化和合并工作会增加，重复候选也可能增多。产品应按目标召回与时延测参数，尤其检查高分集中在少数分片的场景。</p></details><details><summary>并列分数和重复文档怎样处理？</summary><p>用全局稳定 ID 构造统一排序键。去重需要在最终计数前执行，候选不足时继续拉取或过采样。测试要包含相同分数、空片和跨片重复项。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>最坏情况下，为保证精确前 K，每片至少需要能上传多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> K</label><label><input type="radio" name="quiz-1" value="1"> K / 分片数</label><label><input type="radio" name="quiz-1" value="2"> 1</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>全部全局前 K 可能来自同一分片。</p>
+        <p class="explanation" hidden>全部全局前 K 可能来自同一分片。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset>
       <fieldset class="quiz-question" data-answer="1">
         <legend>堆弹出来自分片 i 的元素后，需要补哪些元素？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 所有分片的下一条</label><label><input type="radio" name="quiz-2" value="1"> 只补分片 i 的下一条，若存在</label><label><input type="radio" name="quiz-2" value="2"> 全部剩余候选</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>其他分片的当前头元素仍在堆中。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>候选量很大时如何避免传全量？</summary><p>返回统一排序后的本地 Top-K，或者通过阈值和游标渐进拉取。参数先保证召回目标，再调带宽和尾延迟。</p></details><details><summary>出现重复文档或分片延迟时怎么办？</summary><p>明确唯一 doc ID、去重发生的位置和过采样策略。对慢分片使用超时预算并上报部分结果状态，全局精确性需要完整覆盖。</p></details><details><summary>参考实现 · Python</summary><pre><code>import heapq
+        <p class="explanation" hidden>其他分片的当前头元素仍在堆中。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>并列分数和重复文档怎样处理？</summary><p>用全局稳定 ID 构造统一排序键。去重需要在最终计数前执行，候选不足时继续拉取或过采样。测试要包含相同分数、空片和跨片重复项。</p></details><details><summary>候选量很大时如何避免传全量？</summary><p>返回统一排序后的本地 Top-K，或者通过阈值和游标渐进拉取。参数先保证召回目标，再调带宽和尾延迟。</p></details><details><summary>参考实现 · Python</summary><pre><code>import heapq
 from itertools import islice
 
 def top_k(shards, k):
@@ -81,15 +91,12 @@ def top_k(shards, k):
         raise ValueError(&quot;k must be nonnegative&quot;)
     # Each shard is sorted by (-score, global_doc_id).
     order_key = lambda candidate: (-candidate[0], candidate[1])
-    return list(islice(heapq.merge(*shards, key=order_key), k))</code></pre></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../algorithm/05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.python.org/3/library/heapq.html" target="_blank" rel="noopener noreferrer">Python · heapq</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="implement-lru.html">手写 LRU 缓存</a></div><div><span>下一篇</span><a href="../design-debug/design-streaming-admission.html">系统设计题 · 多租户流式推理</a></div></nav>
-    </div>
+    return list(islice(heapq.merge(*shards, key=order_key), k))</code></pre></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.python.org/3/library/heapq.html" target="_blank" rel="noopener noreferrer">Python · heapq</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="implement-lru.html">手写 LRU 缓存</a></div><div><span>下一篇</span><a href="../design-debug/design-streaming-admission.html">系统设计题 · 多租户流式推理</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const shards = [[98, 96, 93, 91, 90, 78, 66, 54, 40],
   [95, 88, 84, 77, 70, 63, 55, 51, 41], [92, 87, 83, 81, 71, 57, 52, 44, 30]];
 const truth = shards.flat().sort((a, b) => b - a).slice(0, p.k);
@@ -110,8 +117,6 @@ return {
   table: {headers: ["名次", "全局参照", "分片返回后的结果"], rows: truth.map((score, i) => [i + 1, score, found[i] ?? "缺失"])},
   note: "实验用扫描三个分片头来显示合并过程，参考实现使用堆。固定样本上的满召回可能只需上传少于 K 条。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

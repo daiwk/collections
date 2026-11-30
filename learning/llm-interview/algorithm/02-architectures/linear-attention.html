@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="对照显式加权和与递推状态，手算因果核注意力。">
-  <title>线性注意力与状态递推 · 大模型面试实验室</title>
+  <meta name="description" content="历史越来越长，能只维护一张固定笔记吗？ 可分解的相似度允许先累计状态，再按查询读取。">
+  <title>线性注意力与状态递推 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>线性注意力与状态递推</h1>
-      <p>对照显式加权和与递推状态，手算因果核注意力。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>线性注意力与状态递推</h1><p class="lead">历史越来越长，能只维护一张固定笔记吗？ 可分解的相似度允许先累计状态，再按查询读取。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>历史越来越长，能只维护一张固定笔记吗？</h2><p>标准注意力像每次提问都重新翻阅全部历史。线性注意力尝试把历史先写进一个固定大小的状态矩阵，新问题只读取这张笔记。关键在于选择可分解的相似度形式，让矩阵乘法可以换一种顺序计算。笔记大小由特征维度决定，历史再长也不会逐 token 保存所有细节，信息干扰也由此产生。</p>
+      <div class="everyday-example"><p>特征维度为 64 时，状态矩阵有 64×64 个数。历史从 1,000 token 增到 10,000 token，状态形状仍不变。下面用小向量比较直接计算和先累计状态的结果，再看多个相似 key 写入后怎样互相影响。</p></div>
+      <p class="takeaway">可分解的相似度允许先累计状态，再按查询读取。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>历史越来越长，能只维护一张固定笔记吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>把键值写入状态</strong><span>每来一个 token，把键特征与内容的外积加到固定矩阵上。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>把查询投向笔记</strong><span>新查询只与状态相乘，同时用累计键特征做归一化。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>检查记忆干扰</strong><span>多个相似键会写进相近方向，读取时可能混合彼此内容。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>把键值写入状态</h3><p>若权重可写成 φ(q)ᵀφ(k)，先用历史 key 特征和 value 外积累计状态，再与 query 相乘。对归一化版本，分母由单独的 key 特征和 z 得到。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></div><div class="step-detail" id="visual-detail-1"><h3>把查询投向笔记</h3><p>自回归解码更新 S、z 的存储规模与序列长度无关。训练可用扫描或分块并行，具体速度对状态维度、内核与访存敏感。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查记忆干扰</h3><p>该计算适用于这里定义的可分离核。普通 softmax 注意力使用 exp(qᵀk) 核，有限维特征可做近似或更换核。压缩历史会产生容量和串扰问题。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="S_t=S_{t-1}+\phi(k_t)v_t^{\mathsf T},\quad z_t=z_{t-1}+\phi(k_t),\quad y_t=\frac{\phi(q_t)^{\mathsf T}S_t}{\phi(q_t)^{\mathsf T}z_t+\epsilon}">S_t=S_{t-1}+\phi(k_t)v_t^{\mathsf T},\quad z_t=z_{t-1}+\phi(k_t),\quad y_t=\frac{\phi(q_t)^{\mathsf T}S_t}{\phi(q_t)^{\mathsf T}z_t+\epsilon}</div></div>
+          <dl class="symbol-list"><div><dt>φ</dt><dd>指定的特征映射</dd></div><div><dt>qₜ、kₜ、vₜ</dt><dd>当前查询、键和内容</dd></div><div><dt>Sₜ</dt><dd>累积的键与内容外积状态</dd></div><div><dt>zₜ</dt><dd>用于归一化的累积键特征</dd></div><div><dt>ε</dt><dd>稳定分母的小常数</dd></div></dl><p>可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>设 φ(k₁)=1，v₁=2，φ(k₂)=1，v₂=6。</li><li>累计内容状态 S=2+6=8，归一化状态 z=2。</li><li>查询特征为 1，输出约为 8/2=4。</li></ol><p class="worked-conclusion">可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>两个非负 key/query 特征与标量 value。用前缀长度和 query 第一维权重，对照相同核的两条计算路径。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>特征维度为 64 时，状态矩阵有 64×64 个数。历史从 1,000 token 增到 10,000 token，状态形状仍不变。下面用小向量比较直接计算和先累计状态的结果，再看多个相似 key 写入后怎样互相影响。 两个非负 key/query 特征与标量 value。用前缀长度和 query 第一维权重，对照相同核的两条计算路径。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">已读 token</label><output for="control-0" data-unit="" aria-hidden="true">4</output></div>
             <input id="control-0" name="prefix" type="range" min="1" max="6" step="1" value="4">
@@ -45,21 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">query 第一维占比</label><output for="control-1" data-unit="%" aria-hidden="true">65 %</output></div>
             <input id="control-1" name="q" type="range" min="0" max="100" step="5" value="65">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>从 1 拖到 6 个 token，检查状态维度与输出是否变化。</li><li>把 query 第一维权重调到 0 与 100，分别观察读取的状态坐标。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>从 1 拖到 6 个 token，检查状态维度与输出是否变化。</li><li>把 query 第一维权重调到 0 与 100，分别观察读取的状态坐标。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>核分解</h3><p>若权重可写成 φ(q)ᵀφ(k)，先用历史 key 特征和 value 外积累计状态，再与 query 相乘。对归一化版本，分母由单独的 key 特征和 z 得到。</p></div><div><h3>递推与并行</h3><p>自回归解码更新 S、z 的存储规模与序列长度无关。训练可用扫描或分块并行，具体速度对状态维度、内核与访存敏感。</p></div><div><h3>表达权衡</h3><p>该计算适用于这里定义的可分离核。普通 softmax 注意力使用 exp(qᵀk) 核，有限维特征可做近似或更换核。压缩历史会产生容量和串扰问题。</p></div></div><pre class="formula" aria-label="计算公式">Sₜ = Sₜ₋₁ + φ(kₜ)vₜᵀ    zₜ = zₜ₋₁ + φ(kₜ)
-yₜ = (φ(qₜ)ᵀSₜ) / (φ(qₜ)ᵀzₜ)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>把键值写入状态</h3><p>每来一个 token，把键特征与内容的外积加到固定矩阵上。 若权重可写成 φ(q)ᵀφ(k)，先用历史 key 特征和 value 外积累计状态，再与 query 相乘。对归一化版本，分母由单独的 key 特征和 z 得到。</p></section><section><h3>把查询投向笔记</h3><p>新查询只与状态相乘，同时用累计键特征做归一化。 自回归解码更新 S、z 的存储规模与序列长度无关。训练可用扫描或分块并行，具体速度对状态维度、内核与访存敏感。</p></section><section><h3>检查记忆干扰</h3><p>多个相似键会写进相近方向，读取时可能混合彼此内容。 该计算适用于这里定义的可分离核。普通 softmax 注意力使用 exp(qᵀk) 核，有限维特征可做近似或更换核。压缩历史会产生容量和串扰问题。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>直接把标准 softmax 跨过矩阵括号，会得到错误等式。</li><li>固定状态不代表能无损保存任意多条互不相关的信息。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>线性指模型只会做线性推理吗？</summary><p>这里通常说序列长度相关的计算或存储增长形式。模型里仍可有非线性特征映射、门控和前馈网络，其推理能力需要通过任务评测判断。</p></details><details><summary>产品上什么时候值得关注？</summary><p>很长上下文和持续流式输入会放大固定状态的优势。若任务要求精准查回任意历史细节，应同时测长程召回与事实完整性，看看压缩的代价是否可接受。</p></details><details><summary>为什么有的线性注意力公式没有分母？</summary><p>不同方法定义不同的核、归一化与门控。无分母的状态模型有自己的训练与尺度控制方式。讨论等价性时要先给出状态方向、特征映射和是否归一化。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>z 状态用于什么？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 计数模型层数</label><label><input type="radio" name="quiz-1" value="1"> 保存所有历史 query</label><label><input type="radio" name="quiz-1" value="2"> 构造归一化分母</label></div>
@@ -71,18 +82,13 @@ yₜ = (φ(qₜ)ᵀSₜ) / (φ(qₜ)ᵀzₜ)</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 全序列可选扫描或分块并行，解码可逐步更新</label><label><input type="radio" name="quiz-2" value="1"> 两者必须每次逐个 token</label><label><input type="radio" name="quiz-2" value="2"> 两者必然有相同吞吐</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>数学递推的计算图可以用不同执行策略实现。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么不能直接把 softmax(QKᵀ)V 写成 Q(KᵀV)？</summary><p>softmax 是作用于分数的行级非线性归一化。线性注意力先选择可分解核并显式保留归一化分母，才能重排。</p></details><details><summary>固定状态的优势与局限是什么？</summary><p>解码内存不随前缀长度增大，历史压缩到同一组状态时可能出现信息干扰。长程检索、拷贝和近期切换需要用对应任务评测。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../../linear-attention-interactive.html">线性注意力 · 商品历史实验</a></li><li><a href="../../../Linear%20Attention%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Linear Attention · 成本与状态实验</a></li><li><a href="gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2006.16236" target="_blank" rel="noopener noreferrer">Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="moe-routing.html">MoE 路由与专家容量</a></div><div><span>下一篇</span><a href="gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么不能直接把 softmax(QKᵀ)V 写成 Q(KᵀV)？</summary><p>softmax 是作用于分数的行级非线性归一化。线性注意力先选择可分解核并显式保留归一化分母，才能重排。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></details><details><summary>固定状态的优势与局限是什么？</summary><p>解码内存不随前缀长度增大，历史压缩到同一组状态时可能出现信息干扰。长程检索、拷贝和近期切换需要用对应任务评测。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../../linear-attention-interactive.html">线性注意力 · 商品历史实验</a></li><li><a href="../../../Linear%20Attention%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Linear Attention · 成本与状态实验</a></li><li><a href="gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2006.16236" target="_blank" rel="noopener noreferrer">Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="moe-routing.html">MoE 路由与专家容量</a></div><div><span>下一篇</span><a href="gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const xs=[[1,0.2,2],[0.3,1,-1],[1,0.4,3],[0.2,1,2],[0.7,0.2,-3],[0.1,0.9,4]].slice(0,p.prefix);
 const q=p.q/100, dot=(a,b)=>q*a+(1-q)*b;
 const s=[0,0], z=[0,0];
@@ -95,8 +101,6 @@ const rows=xs.map(([a,b,v],i)=>{
 });
 return {metrics:[["显式加权结果",fmt(weighted/total,5)],["递推读取结果",fmt(dot(...s)/dot(...z),5)],["状态元素个数",s.length+z.length]],
   table:{headers:["token","φ(q)·φ(k)","权重 × value","S","z"], rows}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="量化扩容生效前的新增积压，理解预热和容量余量的作用。">
-  <title>推理自动扩容与冷启动预算 · 大模型面试实验室</title>
+  <meta name="description" content="自动扩容要同时覆盖冷启动期积压和之后的清队能力，指标应反映实际 token 负载。">
+  <title>推理自动扩容与冷启动预算 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-architecture">服务架构、路由与容量</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-architecture">服务架构、路由与容量</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>推理自动扩容与冷启动预算</h1>
-      <p>量化扩容生效前的新增积压，理解预热和容量余量的作用。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>推理自动扩容与冷启动预算</h1><p class="lead">自动扩容要同时覆盖冷启动期积压和之后的清队能力，指标应反映实际 token 负载。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道新增副本要加载模型 · 理解负载超过服务速率会积压</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>流量翻倍才开始拉机器，用户为什么还是排很久？</h2><p>新厨师到场后还要换衣、开灶、备料，GPU 副本也要拉权重、分配显存、编译或捕获图并预热。扩容命令发出不等于容量立刻可用。冷启动期间超出的流量会积压，新容量若只刚好追平到达率，旧队列永远清不掉。自动扩容需要提前信号、热余量、过载准入和稳定缩容共同配合。</p>
+      <div class="everyday-example"><p>当前每秒能处理 100 请求，流量突增至 150，冷启动 60 秒，队列将积约 3000 请求。新容量到 200 req/s 后，多出的 50 req/s 还需 60 秒才能清空这批积压。</p></div>
+      <p class="takeaway">自动扩容要同时覆盖冷启动期积压和之后的清队能力，指标应反映实际 token 负载。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>扩容过程中的队列怎样变化</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>突发先积压</strong><span>到达 150 req/s，热容量只有 100 req/s，每秒积压 50 请求。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>新副本预热</strong><span>加载权重并完成初始化，60 秒后才真正达到可接流量状态。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>用余力清队</strong><span>总容量升到 200 req/s，以每秒 50 请求的净余量清掉 3000 积压。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>突发先积压</h3><p>GPU 利用率可能已经很高，却无法告诉你队列会持续增长多快。输入 token、活跃流、KV 与预计排队时间是更接近工作量的信号。</p></div><div class="step-detail" id="visual-detail-1"><h3>新副本预热</h3><p>readiness 应覆盖实际执行路径，不能只检查进程存活。图捕获、编译和缓存预热会影响新副本的头几批请求。</p></div><div class="step-detail" id="visual-detail-2"><h3>用余力清队</h3><p>如果只升到 150，队列将保持不变。缩容时也要先 drain 已有流，配合稳定窗口避免副本反复增减。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q\approx\max(0,\lambda-\mu_0)t_c,\qquad t_{\mathrm{drain}}\approx\frac{Q}{\mu_1-\lambda}">Q\approx\max(0,\lambda-\mu_0)t_c,\qquad t_{\mathrm{drain}}\approx\frac{Q}{\mu_1-\lambda}</div></div>
+          <dl class="symbol-list"><div><dt>Q</dt><dd>冷启动期间新增积压请求数</dd></div><div><dt>λ</dt><dd>到达率</dd></div><div><dt>μ₀</dt><dd>原热容量处理率</dd></div><div><dt>tc</dt><dd>新增副本冷启动秒数</dd></div><div><dt>μ₁</dt><dd>扩容后的总处理率，需大于到达率</dd></div><div><dt>tdrain</dt><dd>清空积压所需时间近似</dd></div></dl><p>冷启动积压等于超出热容量的速率乘等待时间。清队速度只能用新容量扣除持续新到达后的净余量。公式使用稳定均值与一致工作量，真实 token 长度差异、限流和用户放弃会改变队列。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>(150−100)×60=3000 条积压。</li><li>扩后净余量 200−150=50 req/s。</li><li>清队还要 3000÷50=60 秒，总恢复体验时间超过单次冷启动。</li></ol><p class="worked-conclusion">提前预热和有界队列能减少突发损伤，扩容策略还应按成本与目标负载验证。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>常驻 3 个热副本，每个稳定 4 请求/s，突增后触发增加若干副本。所有请求成本相同、无拒绝、按确定性流体队列累积。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>常驻 3 个热副本，每个稳定 4 请求/s，突增后触发增加若干副本。所有请求成本相同、无拒绝、按确定性流体队列累积。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">突增后的到达率</label><output for="control-0" data-unit="请求/s" aria-hidden="true">22 请求/s</output></div>
             <input id="control-0" name="rate" type="range" min="8" max="40" step="1" value="22">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">新增副本数</label><output for="control-2" data-unit="个" aria-hidden="true">4 个</output></div>
             <input id="control-2" name="extra" type="range" min="1" max="10" step="1" value="4">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>保持到达率 22，改变冷启动时间，比较扩容后消化所需时间。</li><li>让扩容后吞吐等于到达率，解释为什么积压仍留在队列。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持到达率 22，改变冷启动时间，比较扩容后消化所需时间。</li><li>让扩容后吞吐等于到达率，解释为什么积压仍留在队列。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>要看有效负载</h3><p>Prefill 队列长度可用排队 token 或预计工作时长，Decode 可参考活跃生成 token、KV 占用与 ITL。CPU 利用率和 GPU 忙碌度单独看容易误判。</p></div><div><h3>热副本与冷启动</h3><p>模型拉取、权重加载、显存分配、Graph 捕获和 warmup 都推迟新副本可用。容量本身持平时可以处理新请求，但不能消化已有积压。</p></div><div><h3>连续控制</h3><p>突增由预留和限流承接，较慢扩容补齐容量。使用阈值、滞后和稳定窗口，并在缩容前 drain 已存在的流。</p></div></div><pre class="formula" aria-label="计算公式">backlog_at_ready ≈ max(0, arrival − warm_capacity) × cold_start；drain = backlog / (new_capacity − arrival)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>要看有效负载</h3><p>容量具有启动延迟。 Prefill 队列长度可用排队 token 或预计工作时长，Decode 可参考活跃生成 token、KV 占用与 ITL。CPU 利用率和 GPU 忙碌度单独看容易误判。</p></section><section><h3>热副本与冷启动</h3><p>清队需要超过当前到达的净余力。 模型拉取、权重加载、显存分配、Graph 捕获和 warmup 都推迟新副本可用。容量本身持平时可以处理新请求，但不能消化已有积压。</p></section><section><h3>连续控制</h3><p>持续控制要避免扩缩容抖动。 突增由预留和限流承接，较慢扩容补齐容量。使用阈值、滞后和稳定窗口，并在缩容前 drain 已存在的流。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把扩容命令成功当成容量就绪，会少算冷启动积压。</li><li>新容量只等于到达率时，已有队列无法清空。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>为什么 CPU 很低也需要扩容？</summary><p>推理瓶颈可能在 GPU 算力、KV 或排队，CPU 低不能说明还有服务容量。信号应覆盖输入 token 工作量、活跃生成和延迟达标率。</p></details><details><summary>产品高峰前能做什么？</summary><p>按活动预估提前准备热副本，明确有界排队、优先级和过载反馈。上线前测模型加载与预热时间，保证到活动开始时容量已经可用。</p></details><details><summary>缩容为什么要 drain？</summary><p>流式请求已在副本上持有 KV 和输出状态，直接终止会中断答案。停止接新请求后等已有流完成，或采用支持的迁移机制，再安全释放设备。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>过载时新副本 60 秒后才可用，何种方法能立即影响等待？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 把扩容阈值调低且假设瞬时就绪</label><label><input type="radio" name="quiz-1" value="1"> 热备容量、即时限流或流量降级</label><label><input type="radio" name="quiz-1" value="2"> 延长所有队列直到不超时</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 可以，花 1 秒</label><label><input type="radio" name="quiz-2" value="1"> 取决于模型位置编码</label><label><input type="radio" name="quiz-2" value="2"> 持续等速时不能</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>新增流量正好吃光容量，没有剩余速率排空队列。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>缩容为何要 drain？</summary><p>在途流有 KV、已返回 token 和连接状态。先停止新 admission，再允许存量完成或按定义迁移，随后回收副本。</p></details><details><summary>P/D 分离要怎么选扩容信号？</summary><p>分别观测排队 prefill tokens、在途 decode/KV、各池健康和最终 TTFT/ITL，避免只加 Prefill 副本后让交接与 Decode 排队更严重。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="../serving-scheduler/serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-operations/serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.nvidia.com/dynamo/latest/knowledge-base/modular-components/planner/planner-design" target="_blank" rel="noopener noreferrer">NVIDIA Dynamo Planner 设计</a></li><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></div><div><span>下一篇</span><a href="../serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>缩容为何要 drain？</summary><p>在途流有 KV、已返回 token 和连接状态。先停止新 admission，再允许存量完成或按定义迁移，随后回收副本。</p></details><details><summary>P/D 分离要怎么选扩容信号？</summary><p>分别观测排队 prefill tokens、在途 decode/KV、各池健康和最终 TTFT/ITL，避免只加 Prefill 副本后让交接与 Decode 排队更严重。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="../serving-scheduler/serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-operations/serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/dynamo/latest/knowledge-base/modular-components/planner/planner-design" target="_blank" rel="noopener noreferrer">NVIDIA Dynamo Planner 设计</a></li><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></div><div><span>下一篇</span><a href="../serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const oldRate=12, newRate=4*(3+p.extra);
 const queued=Math.max(0,p.rate-oldRate)*p.ready;
 const margin=newRate-p.rate;
@@ -97,8 +104,6 @@ function backlog(t) {
 return {metrics:[['就绪时积压',fmt(queued,0)+' 请求'],['扩容后稳态容量',newRate+' 请求/s'],['就绪后消化时间',drain],['扩容后的负载余量',String(margin)+' 请求/s']],
   table:{headers:['突增后时间 s','可服务请求/s','当前积压'],rows:[0,p.ready,p.ready+15,p.ready+30,p.ready+60,p.ready+120].filter((t,i,a)=>i===0||t!==a[i-1]).map(t=>[t,t<p.ready?oldRate:newRate,fmt(backlog(t),0)])},
   note:'请求在真实系统中可能超时、被拒绝或需要不同工作量，瞬时扩容也会受调度与模型加载限制。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

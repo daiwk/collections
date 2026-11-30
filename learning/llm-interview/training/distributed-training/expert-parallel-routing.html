@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用专家热点、Top-k 和容量因子模拟 MoE dispatch 的尾部。">
-  <title>Expert Parallel 与 AllToAll · 大模型面试实验室</title>
+  <meta name="description" content="专家并行按路由交换 token，实际速度受网络流量和最热专家共同影响。">
+  <title>Expert Parallel 与 AllToAll · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-distributed-training">分布式训练</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-distributed-training">分布式训练</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Expert Parallel 与 AllToAll</h1>
-      <p>用专家热点、Top-k 和容量因子模拟 MoE dispatch 的尾部。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>Expert Parallel 与 AllToAll</h1><p class="lead">专家并行按路由交换 token，实际速度受网络流量和最热专家共同影响。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道 MoE 为 token 选择部分专家 · 理解网络可发送 token 的特征向量</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>模型只激活几个专家，为什么多机仍可能通信很忙？</h2><p>MoE 像把问题交给不同专科医生。路由器为每个 token 挑专家，专家权重分布在不同 GPU，于是 token 的特征必须送到目标设备，再把专家的答案送回。计算看起来只用了少数专家，数据搬运却取决于专家分布和热门程度。某位专家收到的问题特别多，会让所在 GPU 变成队尾，其他设备即使空闲也得等它。</p>
+      <div class="everyday-example"><p>1000 个 token 每个选择 2 位专家，就有 2000 次专家分配。如果一半分配跨卡，hidden 宽度为 4096、每元素 2 字节，仅单向发送输入约 8.2 MB，返回输出与反向梯度还需另算。</p></div>
+      <p class="takeaway">专家并行按路由交换 token，实际速度受网络流量和最热专家共同影响。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一个 token 去专家再回家</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>路由选专家</strong><span>Router 计算各专家得分，为每个 token 选择 top-k 个目标。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>分发与计算</strong><span>按专家重排 token，把远端分配发送到专家所在卡，再执行本地矩阵计算。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>收回并合并</strong><span>把专家输出送回 token 原位置，按路由权重组合后继续模型计算。</span>
+          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>路由选专家</h3><p>选择数 k 决定该 token 参与多少条专家计算。多份分配可能位于本卡或远端，路由分布直接改变各设备的工作量。</p></div><div class="step-detail" id="visual-detail-1"><h3>分发与计算</h3><p>AllToAll 是一种常见交换语义。真实实现会针对可变消息、跨节点路径和重叠进行优化，热门专家可能先达到容量上限。</p></div><div class="step-detail" id="visual-detail-2"><h3>收回并合并</h3><p>多专家输出要按原 token ID 对齐。为了吞吐丢弃过载分配会影响模型行为，容量策略和无丢弃路径需要结合训练与质量目标选择。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="moe">
+              <figcaption><h3>一个 token 经过哪些专家</h3></figcaption>
+              <canvas role="img" aria-label="一个 token 经过哪些专家" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>本轮选择的专家数 <output>2</output><input type="range" min="1" max="4" step="1" value="2"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="A=Sk,\qquad C=\left\lceil\frac{fSk}{E}\right\rceil,\qquad Q_{\mathrm{remote}}\approx A_{\mathrm{remote}}Hb">A=Sk,\qquad C=\left\lceil\frac{fSk}{E}\right\rceil,\qquad Q_{\mathrm{remote}}\approx A_{\mathrm{remote}}Hb</div></div>
+          <dl class="symbol-list"><div><dt>A</dt><dd>本步专家分配总数</dd></div><div><dt>S</dt><dd>token 数</dd></div><div><dt>k</dt><dd>每个 token 选择的专家数</dd></div><div><dt>C</dt><dd>采用容量限制时每位专家的分配上限</dd></div><div><dt>f</dt><dd>容量因子，给平均负载预留的倍数</dd></div><div><dt>E</dt><dd>专家数</dd></div><div><dt>Aremote</dt><dd>跨设备的已接收分配数</dd></div><div><dt>H</dt><dd>hidden 宽度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>Qremote</dt><dd>单向输入激活流量</dd></div></dl><p>总分配数等于 token 数乘每 token 专家数。均摊到各专家再乘容量因子，可估带容量限制的上限。单向远端激活流量则由真正跨设备的分配数决定，还未含输出回传、元数据、梯度及重复路由影响。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>1000 token，每 token 选 2 专家，合计 2000 次分配。</li><li>8 专家、容量因子 1.25 时，每专家容量为 ceil(1.25×2000÷8)=313。</li><li>若 1000 次分配跨卡，4096 维 BF16 输入需约 8.2 MB 单向流量。</li></ol><p class="worked-conclusion">均值不能代表最热专家，容量与通信预算都应使用路由分布进行验证。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 8 rank×1 专家与 BF16 hidden=4096。对原始分配令专家 0 被指定比例的 token 选中，其余分配尽量均摊。按每专家容量上限截断。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 8 rank×1 专家与 BF16 hidden=4096。对原始分配令专家 0 被指定比例的 token 选中，其余分配尽量均摊。按每专家容量上限截断。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">本组总 token</label><output for="control-0" data-unit="" aria-hidden="true">1024</output></div>
             <input id="control-0" name="tokens" type="range" min="128" max="4096" step="128" value="1024">
@@ -53,20 +77,12 @@
           <div class="lab-control">
             <div><label for="control-3">容量因子</label><output for="control-3" data-unit="" aria-hidden="true">1.25</output></div>
             <input id="control-3" name="factor" type="range" min="0.75" max="3" step="0.05" value="1.25">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将 Top-k 从 2 降到 1，查看专家 0 的负载与丢弃比例。</li><li>提高容量因子直到热点丢弃归零，观察通信与最热专家的代价。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>将 Top-k 从 2 降到 1，查看专家 0 的负载与丢弃比例。</li><li>提高容量因子直到热点丢弃归零，观察通信与最热专家的代价。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>Dispatch 与 combine</h3><p>Router 为每个 token 选择一个或多个专家。专家并行把专家权重分到不同 rank。dispatcher 按路由重排并交换 token，随后将专家结果发回原 rank 并按权重合并。</p></div><div><h3>负载倾斜</h3><p>最热专家决定该步尾部，平均计算量可能掩盖部分设备过载。路由约束、辅助损失、容量规则或 dropless kernel 会给出不同吞吐和精度取舍。</p></div><div><h3>典型网络成本</h3><p>每个跨 rank 分配至少发送一份输入和一份输出 hidden，反向还会交换梯度。路由还会改变每个目的 rank 的消息大小、平衡与 NIC 压力。</p></div></div><pre class="formula" aria-label="计算公式">每步分配数 = S·k，cap = ⌈CF·S·k/E⌉，单向 remote activation ≈ accepted_remote·hidden·dtype</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>Dispatch 与 combine</h3><p>先沿着一条 token 路由追踪它去了哪张卡。 Router 为每个 token 选择一个或多个专家。专家并行把专家权重分到不同 rank。dispatcher 按路由重排并交换 token，随后将专家结果发回原 rank 并按权重合并。</p></section><section><h3>负载倾斜</h3><p>专家分布决定消息尺寸，也决定设备尾部。 最热专家决定该步尾部，平均计算量可能掩盖部分设备过载。路由约束、辅助损失、容量规则或 dropless kernel 会给出不同吞吐和精度取舍。</p></section><section><h3>典型网络成本</h3><p>输入发出、输出返回和反向都需要预算。 每个跨 rank 分配至少发送一份输入和一份输出 hidden，反向还会交换梯度。路由还会改变每个目的 rank 的消息大小、平衡与 NIC 压力。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只报告平均每专家 token 数，会隐藏热点和尾部等待。</li><li>丢弃溢出分配却只比较吞吐，可能漏掉质量变化。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>激活参数少就一定省 GPU 吗？</summary><p>单 token 参与的专家计算减少，但所有专家权重仍要存放，路由与通信也要执行。部署成本取决于总参数容量、激活计算、专家分布和设备互联。</p></details><details><summary>产品为什么要测真实问题分布？</summary><p>不同语言或领域可能偏向不同专家，热点会改变尾延迟。随机 token 基准无法完全代表用户流量，需要用代表性请求测吞吐和关键切片质量。</p></details><details><summary>怎么区分算力不足和路由不均？</summary><p>记录每专家 token 数、每 rank 工作量、dispatch/combine 时间和专家矩阵耗时。若少数专家远高于均值，先分析路由分布与容量策略，再决定网络或算力优化。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>每步总分配量固定，最热专家超出容量时，单纯看整组平均能发现什么？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 能确定所有专家都不丢弃</label><label><input type="radio" name="quiz-1" value="1"> 能直接算出所有专家的局部数据</label><label><input type="radio" name="quiz-1" value="2"> 可能掩盖热点过载</label></div>
@@ -78,18 +94,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> AllToAll</label><label><input type="radio" name="quiz-2" value="1"> AllReduce</label><label><input type="radio" name="quiz-2" value="2"> Broadcast</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>dispatch 需要按目标交换不同的数据，combine 再把结果发回来源。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>两个方案算力利用率一样，为什么 EP 吞吐差距仍大？</summary><p>比较专家分配分布、跨节点流量、最忙链路、dispatch 重排及未隐藏的 AllToAll。用分 rank 时间线确认最长阶段。</p></details><details><summary>Dropless MoE 如何处理热点？</summary><p>系统可保留所有分配并用动态长度或分块稀疏计算处理。仍需控制最长专家队列和峰值显存，配合路由负载均衡。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="training-collectives.html">NCCL Collective 与 Ring 估算</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../../algorithm/02-architectures/moe-routing.html">MoE 路由与专家容量</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2006.16668" target="_blank" rel="noopener noreferrer">GShard 原论文</a></li><li><a href="https://arxiv.org/abs/2211.15841" target="_blank" rel="noopener noreferrer">MegaBlocks 原论文</a></li><li><a href="https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/features/moe.html" target="_blank" rel="noopener noreferrer">Megatron Core MoE</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="context-parallel-ring.html">Context Parallel 与 Ring Attention</a></div><div><span>下一篇</span><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>两个方案算力利用率一样，为什么 EP 吞吐差距仍大？</summary><p>比较专家分配分布、跨节点流量、最忙链路、dispatch 重排及未隐藏的 AllToAll。用分 rank 时间线确认最长阶段。</p></details><details><summary>Dropless MoE 如何处理热点？</summary><p>系统可保留所有分配并用动态长度或分块稀疏计算处理。仍需控制最长专家队列和峰值显存，配合路由负载均衡。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="training-collectives.html">NCCL Collective 与 Ring 估算</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../../algorithm/02-architectures/moe-routing.html">MoE 路由与专家容量</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2006.16668" target="_blank" rel="noopener noreferrer">GShard 原论文</a></li><li><a href="https://arxiv.org/abs/2211.15841" target="_blank" rel="noopener noreferrer">MegaBlocks 原论文</a></li><li><a href="https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/features/moe.html" target="_blank" rel="noopener noreferrer">Megatron Core MoE</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="context-parallel-ring.html">Context Parallel 与 Ring Attention</a></div><div><span>下一篇</span><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const experts = 8, k = Number(p.top);
 const total = p.tokens * k;
 const hot = Math.round(p.tokens * p.hot / 100);
@@ -110,8 +121,6 @@ return {
   table:{headers:["专家 / 目标 Rank", "原始分配", "保留分配", "丢弃分配"], rows},
   note:"汇总的是专家分配数量，单个 token 可有多个分配。流量假设保留分配在来源 rank 上均匀，忽略 metadata、padding 与反向。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

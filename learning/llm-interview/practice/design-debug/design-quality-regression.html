@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="让整体准确率与关键切片的回归同时可见，练习归因和放行决策。">
-  <title>诊断题 · 模型升级的切片回归 · 大模型面试实验室</title>
+  <meta name="description" content="用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。">
+  <title>诊断题 · 模型升级的切片回归 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice">面试实战</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice-design-debug">系统设计与故障诊断</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>诊断题 · 模型升级的切片回归</h1>
-      <p>让整体准确率与关键切片的回归同时可见，练习归因和放行决策。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 14 分钟</p>
+      <h1>诊断题 · 模型升级的切片回归</h1><p class="lead">用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解百分比与加权平均 · 知道评测应使用可比样本</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>总准确率上升了，为什么一部分用户仍明显变差？</h2><p>学校平均分提高，不代表每个班都进步。大模型升级也可能让常见任务更好，却让长文本、小语种或关键业务下降。整体分数由各类任务成绩和流量权重共同决定。评估升级时应固定对照条件，按重要切片报告变化，并在上线前定义关键人群允许的退化范围。总分、切片和不确定性需要一起看。</p>
+      <div class="everyday-example"><p>常规任务占 90%，基线准确率 80%，新模型 86%。关键任务占 10%，基线 75%，新模型 69%。总体从 79.5% 升到 84.3%，提高 4.8 个百分点，关键任务却下降 6 个百分点，超过示例允许的 2 个百分点。</p></div>
+      <p class="takeaway">升级决策应同时满足整体与关键切片要求，并检查样本量和配对误差。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>总准确率上升了，为什么一部分用户仍明显变差？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>固定可比条件</strong><span>用同一请求、提示模板、解码与评分代码比较两个版本。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>按关键切片计算</strong><span>分别看语言、领域、长度和重要任务的质量变化。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>按门槛决定发布</strong><span>整体指标和关键切片都满足约定，再分阶段观察线上表现。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>固定可比条件</h3><p>同时更换模型和数据集会混入多个因素。保留版本与样本级输出，尽量做配对比较。随机生成任务需多次采样，避免一次偶然结果主导结论。</p></div><div class="step-detail" id="visual-detail-1"><h3>按关键切片计算</h3><p>切片在评测前根据业务定义，不能只在结果出来后选择好看的分组。报告每组样本量与变化不确定性，避免极小样本引起过度解读。</p></div><div class="step-detail" id="visual-detail-2"><h3>按门槛决定发布</h3><p>示例要求整体不退化，关键切片下降不超过 2 个百分点。真实门槛需结合损失与样本量，灰度期间再核对服务时延、错误和用户反馈。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>加权整体变化</h3>
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\Delta=\sum_s w_s(a_s^{\mathrm{new}}-a_s^{\mathrm{base}}),\qquad\sum_s w_s=1">\Delta=\sum_s w_s(a_s^{\mathrm{new}}-a_s^{\mathrm{base}}),\qquad\sum_s w_s=1</div></div>
+          <dl class="symbol-list"><div><dt>s</dt><dd>任务切片</dd></div><div><dt>w_s</dt><dd>该切片的权重</dd></div><div><dt>a_s</dt><dd>切片准确率</dd></div><div><dt>Δ</dt><dd>整体准确率变化</dd></div></dl><p>每个切片的变化乘流量权重，再求和得到整体变化。百分点与相对百分比不同，80% 到 86% 是提高 6 个百分点。流量权重变化本身也会改变总分，比较时需要明确口径。</p></section></section>
+    <section class="reading-block worked-example"><h2>总分提高但关键切片下降</h2><ol><li>基线整体为 90%×80%+10%×75%=79.5%。</li><li>新整体为 90%×86%+10%×69%=84.3%。</li><li>整体提高 4.8 个百分点，关键切片下降 6 个百分点。</li></ol><p class="worked-conclusion">升级决策应同时满足整体与关键切片要求，并检查样本量和配对误差。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>两个切片的准确率以百分数表示。改变流量权重和新模型成绩，检查关键切片的回归门槛。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>两类任务的基线固定为常规 80%、关键 75%。改变流量权重和新成绩，观察总分与关键门槛。示例允许关键切片最多下降 2 个百分点。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">关键切片流量权重</label><output for="control-0" data-unit="%" aria-hidden="true">10 %</output></div>
             <input id="control-0" name="weight" type="range" min="1" max="60" step="1" value="10">
@@ -49,43 +69,30 @@
           <div class="lab-control">
             <div><label for="control-2">关键切片新成绩</label><output for="control-2" data-unit="%" aria-hidden="true">69 %</output></div>
             <input id="control-2" name="critical" type="range" min="55" max="83" step="1" value="69">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>当前总分提高时，解释为什么关键切片依然触发门槛。</li><li>改变切片流量权重，区分评分变化和流量构成变化。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持默认参数，核对整体提高 4.8 个百分点而关键下降 6 个百分点。</li><li>提高关键任务权重，区分成绩改变和流量构成改变。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>固定对照条件</h3><p>用同一请求集与评测代码配对比较，固定采样、系统提示、解码长度和评审流程，记录模型版本。排查 tokenizer、模板和服务截断引起的变化。</p></div><div><h3>切片与归因</h3><p>按语言、领域、输入长度、任务等分层。整体均值的权重若来自流量，就可以掩盖少数但关键的群体。配对置信区间可用在样本级重采样的 bootstrap。</p></div><div><h3>发布策略</h3><p>提前写明主指标、关键切片 guardrail、最小样本量及停止条件。灰度检查在线延迟、错误和用户反馈，再按阈值升流或回滚。</p></div></div><pre class="formula" aria-label="计算公式">加权平均差值 = Σₛ wₛ · (新模型切片得分ₛ − 基线切片得分ₛ)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>切片的意义</h3><p>切片将总分拆成用户可理解的场景。关键业务可能权重很小却影响重大，因此应单独设质量门槛。定义要稳定并与真实风险和用户需求对应。</p></section><section><h3>归因与对照</h3><p>模型、提示模板、量化、服务栈与评测器都可能改变结果。通过固定输入和两因子对照逐步隔离，先复现再判断哪个改动导致退化。</p></section><section><h3>统计不确定性</h3><p>有限样本会产生波动。配对 bootstrap 等方法可估计差值区间，多切片筛查还要注意多重比较。明确最小样本量与业务阈值，避免凭微小分数差做确定判断。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>升级模型同时换评测集，会让观察到的变化难以归因。</li><li>实验省略样本量和方差，真实发布还要检查统计区间与业务损失。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>准确率加权平均和简单平均差在哪？</summary><p>简单平均让每组同权，流量加权按请求占比。两者回答不同问题。流量加权贴近平均用户体验，同权可避免小群体被稀释，评测应说明选择原因。</p></details><details><summary>产品上线门槛怎么定？</summary><p>提前确定整体主指标、关键场景底线、样本量与停止条件。灰度同时观察质量、延迟和错误，出现切片退化时先做配对案例分析，再决定修复或回滚。</p></details><details><summary>怎样区分模型退化与服务差异？</summary><p>固定样本，对模型版本和运行栈做交叉对照。核对 tokenizer、模板、截断、精度和解码设置，保存样本级结果，用可重现差异定位责任环节。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>更换评测请求集同时升级模型，结果能直接归因到模型吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 可以，数据越新越可靠</label><label><input type="radio" name="quiz-1" value="1"> 需要固定对照或补做交叉实验</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>两个因素同时变化，原比较无法隔离模型影响。</p>
+        <p class="explanation" hidden>两个因素同时变化，原比较无法隔离模型影响。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset>
       <fieldset class="quiz-question" data-answer="1">
         <legend>整体提高而关键切片跌破约定门槛，该如何处理？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 自动全量放行</label><label><input type="radio" name="quiz-2" value="1"> 按门槛暂缓并做配对误差分析</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>门槛已经对业务风险作了明确约定，应保留复盘及更改决策的证据。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎么拆分服务差异和模型差异？</summary><p>做模型版本和运行栈的两因子对照。同样本比较模板、token 数、截断、拒答和随机种子，先复现再定位变更。</p></details><details><summary>训练后能力提升但格式遵循退化，怎么办？</summary><p>先以配对人工抽检确认问题。按输出任务查错误模式，比较训练样本格式、损失掩码和解码约束。用固定样本和独立留出集验收修复。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../algorithm/05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://crfm.stanford.edu/helm/" target="_blank" rel="noopener noreferrer">Stanford CRFM · Holistic Evaluation of Language Models</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-training-budget.html">系统设计题 · 训练预算与交付</a></div><div><span>下一篇</span><a href="diagnose-gpu-step.html">诊断题 · GPU 慢了还是等得更久</a></div></nav>
-    </div>
+        <p class="explanation" hidden>门槛已经对业务风险作了明确约定，应保留复盘及更改决策的证据。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样区分模型退化与服务差异？</summary><p>固定样本，对模型版本和运行栈做交叉对照。核对 tokenizer、模板、截断、精度和解码设置，保存样本级结果，用可重现差异定位责任环节。</p></details><details><summary>怎么拆分服务差异和模型差异？</summary><p>做模型版本和运行栈的两因子对照。同样本比较模板、token 数、截断、拒答和随机种子，先复现再定位变更。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../../foundations/product-decisions/foundation-evaluation.html">准确率、召回率与切片 · 怎样判断真的有进步</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://crfm.stanford.edu/helm/" target="_blank" rel="noopener noreferrer">Stanford CRFM · Holistic Evaluation of Language Models</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-training-budget.html">系统设计题 · 训练预算与交付</a></div><div><span>下一篇</span><a href="diagnose-gpu-step.html">诊断题 · GPU 慢了还是等得更久</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const w = p.weight / 100;
 const baseline = (1 - w) * 80 + w * 75;
 const next = (1 - w) * p.main + w * p.critical;
@@ -100,8 +107,6 @@ return {
   ]},
   note: "示例阈值要求整体不退化，且关键切片下降不超过 2 pp。样本量、方差和多重比较在实验中省略。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

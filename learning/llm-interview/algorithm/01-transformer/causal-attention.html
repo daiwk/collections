@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="逐行计算 QKᵀ、掩码、softmax 与 V 的加权求和。">
-  <title>因果注意力与 QKV · 大模型面试实验室</title>
+  <meta name="description" content="写“它”时，模型怎样回头找所指的东西？ 注意力把匹配强度转换成加权读取。">
+  <title>因果注意力与 QKV · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-01-transformer">Transformer 基础</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-01-transformer">Transformer 基础</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>因果注意力与 QKV</h1>
-      <p>逐行计算 QKᵀ、掩码、softmax 与 V 的加权求和。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 12 分钟</p>
+      <h1>因果注意力与 QKV</h1><p class="lead">写“它”时，模型怎样回头找所指的东西？ 注意力把匹配强度转换成加权读取。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>写“它”时，模型怎样回头找所指的东西？</h2><p>读到“杯子掉在地上，它碎了”，人会把“它”与“杯子”联系起来。注意力给模型提供一种按当前需要回看上下文的办法。当前位置提出一个查询 Q，历史位置提供可匹配的索引 K，以及要取出的内容 V。匹配分数转成权重后，模型把相关内容加权读出来。自回归生成时，它只能看见已经出现的文字。</p>
+      <div class="everyday-example"><p>假设查询与“杯子”“地上”两处的匹配分数为 2 和 0。softmax 会得到约 0.881 和 0.119 的权重。模型读出的结果更接近“杯子”的内容向量。下面可以观察掩码和温度怎样改变权重分配。</p></div>
+      <p class="takeaway">注意力把匹配强度转换成加权读取。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>写“它”时，模型怎样回头找所指的东西的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>提出查询</strong><span>当前 token 用自己的表示生成 Q，表达这一层想从历史中找什么。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>匹配历史</strong><span>将 Q 与各历史 token 的 K 做点积，同时屏蔽未来位置。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>加权取内容</strong><span>将匹配分数归一化，再把 V 按权重加起来形成输出。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>提出查询</h3><p>Q 由可学习矩阵变换得到，并不等同于人类写下的问题。不同 head 可以学到不同的关联，但它们的语义通常不会预先被人工指定。</p></div><div class="step-detail" id="visual-detail-1"><h3>匹配历史</h3><p>因果掩码使未来位置的分数变成负无穷，归一化后的权重为 0。除以维度平方根能缓和高维点积过大的尺度。</p></div><div class="step-detail" id="visual-detail-2"><h3>加权取内容</h3><p>输出是所有允许位置的内容向量的加权和。标准注意力会逐项访问历史，因此上下文变长时，训练中的分数关系和推理中的 KV 读取都会增长。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="attention">
+              <figcaption><h3>因果注意力可见性</h3></figcaption>
+              <canvas role="img" aria-label="因果注意力可见性" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>选择当前 token 位置 <output>4</output><input type="range" min="1" max="6" step="1" value="4"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}}+M\right)V">\operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}}+M\right)V</div></div>
+          <dl class="symbol-list"><div><dt>Q</dt><dd>查询矩阵，每一行对应一个查询位置</dd></div><div><dt>K、V</dt><dd>键矩阵和内容矩阵</dd></div><div><dt>dₖ</dt><dd>每个键向量的维度</dd></div><div><dt>M</dt><dd>允许位置为 0，屏蔽位置为负无穷的掩码</dd></div></dl><p>注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>两处已缩放分数分别为 2 和 0。</li><li>取指数得到约 7.389 和 1。</li><li>归一化得到 0.881 和 0.119。</li><li>若内容分别为 10 和 0，读出值约为 8.81。</li></ol><p class="worked-conclusion">注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>四个 token 使用固定 2D 投影。查看所选 query 对不同 key 的分数、合法性和贡献。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设查询与“杯子”“地上”两处的匹配分数为 2 和 0。softmax 会得到约 0.881 和 0.119 的权重。模型读出的结果更接近“杯子”的内容向量。下面可以观察掩码和温度怎样改变权重分配。 四个 token 使用固定 2D 投影。查看所选 query 对不同 key 的分数、合法性和贡献。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">query 位置</label><output for="control-0" data-unit="" aria-hidden="true">2</output></div>
             <input id="control-0" name="index" type="range" min="1" max="4" step="1" value="2">
@@ -49,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-2">注意力模式</label></div>
             <select id="control-2" name="mask"><option value="causal" selected>因果</option><option value="full">双向</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将 query 固定为 2，切换两种掩码，找出未来 token 带来的输出变化。</li><li>固定因果掩码，提高倍数，观察合法权重如何向最高分聚集。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>将 query 固定为 2，切换两种掩码，找出未来 token 带来的输出变化。</li><li>固定因果掩码，提高倍数，观察合法权重如何向最高分聚集。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>计算路径</h3><p>输入 X 通过学习的投影形成 Q、K、V。每个 query head 计算与 key 的分数，再把概率权重乘到 value 上，最终各个 head 拼接并经输出投影。</p></div><div><h3>因果约束</h3><p>解码器自注意力的合法 key 包括当前位置和过去。训练时先用掩码使非法分数为 −∞，再用 softmax 保证每行概率归一。padding 和变长序列还需各自边界。</p></div><div><h3>缩放与复杂度</h3><p>独立、零均值、单位方差的 q 和 k 分量给出约 dₕ 的内积方差，除以 √dₕ 有助于控制 logits 尺度。固定头维时训练计算随序列长度呈平方增长，缓存历史 K/V 后单步仍读取合法历史。</p></div></div><pre class="formula" aria-label="计算公式">A = softmax(QKᵀ / √dₕ + M)    O = AV    Mᵢⱼ = −∞ if j &gt; i</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>提出查询</h3><p>当前 token 用自己的表示生成 Q，表达这一层想从历史中找什么。 Q 由可学习矩阵变换得到，并不等同于人类写下的问题。不同 head 可以学到不同的关联，但它们的语义通常不会预先被人工指定。</p></section><section><h3>匹配历史</h3><p>将 Q 与各历史 token 的 K 做点积，同时屏蔽未来位置。 因果掩码使未来位置的分数变成负无穷，归一化后的权重为 0。除以维度平方根能缓和高维点积过大的尺度。</p></section><section><h3>加权取内容</h3><p>将匹配分数归一化，再把 V 按权重加起来形成输出。 输出是所有允许位置的内容向量的加权和。标准注意力会逐项访问历史，因此上下文变长时，训练中的分数关系和推理中的 KV 读取都会增长。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把未来 token 留在训练可见范围内会产生信息泄漏。</li><li>将所有位置屏蔽后直接做 softmax 可能出现未定义数值。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>Q、K、V 是三份原文吗？</summary><p>它们通常由同一层输入经过三个可学习变换产生。可以借助查询、索引和内容来理解用途，实际保存的是数字向量。一个 token 的表示在不同层也会变化。</p></details><details><summary>注意力权重高，就证明模型推理依据是那里吗？</summary><p>高权重说明这层这个 head 对该位置的值读得更多。最终输出还经过其他 head、残差和后续层，直接把一张注意力图当作完整因果解释会过度解读。</p></details><details><summary>为什么生成时缓存 K、V？</summary><p>历史 token 在因果模型中的中间 K、V 可以在后续步骤复用。新 token 仍要生成自己的 Q、K、V，并用 Q 查询已有缓存，具体显存占用由层数、KV 头数、精度与历史长度决定。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>标准 causal mask 的对角线如何处理？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 恒为 −∞</label><label><input type="radio" name="quiz-1" value="1"> 仅最后一行允许</label><label><input type="radio" name="quiz-1" value="2"> 允许</label></div>
@@ -74,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 所有行仍和为 1</label><label><input type="radio" name="quiz-2" value="1"> 一定等价</label><label><input type="radio" name="quiz-2" value="2"> 剩余权重一般不再归一</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>非法 key 已占了分母份额。完整做法在 softmax 前 mask，或对合法权重重新归一。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>训练看到完整序列为什么还能自回归？</summary><p>所有位置并行运算，因果掩码约束每个位置的感受野，目标移位确保位置 i 预测 xᵢ₊₁。</p></details><details><summary>prefill 与 decode 的主要形状差别？</summary><p>prefill 每个请求有一批 query，要和合法 key 组成大量配对。单 token decode 的 query 长度通常为 1，历史 K/V 长度随已处理上下文增长。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="gqa-mqa.html">MHA、GQA 与 MQA</a></li><li><a href="rope-position.html">RoPE 与相对位置</a></li><li><a href="../02-architectures/linear-attention.html">线性注意力与状态递推</a></li><li><a href="../../training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li><li><a href="../../practice/coding/implement-masked-softmax.html">手写稳定 Masked Softmax</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Transformer 原论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></div><div><span>下一篇</span><a href="norm-residual.html">LayerNorm、RMSNorm 与残差</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>训练看到完整序列为什么还能自回归？</summary><p>所有位置并行运算，因果掩码约束每个位置的感受野，目标移位确保位置 i 预测 xᵢ₊₁。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></details><details><summary>prefill 与 decode 的主要形状差别？</summary><p>prefill 每个请求有一批 query，要和合法 key 组成大量配对。单 token decode 的 query 长度通常为 1，历史 K/V 长度随已处理上下文增长。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="gqa-mqa.html">MHA、GQA 与 MQA</a></li><li><a href="rope-position.html">RoPE 与相对位置</a></li><li><a href="../02-architectures/linear-attention.html">线性注意力与状态递推</a></li><li><a href="../../training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li><li><a href="../../practice/coding/implement-masked-softmax.html">手写稳定 Masked Softmax</a></li><li><a href="../../foundations/first-steps/foundation-next-token.html">大模型在做什么 · 逐 token 续写</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Transformer 原论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></div><div><span>下一篇</span><a href="norm-residual.html">LayerNorm、RMSNorm 与残差</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const q = [[1.2, -0.4], [1, 0.2], [-0.3, 1.3], [0.5, 1.1]][p.index - 1];
 const keys = [[0.2, 1.1], [1.0, -0.2], [1.9, 0.1], [-0.8, 1.4]];
 const values = [2, -1, 5, 1];
@@ -98,8 +109,6 @@ const probs = exp.map(x => x / sum);
 return {metrics: [["输出 AV", fmt(probs.reduce((sum, w, i) => sum+w*values[i], 0), 4)], ["行概率总和", fmt(probs.reduce((a,b) => a+b, 0), 3)]],
   table: {headers: ["key 位置", "缩放分数", "掩码后分数", "权重", "V", "贡献"],
     rows: scores.map((s, i) => [i + 1, fmt(s), Number.isFinite(eligible[i]) ? fmt(eligible[i]) : "−∞", fmt(probs[i], 4), values[i], fmt(probs[i] * values[i], 4)])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用组内均值和标准差构造优势，观察同分组失去信号。">
-  <title>GRPO 与可验证奖励 · 大模型面试实验室</title>
+  <meta name="description" content="同一道题的多份答案，能互相当作参照吗？ 组内归一化衡量同题不同回答的相对表现。">
+  <title>GRPO 与可验证奖励 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>GRPO 与可验证奖励</h1>
-      <p>用组内均值和标准差构造优势，观察同分组失去信号。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>GRPO 与可验证奖励</h1><p class="lead">同一道题的多份答案，能互相当作参照吗？ 组内归一化衡量同题不同回答的相对表现。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>同一道题的多份答案，能互相当作参照吗？</h2><p>一个学生同时写出四种解法，老师可以比较哪几种更好，而不必先学一位精确预测分数的助教。GRPO 对同一个问题采样一组回答，用组内奖励统计形成相对优势。这样可省去学习的 critic，但仍要保存 rollout、概率与奖励信息。如果整组都对或都错，组内对比就很弱，需要观察这类题目占多少。</p>
+      <div class="everyday-example"><p>四份回答得到 [1,1,0,0]。均值为 0.5，按总体标准差计算为 0.5，归一化优势约为 [1,1,−1,−1]。如果四份奖励都为 1，相对差全部变成 0。下面改变奖励和组大小看信号变化。</p></div>
+      <p class="takeaway">组内归一化衡量同题不同回答的相对表现。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>同一道题的多份答案，能互相当作参照吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>同题采多份回答</strong><span>固定一个 prompt，生成一组有差异的候选并分别验证结果。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>计算组内基线</strong><span>用同组奖励均值与标准差衡量哪份回答高于或低于组内预期。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>更新并查信号</strong><span>用优势引导策略，同时跟踪全对组、全错组、长度与裁剪比例。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>同题采多份回答</h3><p>对同一 prompt 采样多条 response，用组内奖励统计得到相对优势。以结果监督为例，该 response 的优势可用于它的有效 completion token。 组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></div><div class="step-detail" id="visual-detail-1"><h3>计算组内基线</h3><p>GRPO 可以省去学习的 critic，仍需要 rollout、旧策略 logp、优化策略和奖励信号。原始目标还可包含 reference KL，具体归一化和重要性比处理随实现而变。 组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></div><div class="step-detail" id="visual-detail-2"><h3>更新并查信号</h3><p>数学答案和代码测试能提供可自动复核的反馈，但匹配器、测试覆盖、长输出、无效回答与伪解都可能导致奖励偏差。跟踪全对/全错组率和裁剪率。 组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\bar r=\frac1G\sum_{i=1}^{G}r_i,\quad s=\sqrt{\frac1G\sum_i(r_i-\bar r)^2},\quad A_i=\frac{r_i-\bar r}{s+\epsilon}">\bar r=\frac1G\sum_{i=1}^{G}r_i,\quad s=\sqrt{\frac1G\sum_i(r_i-\bar r)^2},\quad A_i=\frac{r_i-\bar r}{s+\epsilon}</div></div>
+          <dl class="symbol-list"><div><dt>G</dt><dd>同一提示的回答组大小</dd></div><div><dt>rᵢ</dt><dd>第 i 个回答奖励</dd></div><div><dt>r̄</dt><dd>组内奖励均值</dd></div><div><dt>s</dt><dd>本页采用总体标准差</dd></div><div><dt>ε</dt><dd>稳定分母的小常数</dd></div><div><dt>Aᵢ</dt><dd>结果奖励场景下的相对优势</dd></div></dl><p>组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>奖励为 [1,1,0,0]，均值为 0.5。</li><li>每项离均值的平方为 0.25，标准差为 0.5。</li><li>忽略很小 epsilon，优势为 [1,1,−1,−1]。</li></ol><p class="worked-conclusion">组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>构造 8 个回答，每条按通过/失败获二值奖励。实验使用总体标准差和 ε=10⁻⁶，展示单组优势。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四份回答得到 [1,1,0,0]。均值为 0.5，按总体标准差计算为 0.5，归一化优势约为 [1,1,−1,−1]。如果四份奖励都为 1，相对差全部变成 0。下面改变奖励和组大小看信号变化。 构造 8 个回答，每条按通过/失败获二值奖励。实验使用总体标准差和 ε=10⁻⁶，展示单组优势。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">通过验证的回答数</label><output for="control-0" data-unit="" aria-hidden="true">3</output></div>
             <input id="control-0" name="passed" type="range" min="0" max="8" step="1" value="3">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">失败惩罚</label><output for="control-2" data-unit="" aria-hidden="true">0</output></div>
             <input id="control-2" name="failPenalty" type="range" min="0" max="1" step="0.1" value="0">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把通过数改为 0、8，比较组均值与组内优势。</li><li>试 1 条通过与 7 条通过，检查少数类样本的优势绝对值。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>把通过数改为 0、8，比较组均值与组内优势。</li><li>试 1 条通过与 7 条通过，检查少数类样本的优势绝对值。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>组内基线</h3><p>对同一 prompt 采样多条 response，用组内奖励统计得到相对优势。以结果监督为例，该 response 的优势可用于它的有效 completion token。</p></div><div><h3>与 PPO 的状态</h3><p>GRPO 可以省去学习的 critic，仍需要 rollout、旧策略 logp、优化策略和奖励信号。原始目标还可包含 reference KL，具体归一化和重要性比处理随实现而变。</p></div><div><h3>可验证奖励</h3><p>数学答案和代码测试能提供可自动复核的反馈，但匹配器、测试覆盖、长输出、无效回答与伪解都可能导致奖励偏差。跟踪全对/全错组率和裁剪率。</p></div></div><pre class="formula" aria-label="计算公式">结果奖励教学式 Aᵢ = (rᵢ − mean(r₁…r_G)) / (std(r₁…r_G) + ε)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>同题采多份回答</h3><p>固定一个 prompt，生成一组有差异的候选并分别验证结果。 对同一 prompt 采样多条 response，用组内奖励统计得到相对优势。以结果监督为例，该 response 的优势可用于它的有效 completion token。</p></section><section><h3>计算组内基线</h3><p>用同组奖励均值与标准差衡量哪份回答高于或低于组内预期。 GRPO 可以省去学习的 critic，仍需要 rollout、旧策略 logp、优化策略和奖励信号。原始目标还可包含 reference KL，具体归一化和重要性比处理随实现而变。</p></section><section><h3>更新并查信号</h3><p>用优势引导策略，同时跟踪全对组、全错组、长度与裁剪比例。 数学答案和代码测试能提供可自动复核的反馈，但匹配器、测试覆盖、长输出、无效回答与伪解都可能导致奖励偏差。跟踪全对/全错组率和裁剪率。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把组内相对优势误当成跨题可直接比较的绝对质量。</li><li>忽略答案匹配器和代码测试覆盖，会使可验证奖励出现漏洞。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>省掉 critic 就等于没有基线吗？</summary><p>GRPO 使用组内统计作为相对基线。省掉的是一个需要学习的价值网络，仍有基线估计、旧策略概率、奖励与优化策略等状态。</p></details><details><summary>回答越长奖励越高，怎样避免费用失控？</summary><p>先确认奖励是否真正衡量任务成功，再跟踪长度与成功率的关系。可以设置合理生成预算和截断策略，同时评估长输出惩罚是否误伤必要推理。</p></details><details><summary>全对与全错的组该怎么看？</summary><p>这两种组在纯结果奖励的归一化下没有组内差异，提供的相对信号很少。记录其比例有助于判断题目难度和采样效率，过滤或动态采样会改变训练分布。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>某个 prompt 的 8 个回答全部拿到相同奖励，组内相对优势怎样？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 前四个为正</label><label><input type="radio" name="quiz-1" value="1"> 全部接近零</label><label><input type="radio" name="quiz-1" value="2"> 全部等于奖励值</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> rollout 部署</label><label><input type="radio" name="quiz-2" value="1"> 策略模型</label><label><input type="radio" name="quiz-2" value="2"> 单独的 value critic</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>组内奖励统计替代了学习的基线，生成样本和更新策略仍存在。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>提高 group size 的利弊？</summary><p>同 prompt 候选更多，组内统计有机会更充分，但 rollout 成本、GPU 内存和时延增加。看奖励方差、难度覆盖和单位计算的实测收益。</p></details><details><summary>全对/全错组太多说明什么？</summary><p>可能是题目太易太难、采样缺少多样性或 verifier 失灵。先按题目难度、长度和奖励类型切片确认原因。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></li><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener noreferrer">DeepSeekMath 与 GRPO</a></li><li><a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">DeepSeek-R1 报告</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></div><div><span>下一篇</span><a href="distillation.html">知识蒸馏与温度</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>提高 group size 的利弊？</summary><p>同 prompt 候选更多，组内统计有机会更充分，但 rollout 成本、GPU 内存和时延增加。看奖励方差、难度覆盖和单位计算的实测收益。 组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></details><details><summary>全对/全错组太多说明什么？</summary><p>可能是题目太易太难、采样缺少多样性或 verifier 失灵。先按题目难度、长度和奖励类型切片确认原因。 组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></li><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener noreferrer">DeepSeekMath 与 GRPO</a></li><li><a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">DeepSeek-R1 报告</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></div><div><span>下一篇</span><a href="distillation.html">知识蒸馏与温度</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const rewards=Array.from({length:8},(_,i)=>i<p.passed?p.passReward:-p.failPenalty);
 const mean=rewards.reduce((s,r)=>s+r,0)/rewards.length;
 const std=Math.sqrt(rewards.reduce((s,r)=>s+(r-mean)**2,0)/rewards.length);
@@ -93,8 +100,6 @@ return {metrics:[["平均奖励",fmt(mean,3)],["组内标准差",fmt(std,3)],["�
   table:{headers:["回答","验证","奖励","组内优势"],
     rows:rewards.map((r,i)=>["R"+(i+1),i<p.passed?"通过":"失败",fmt(r,2),fmt((r-mean)/(std+1e-6),4)])},
   note:"当奖励近乎相同时，即使完整目标仍有 KL 项，此处的组内奖励优势也接近零。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

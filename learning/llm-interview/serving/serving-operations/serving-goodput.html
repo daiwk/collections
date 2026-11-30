@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="在同一批请求上分别统计 TTFT、TPOT 和联合达标，找出峰值吞吐与有效吞吐的差别。">
-  <title>SLO Goodput 与开环压测 · 大模型面试实验室</title>
+  <meta name="description" content="Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。">
+  <title>SLO Goodput 与开环压测 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>SLO Goodput 与开环压测</h1>
-      <p>在同一批请求上分别统计 TTFT、TPOT 和联合达标，找出峰值吞吐与有效吞吐的差别。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>SLO Goodput 与开环压测</h1><p class="lead">Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解吞吐是单位时间完成量 · 知道用户对延迟有目标</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>每秒完成更多请求，为什么用户投诉反而增加？</h2><p>餐厅每小时出了更多菜，如果大半都迟到，服务质量仍不好。Goodput 统计单位时间真正满足承诺的成功请求。推理里可以要求首 token 与平均输出间隔同时达标，再计算达标请求数。压测也要说明到达方式，固定并发客户端会在系统变慢时自动减少新请求，开环到达则能暴露持续负载下的排队问题。</p>
+      <div class="everyday-example"><p>10 秒内完成 1000 请求，总吞吐 100 req/s。若其中只有 600 请求同时成功且 TTFT、TPOT 达标，goodput 只有 60 req/s。另一个配置完成 800 条、达标 720 条，反而提供 72 req/s 的有效服务。</p></div>
+      <p class="takeaway">Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>从全部完成请求筛出达标交付</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>固定工作负载</strong><span>公布输入输出长度分布、到达率、观测窗口和客户端计时方式。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>联合检查目标</strong><span>每条请求同时检查成功、TTFT 和 TPOT 等已约定条件。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>按时间计数</strong><span>达标请求数除以观测秒数，同时报告失败、超时与尾延迟。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>固定工作负载</h3><p>压测模型必须代表要服务的用户行为。开环独立生成到达，闭环固定客户端并发，两种结果回答不同问题，不能只看最高吞吐点。</p></div><div class="step-detail" id="visual-detail-1"><h3>联合检查目标</h3><p>若分别报告各项达标率，可能是不同请求在不同指标上失败。联合检查才能说明同一位用户是否同时得到所承诺体验。</p></div><div class="step-detail" id="visual-detail-2"><h3>按时间计数</h3><p>不要把超时请求从分母和负载里悄悄删去。应说明按到达还是完成归属时间窗，避免压测结束时遗留队列让结果失真。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}">G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}</div></div>
+          <dl class="symbol-list"><div><dt>G</dt><dd>达标成功请求每秒</dd></div><div><dt>oki</dt><dd>请求是否成功</dd></div><div><dt>fi</dt><dd>该请求 TTFT</dd></div><div><dt>pi</dt><dd>该请求 TPOT</dd></div><div><dt>A、B</dt><dd>两项延迟目标阈值</dd></div><div><dt>T</dt><dd>观测窗口秒数</dd></div><div><dt>1[·]</dt><dd>条件成立记 1，否则记 0</dd></div></dl><p>只把同时成功并满足两项阈值的请求计入，再除同一窗口时间。阈值、单 token 请求处理、超时与窗口归属应事先定义。Goodput 也可按 token 或其他业务单位定义，比较时必须使用相同口径。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>配置甲 10 秒完成 1000 请求，其中 600 达标，G=60 req/s。</li><li>配置乙完成 800 请求，其中 720 达标，G=72 req/s。</li><li>乙的总吞吐较低，却多交付 20% 的达标请求。</li></ol><p class="worked-conclusion">容量选择应沿负载扫描 goodput 曲线，同时保留成本与错误分布。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 12 次请求。用可调的到达率合成 TTFT 和 TPOT，再计入一次高负载下的失败。假设固定采集窗 12/到达率秒，结束时另做等待完成，所有请求均归到到达窗。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 12 次请求。用可调的到达率合成 TTFT 和 TPOT，再计入一次高负载下的失败。假设固定采集窗 12/到达率秒，结束时另做等待完成，所有请求均归到到达窗。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">模拟到达率</label><output for="control-0" data-unit="请求/s" aria-hidden="true">14 请求/s</output></div>
             <input id="control-0" name="rps" type="range" min="1" max="30" step="1" value="14">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">TPOT SLO</label><output for="control-2" data-unit="ms" aria-hidden="true">45 ms</output></div>
             <input id="control-2" name="tpot" type="range" min="10" max="125" step="5" value="45">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>提高到达率，找出 goodput 开始下滑的位置。</li><li>把两条 SLO 分别放宽，找出当前限制更多请求的指标。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>提高到达率，找出 goodput 开始下滑的位置。</li><li>把两条 SLO 分别放宽，找出当前限制更多请求的指标。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>联合达标</h3><p>吞吐统计处理的工作量。请求 goodput 可定义为单位时间内同时满足响应成功、TTFT 与 TPOT 等 SLO 的请求数。必须公布时间窗和超时处理。</p></div><div><h3>开环与闭环</h3><p>开环独立产生到达，避免慢服务自动压低发送速率。闭环固定客户端并发，响应变慢时新请求也变慢，适合特定用户模型但可能掩盖排队。</p></div><div><h3>对齐用户体验</h3><p>将输入长度、输出长度、负载、区域、流量优先级分桶，固定观测口径。单独观察通过率和各阶段尾延迟，避免平均值掩盖少数类。</p></div></div><pre class="formula" aria-label="计算公式">goodput = count(success ∧ TTFT≤A ∧ TPOT≤B) / elapsed_seconds</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>联合达标</h3><p>容量应该体现同一请求的完整体验。 吞吐统计处理的工作量。请求 goodput 可定义为单位时间内同时满足响应成功、TTFT 与 TPOT 等 SLO 的请求数。必须公布时间窗和超时处理。</p></section><section><h3>开环与闭环</h3><p>到达模型决定压测施加了什么压力。 开环独立产生到达，避免慢服务自动压低发送速率。闭环固定客户端并发，响应变慢时新请求也变慢，适合特定用户模型但可能掩盖排队。</p></section><section><h3>对齐用户体验</h3><p>保留所有失败和尾部，才能解释达标容量。 将输入长度、输出长度、负载、区域、流量优先级分桶，固定观测口径。单独观察通过率和各阶段尾延迟，避免平均值掩盖少数类。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只统计成功完成者，会隐藏超时与失败成本。</li><li>分别达标的比例不等于联合达标比例。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>goodput 和成功率有什么区别？</summary><p>成功率是比例，goodput 是单位时间达标数量。一个配置达标率很高却只接很少请求，可能无法满足业务量，所以两者应同时观察。</p></details><details><summary>产品怎么设阈值？</summary><p>把用户任务的可接受等待转成明确端点与阈值，按交互、批处理和租户分层。先定门槛再调系统，避免事后挑有利阈值展示性能。</p></details><details><summary>闭环压测为什么可能隐藏过载？</summary><p>固定并发下，请求变慢会让客户端更晚发下一条，自动降低到达率。开环保持独立到达，更容易显示队列持续增长，但也需合理处理超时与客户端资源。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>一批请求有 95% 过 TTFT、95% 过 TPOT，能保证联合达标率为 95% 吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 能</label><label><input type="radio" name="quiz-1" value="1"> 不能，缺失部分可能是不同请求</label><label><input type="radio" name="quiz-1" value="2"> 只能保证 50% 达标</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 这会增加生成速率</label><label><input type="radio" name="quiz-2" value="1"> 剔除超时会高估达标率</label><label><input type="radio" name="quiz-2" value="2"> 端到端延迟会自动变成 0</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>容量压力下超时属于用户未成功请求。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎么设计可重复的压测？</summary><p>固定到达过程、随机种子、长度分布、机器与模型，说明是否热缓存、是否含网关和客户端。重复测量并记录性能曲线。</p></details><details><summary>压测 reported throughput 变高而 goodput 变低，优先排查什么？</summary><p>看过载区队列和失败、按长度分桶的 TTFT/ITL、活跃 KV 水位与步时，查新增吞吐是否来自超预算的大批处理。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></div><div><span>下一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎么设计可重复的压测？</summary><p>固定到达过程、随机种子、长度分布、机器与模型，说明是否热缓存、是否含网关和客户端。重复测量并记录性能曲线。</p></details><details><summary>压测 reported throughput 变高而 goodput 变低，优先排查什么？</summary><p>看过载区队列和失败、按长度分桶的 TTFT/ITL、活跃 KV 水位与步时，查新增吞吐是否来自超预算的大批处理。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></div><div><span>下一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const first=[110,170,95,210,130,110,290,150,122,195,145,260];
 const decode=[27,14,35,36,31,20,29,25,40,19,38,31];
 const load=Math.max(p.rps-8,0);
@@ -101,8 +108,6 @@ const joint=records.filter(r=>r.firstOk&&r.nextOk).length;
 return {metrics:[['通过 TTFT',firstOk+' / 12'],['通过 TPOT',nextOk+' / 12'],['联合达标',joint+' / 12'],['Goodput',fmt(joint*p.rps/12)+' 请求/s']],
   table:{headers:['请求','TTFT ms','TPOT ms','联合结果'],rows:records.map((r,i)=>[i+1,r.failed?'—':fmt(r.ttft,0),r.failed?'—':fmt(r.tpot,1),r.failed?'失败':r.firstOk&&r.nextOk?'达标':'超出 SLO'])},
   note:'合成延迟用于演示指标差异，真实容量需对同一 workload 逐级增加开环负载并重复测量。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

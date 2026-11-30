@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="沿最后一维实现稳定归一化，处理 padding、完全屏蔽行和数值溢出。">
-  <title>手写稳定 Masked Softmax · 大模型面试实验室</title>
+  <meta name="description" content="从“把分数变成概率”讲起，手写不易溢出的归一化，并处理被屏蔽的位置。">
+  <title>手写稳定 Masked Softmax · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice">面试实战</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice-coding">手写代码</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-coding">手写代码</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>手写稳定 Masked Softmax</h1>
-      <p>沿最后一维实现稳定归一化，处理 padding、完全屏蔽行和数值溢出。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 14 分钟</p>
+      <h1>手写稳定 Masked Softmax</h1><p class="lead">从“把分数变成概率”讲起，手写不易溢出的归一化，并处理被屏蔽的位置。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道概率总和为 1 · 理解指数与除法的基本含义</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>分数整体都加一千，为什么概率应该保持不变？</h2><p>一次投票有四个候选位置，模型先给它们打分，再把分数变成总和为 1 的概率。只要大家都加相同分数，相对偏好并没有改变。但计算机直接对很大的分数取指数，可能超出可表示范围。稳定 Softmax 利用共同平移不改变概率的性质，先减去有效位置的最大值，再取指数和归一化。屏蔽位置则完全不参与分母。</p>
+      <div class="everyday-example"><p>设有效分数为 1001、1000、998。减去最大值 1001，变成 0、−1、−3，指数约为 1、0.368、0.050。相加后除回去，得到约 70.5%、26.0%、3.5%。如果第四个位置被屏蔽，它的概率按本题约定为 0。</p></div>
+      <p class="takeaway">数值稳定依赖等价变换与边界约定，浮点计算比较需要使用合理容差。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>分数整体都加一千，为什么概率应该保持不变？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先确定有效位置</strong><span>屏蔽标记决定哪些位置参与归一化，避免把 padding 计入概率。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>共同减去最大值</strong><span>把有效最大分数移到 0，使所有参与指数的数都不大于 0。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>归一化并查边界</strong><span>除以有效权重和。没有有效位置时按明确约定返回全 0。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先确定有效位置</h3><p>Mask 可以理解成候选名单。未在名单上的位置不应参与最大值与指数和。接口要明确布尔值的含义，有的系统 True 表示保留，有的表示屏蔽，接入前必须核对。</p></div><div class="step-detail" id="visual-detail-1"><h3>共同减去最大值</h3><p>exp(0)=1，其他有效权重位于 0 到 1 之间，避免巨大正数指数溢出。平移后的权重与原权重只差共同倍数，归一化时会抵消。</p></div><div class="step-detail" id="visual-detail-2"><h3>归一化并查边界</h3><p>全屏蔽行在数学上没有可归一化的分布。本题提前返回全 0，保留输入长度并避免 −∞ 减 −∞ 产生 NaN。接入注意力内核时应确认调用方约定一致。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="attention">
+              <figcaption><h3>因果注意力可见性</h3></figcaption>
+              <canvas role="img" aria-label="因果注意力可见性" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>选择当前 token 位置 <output>4</output><input type="range" min="1" max="6" step="1" value="4"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>稳定概率计算</h3>
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m=\max_{j\in V}x_j,\qquad p_i=\begin{cases}\frac{e^{x_i-m}}{\sum_{j\in V}e^{x_j-m}},&amp;i\in V\\0,&amp;i\notin V\end{cases}">m=\max_{j\in V}x_j,\qquad p_i=\begin{cases}\frac{e^{x_i-m}}{\sum_{j\in V}e^{x_j-m}},&amp;i\in V\\0,&amp;i\notin V\end{cases}</div></div>
+          <dl class="symbol-list"><div><dt>V</dt><dd>保留位置的集合</dd></div><div><dt>x_i</dt><dd>第 i 个位置的输入分数</dd></div><div><dt>m</dt><dd>有效位置中的最大分数</dd></div><div><dt>p_i</dt><dd>归一化概率</dd></div></dl><p>只在有效候选中计算最大值和分母。指数共同除去 exp(m)，所以概率不变。若有效集合为空，本题单独返回全 0。本公式假设未屏蔽的输入是有限数值。</p></section></section>
+    <section class="reading-block worked-example"><h2>把巨大分数变成安全权重</h2><ol><li>有效分数为 1001、1000、998，先减去 1001。</li><li>指数得到约 1、0.368、0.050，总和约 1.418。</li><li>分别除以总和，得到约 0.705、0.260、0.035。</li></ol><p class="worked-conclusion">数值稳定依赖等价变换与边界约定，浮点计算比较需要使用合理容差。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>将同一常数叠加到四个 logit，比较直接取指数和先减最大值在浏览器浮点数中的差异。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四个分数固定为 1、0、−2、3，再共同加一个常数。拖动整体平移量，观察直接指数在极大或极小值下失效，而稳定实现保持相对概率。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">整体平移量</label><output for="control-0" data-unit="" aria-hidden="true">760</output></div>
             <input id="control-0" name="shift" type="range" min="-1000" max="1000" step="20" value="760">
@@ -45,36 +69,25 @@
           <div class="lab-control">
             <div><label for="control-1">保留前几个位置</label><output for="control-1" data-unit="" aria-hidden="true">3</output></div>
             <input id="control-1" name="keep" type="range" min="0" max="4" step="1" value="3">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将平移量调到 0，再调到 −1000。比较两种实现的结果。</li><li>把有效位置数设为 0，解释全屏蔽行的输出约定。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保留三个位置，将整体平移从 0 调到 760，比较两种实现。</li><li>把保留位置数设为 0，再设为 1，说出每种情况下输出的约定。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>加性平移</h3><p>对同一行的每个有效 logit 减去该行有效最大值，softmax 保持不变。指数最大为 1，避免直接取指数溢出。</p></div><div><h3>全屏蔽约定</h3><p>全屏蔽行的归一化在数学上未定义。本题约定返回全 0。可先检测有效元素，避免出现 −∞ − (−∞)。模型接入时明确 mask 极性和输出语义。</p></div><div><h3>计算精度</h3><p>有限精度实现通常以 FP32 累积，再转换到输出类型。代码约定未屏蔽输入为有限数，同时检查长度匹配。</p></div></div><pre class="formula" aria-label="计算公式">m = max(xᵢ | keepᵢ)
-pᵢ = keepᵢ · exp(xᵢ − m) / Σⱼ:keepⱼ exp(xⱼ − m)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>共同平移为何有效</h3><p>指数满足 exp(x−m)=exp(x)/exp(m)。每个分子和分母都除以相同的 exp(m)，因此比值不变。这个关系允许我们控制中间数值范围，同时保留原来的相对概率。</p></section><section><h3>屏蔽与空行</h3><p>被屏蔽位置不参与有效最大值和求和。全屏蔽行的输出需要在接口上约定，本题返回全 0。若直接将全部分数设为负无穷再相减，可能生成 NaN，污染后续计算。</p></section><section><h3>精度与形状</h3><p>手写版本先处理一维数组，再推广到批次、注意力头与查询位置组成的张量。最后一维独立归一化，mask 需要可正确广播。低精度实现通常使用更高精度累积。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把 mask 极性接反会让合法 token 被屏蔽，也可能让未来 token 意外可见。</li><li>实验使用浏览器双精度，低精度浮点的溢出和下溢边界会更早出现。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>概率为什么不随共同加分改变？</summary><p>因为所有指数都乘上相同倍数，归一化时分子和分母一起抵消。决定概率的是相对差异。四个位置都加一千，数学结果应该一致，数值实现也应尽量保持这种性质。</p></details><details><summary>产品里这种数值问题有什么表现？</summary><p>可能表现为偶发空回答、异常概率或 NaN 传播，且常在长输入或特殊 mask 下出现。排查应保留输入形状、精度与屏蔽情况，不能只看最终文字。</p></details><details><summary>如何测试多维与全屏蔽情况？</summary><p>覆盖共同平移、单个有效项、全屏蔽、极大正负数和 mask 广播。与可信实现按容差对齐，检查有效行概率和约为 1，全屏蔽行符合明确约定。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>减去最大值为何不改变概率？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 这个常数只修改最大项</label><label><input type="radio" name="quiz-1" value="1"> 所有指数乘上同一因子，该因子在分子和分母抵消</label><label><input type="radio" name="quiz-1" value="2"> 指数是线性函数</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>exp(xᵢ − m)=exp(xᵢ)/exp(m)，归一化抵消该因子。</p>
+        <p class="explanation" hidden>exp(xᵢ − m)=exp(xᵢ)/exp(m)，归一化抵消该因子。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset>
       <fieldset class="quiz-question" data-answer="0">
         <legend>对全屏蔽行按本题约定怎么处理？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 在指数前提前返回全 0</label><label><input type="radio" name="quiz-2" value="1"> 先计算 −∞ − (−∞)</label><label><input type="radio" name="quiz-2" value="2"> 返回长度为 1 的概率 1</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>提前确定输出语义能防止 NaN，并保留输入形状。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎么写单测？</summary><p>覆盖巨大正负值、共同平移不变性、全屏蔽、单个有效项、掩码长度不匹配和概率和。用容差比较浮点结果。</p></details><details><summary>如何推广到 B×H×Q×K？</summary><p>最后一维 K 独立归一化。先把可广播 mask 按逻辑对齐，处理每行的有效项，再考虑向量化或内核融合。</p></details><details><summary>参考实现 · Python</summary><pre><code>from math import exp
+        <p class="explanation" hidden>提前确定输出语义能防止 NaN，并保留输入形状。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何测试多维与全屏蔽情况？</summary><p>覆盖共同平移、单个有效项、全屏蔽、极大正负数和 mask 广播。与可信实现按容差对齐，检查有效行概率和约为 1，全屏蔽行符合明确约定。</p></details><details><summary>怎么写单测？</summary><p>覆盖巨大正负值、共同平移不变性、全屏蔽、单个有效项、掩码长度不匹配和概率和。用容差比较浮点结果。</p></details><details><summary>参考实现 · Python</summary><pre><code>from math import exp
 
 def masked_softmax(logits, keep):
     if len(logits) != len(keep):
@@ -86,15 +99,12 @@ def masked_softmax(logits, keep):
     weights = [exp(x - center) if allowed else 0.0
                for x, allowed in zip(logits, keep)]
     total = sum(weights)
-    return [weight / total for weight in weights]</code></pre></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html" target="_blank" rel="noopener noreferrer">PyTorch · logsumexp</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="implement-lru.html">手写 LRU 缓存</a></div></nav>
-    </div>
+    return [weight / total for weight in weights]</code></pre></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="../../foundations/first-steps/foundation-softmax.html">概率与 Softmax · 给候选分配一块蛋糕</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html" target="_blank" rel="noopener noreferrer">PyTorch · logsumexp</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="implement-lru.html">手写 LRU 缓存</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const values = [1, 0, -2, 3].map((x) => x + p.shift);
 const kept = values.slice(0, p.keep);
 const max = kept.length ? Math.max(...kept) : 0;
@@ -114,8 +124,6 @@ return {
   table: {headers: ["位置", "logit", "mask", "直接实现", "稳定实现"], rows},
   note: "实验使用 JavaScript 的双精度数值。低精度下溢出边界会变化。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

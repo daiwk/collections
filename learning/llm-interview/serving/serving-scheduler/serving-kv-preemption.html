@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="估算主机换页和重算成本，判断何时应优先管住 admission。">
-  <title>KV 压力、抢占与恢复 · 大模型面试实验室</title>
+  <meta name="description" content="KV 抢占用暂停和恢复换取容量，重算与换入都影响流式尾延迟。">
+  <title>KV 压力、抢占与恢复 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>KV 压力、抢占与恢复</h1>
-      <p>估算主机换页和重算成本，判断何时应优先管住 admission。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>KV 压力、抢占与恢复</h1><p class="lead">KV 抢占用暂停和恢复换取容量，重算与换入都影响流式尾延迟。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解 KV Cache 随生成增长 · 知道显存容量有上限</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>新 token 没地方存了，暂停谁、怎样恢复？</h2><p>图书馆座位满了，仍在写作的人还需要更多空间。推理服务的 KV 也会随生成增长，超过容量时可能暂停一些请求，回收其块。恢复可以重新计算丢失的历史，也可以把之前搬到 CPU 的 KV 再搬回来。两种办法都要花时间，客户端会看到更长的输出间隔。持续抢占说明准入与容量失衡，应从源头减压。</p>
+      <div class="everyday-example"><p>若缺失 4096 token 状态，重算速率为 100000 token/s，回放约需 41 毫秒。若这些状态占 512 MiB，搬出再搬回要跨链路传两遍，带宽、固定开销和能否重叠决定哪种更合适。</p></div>
+      <p class="takeaway">KV 抢占用暂停和恢复换取容量，重算与换入都影响流式尾延迟。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一条被暂停请求的生命周期</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>容量不足</strong><span>下一 token 申请不到块，调度器选择暂停请求回收一部分状态。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>移走或丢弃</strong><span>可把 KV 搬到 CPU，也可只留 token ID 并丢弃可重建的 KV。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>恢复后继续</strong><span>空间足够时换回或回放历史，恢复后只发送新增输出。</span>
+          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>容量不足</h3><p>选择策略影响公平性和重做成本。经常选择同一请求会造成饥饿，暂停期间仍要保留 token 序列、采样状态与位置元数据。</p></div><div class="step-detail" id="visual-detail-1"><h3>移走或丢弃</h3><p>换出占用链路和主机空间，丢弃则留下未来重算成本。部分前缀仍在 GPU 或共享缓存时，只应计算真正缺失的那部分。</p></div><div class="step-detail" id="visual-detail-2"><h3>恢复后继续</h3><p>已发给用户的 token 需要保持一致，回放应使用已采样 token，而非再次采样一段不同答案。恢复点与缓存位置必须正确对齐。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="pages">
+              <figcaption><h3>逻辑序列与物理显存块</h3></figcaption>
+              <canvas role="img" aria-label="逻辑序列与物理显存块" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>当前保存的 token 数 <output>7</output><input type="range" min="1" max="12" step="1" value="7"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{swap}}\approx\frac{2Q}{B}+a,\qquad t_{\mathrm{recompute}}\approx\frac{N_{\mathrm{missing}}}{R}">t_{\mathrm{swap}}\approx\frac{2Q}{B}+a,\qquad t_{\mathrm{recompute}}\approx\frac{N_{\mathrm{missing}}}{R}</div></div>
+          <dl class="symbol-list"><div><dt>Q</dt><dd>需搬出的 KV 字节数</dd></div><div><dt>B</dt><dd>换出换入有效带宽</dd></div><div><dt>a</dt><dd>固定传输开销</dd></div><div><dt>Nmissing</dt><dd>需要回放的缺失 token 数</dd></div><div><dt>R</dt><dd>有效回放 token/s</dd></div><div><dt>tswap、trecompute</dt><dd>两种恢复路径的简化成本</dd></div></dl><p>换出和换入各传一次相同状态，因此简化成本含两倍字节。重算按缺失 token 与回放速率估计。实际路径可能与其他工作重叠，主机内存、带宽争用和已命中前缀也会改变比较结果。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>缺失 4096 token，回放速率 100000 token/s，重算约 40.96 毫秒。</li><li>KV 为 512 MiB，双向总量 1 GiB。</li><li>有效链路 32 GB/s 时，仅搬运约 33.6 毫秒，再加固定成本与等待。</li></ol><p class="worked-conclusion">容量恢复策略应比较真实关键路径，并减少反复抢占造成的抖动。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定每 token 128 KiB KV，双向 swap 串行叠加 2 ms 固定开销。用有效带宽和实测等效回放速率估算，时间均包含恢复所需的工作。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定每 token 128 KiB KV，双向 swap 串行叠加 2 ms 固定开销。用有效带宽和实测等效回放速率估算，时间均包含恢复所需的工作。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">缺失缓存</label><output for="control-0" data-unit="token" aria-hidden="true">4096 token</output></div>
             <input id="control-0" name="missing" type="range" min="128" max="32768" step="128" value="4096">
@@ -49,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-2">等效回放速率</label><output for="control-2" data-unit="token/s" aria-hidden="true">32000 token/s</output></div>
             <input id="control-2" name="rate" type="range" min="2000" max="100000" step="2000" value="32000">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>增大回放速率，找到更适合重算的区间。</li><li>降低有效链路带宽，再判断加主机缓存是否能缓解 ITL。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>增大回放速率，找到更适合重算的区间。</li><li>降低有效链路带宽，再判断加主机缓存是否能缓解 ITL。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>何时抢占</h3><p>Decode 需要为下一步追加 KV。若物理块不足，可以暂停部分序列回收它们的块。持续抢占意味着入场请求数与内存预算失衡。</p></div><div><h3>重算与换入</h3><p>重算保留 token ID，恢复时重新构建缺失 KV。换页把 KV 搬出和搬回 GPU，消耗链路带宽和主机内存。若部分 KV 仍可复用，只计缺失段。</p></div><div><h3>对流式客户端的影响</h3><p>暂停期间客户端会看到 ITL 变长。被抢占的生成序列回放时需保留已采样 token 与位置，恢复后只发送增量。</p></div></div><pre class="formula" aria-label="计算公式">t_swap ≈ 2 × missing_bytes / bandwidth + fixed overhead；t_recompute ≈ missing_tokens / replay_rate</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>何时抢占</h3><p>容量压力会转化为用户可见等待。 Decode 需要为下一步追加 KV。若物理块不足，可以暂停部分序列回收它们的块。持续抢占意味着入场请求数与内存预算失衡。</p></section><section><h3>重算与换入</h3><p>缺失状态与总历史长度应分别计量。 重算保留 token ID，恢复时重新构建缺失 KV。换页把 KV 搬出和搬回 GPU，消耗链路带宽和主机内存。若部分 KV 仍可复用，只计缺失段。</p></section><section><h3>对流式客户端的影响</h3><p>恢复必须保持已经交付给用户的历史。 暂停期间客户端会看到 ITL 变长。被抢占的生成序列回放时需保留已采样 token 与位置，恢复后只发送增量。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>恢复时重新采样已输出 token，会破坏连续性。</li><li>反复抢占仍继续准入，会制造抖动与饥饿。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>暂停会让答案从头再来吗？</summary><p>正确恢复应保留已生成 token 和请求位置，只重建内部状态，用户继续看到后续新增内容。实现若重新采样历史，会改变答案并可能重复发送已显示文本。</p></details><details><summary>用户卡顿与显存不足有什么关系？</summary><p>抢占期间请求可能几轮无法推进，表现为输出长停顿。产品监控应关联 ITL、抢占次数与 KV 压力，并通过准入预算减少反复暂停。</p></details><details><summary>怎么选重算还是换页？</summary><p>比较缺失状态字节、回放 token、链路有效带宽和当前 GPU 负载。还要看两条路径能否重叠、CPU 空间和共享前缀命中，不能只比较理论 PCIe 带宽。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>重算模式保留什么以正确恢复？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 至少保存 token 序列和计算所需身份</label><label><input type="radio" name="quiz-1" value="1"> 只保存每个 token 的 UTF-8 字符数</label><label><input type="radio" name="quiz-1" value="2"> 只保存最新的输出词</label></div>
@@ -74,25 +90,18 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 显存 KV 高水位、等待队列、并发与长度分布</label><label><input type="radio" name="quiz-2" value="1"> 网页字体</label><label><input type="radio" name="quiz-2" value="2"> 日志保留天数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>结合 GPU KV blocks、队列和请求长短判断是否超量 admission。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>缓存不足时为什么不能只看显存使用率？</summary><p>多数引擎预先分配 KV 池，设备总体显存可能一直很高。重点看空闲块、active KV、回收速度、排队与 preemption 事件。</p></details><details><summary>如何避免一个请求反复被抢占？</summary><p>限制入场 token 与活跃数，长请求分档，给在途请求留增长余量，采用带等待补偿或重试上限的调度策略。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../serving-execution/serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.vllm.ai/en/stable/configuration/optimization/" target="_blank" rel="noopener noreferrer">vLLM 优化说明</a></li><li><a href="https://www.usenix.org/conference/nsdi26/presentation/wu-bingyang" target="_blank" rel="noopener noreferrer">FastServe 论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></div><div><span>下一篇</span><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>缓存不足时为什么不能只看显存使用率？</summary><p>多数引擎预先分配 KV 池，设备总体显存可能一直很高。重点看空闲块、active KV、回收速度、排队与 preemption 事件。</p></details><details><summary>如何避免一个请求反复被抢占？</summary><p>限制入场 token 与活跃数，长请求分档，给在途请求留增长余量，采用带等待补偿或重试上限的调度策略。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-execution/serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.vllm.ai/en/stable/configuration/optimization/" target="_blank" rel="noopener noreferrer">vLLM 优化说明</a></li><li><a href="https://www.usenix.org/conference/nsdi26/presentation/wu-bingyang" target="_blank" rel="noopener noreferrer">FastServe 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></div><div><span>下一篇</span><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const bytes = p.missing*128*1024;
 const swap = 2*bytes/(p.bandwidth*1e9)*1000+2;
 const recompute = p.missing/p.rate*1000;
 return {metrics:[['需移出的数据',fmt(bytes/1024**2)+' MiB'],['估算更短',swap<recompute?'换页':swap>recompute?'重算':'持平'],['恢复成本之差',fmt(Math.abs(swap-recompute))+' ms']], bars:{title:'缺失 KV 的恢复策略',unit:'ms',items:[['移出 + 换回',swap],['重新构建缺失 KV',recompute]]},
   note:'若换页能与其他工作重叠，客户端观测到的开销可能低于两次传输的总和。大量并发共享链路时也可能更高。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

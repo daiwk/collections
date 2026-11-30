@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="把 warmup 和 cosine decay 的位置换算成 optimizer step。">
-  <title>学习率调度与有效 Token 计数 · 大模型面试实验室</title>
+  <meta name="description" content="训练进度应该看第几步，还是已经读了多少内容？ 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。">
+  <title>学习率调度与有效 Token 计数 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>学习率调度与有效 Token 计数</h1>
-      <p>把 warmup 和 cosine decay 的位置换算成 optimizer step。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>学习率调度与有效 Token 计数</h1><p class="lead">训练进度应该看第几步，还是已经读了多少内容？ 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>训练进度应该看第几步，还是已经读了多少内容？</h2><p>学习率像修改笔记时的笔触。刚开始先慢慢加大，熟悉后保持较快，最后逐渐精修，是常见调度直觉。训练一步装多少 token 会随 batch、长度和卡数变化，所以“第几步”不总能说明已经看过多少数据。用有效 token 作为进度轴，可以更清楚地比较不同配置的训练阶段。</p>
+      <div class="everyday-example"><p>每步 8 个序列、每序列 1,024 token，再累积 4 次梯度，一次优化器更新处理 32,768 token。若一半位置是 padding，有效量只有 16,384。相同步数下，这两种口径会把学习进度判断得很不一样。</p></div>
+      <p class="takeaway">调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>训练进度应该看第几步，还是已经读了多少内容的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>确定一次更新量</strong><span>将每卡样本、长度、累积和数据并行数换算成一次优化器更新的 token。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>安排预热与衰减</strong><span>在统一的进度轴上规定何时到达峰值，何时进入低学习率精修。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>核对实际阅读量</strong><span>从有效掩码累计真实 token，检查变长、packing 和重启后进度是否一致。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>确定一次更新量</h3><p>microstep 运行一次小批前向和反向，积累多轮后形成 optimizer step。真正的有效监督 token 又受 padding、样本边界和 loss mask 影响。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></div><div class="step-detail" id="visual-detail-1"><h3>安排预热与衰减</h3><p>warmup 让学习率逐步升高，余弦阶段向设定下限变化。按 token 预算设计时，在跨度变化和恢复训练时维护实际 token 计数。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></div><div class="step-detail" id="visual-detail-2"><h3>核对实际阅读量</h3><p>DP 各数据副本处理独立样本。TP、PP 等模型并行方式协作处理相同逻辑样本，世界卡数通常不能直接当成 DP 副本数。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{step}}=B_{\mathrm{micro}}SA P_{\mathrm{DP}},\qquad\eta(u)=\begin{cases}\eta_{\max}u/u_w&amp;u&lt;u_w\\\eta_{\min}+\frac{\eta_{\max}-\eta_{\min}}2\left[1+\cos\frac{\pi(u-u_w)}{u_f-u_w}\right]&amp;u_w\le u\le u_f\end{cases}">T_{\mathrm{step}}=B_{\mathrm{micro}}SA P_{\mathrm{DP}},\qquad\eta(u)=\begin{cases}\eta_{\max}u/u_w&amp;u&lt;u_w\\\eta_{\min}+\frac{\eta_{\max}-\eta_{\min}}2\left[1+\cos\frac{\pi(u-u_w)}{u_f-u_w}\right]&amp;u_w\le u\le u_f\end{cases}</div></div>
+          <dl class="symbol-list"><div><dt>B_micro</dt><dd>每卡 microbatch 序列数</dd></div><div><dt>S</dt><dd>序列长度</dd></div><div><dt>A</dt><dd>梯度累积次数</dd></div><div><dt>P_DP</dt><dd>数据并行副本数</dd></div><div><dt>u</dt><dd>累计训练 token 进度</dd></div><div><dt>u_w、u_f</dt><dd>预热结束和训练结束进度</dd></div><div><dt>η_max、η_min</dt><dd>最高与最低学习率</dd></div></dl><p>调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>单卡每 microbatch 8×1,024=8,192 token。</li><li>累积 4 次，对应 32,768 个输入位置。</li><li>若有效比例为 50%，有效 token 为 16,384。</li></ol><p class="worked-conclusion">调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定每个 DP 副本每个 microstep 4 个样本、序列长度 2048、训练预算 100M，峰值学习率 3e−4，最低为峰值的 10%。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>每步 8 个序列、每序列 1,024 token，再累积 4 次梯度，一次优化器更新处理 32,768 token。若一半位置是 padding，有效量只有 16,384。相同步数下，这两种口径会把学习进度判断得很不一样。 固定每个 DP 副本每个 microstep 4 个样本、序列长度 2048、训练预算 100M，峰值学习率 3e−4，最低为峰值的 10%。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">DP 副本数</label></div>
             <select id="control-0" name="dp"><option value="1">1</option><option value="4">4</option><option value="8" selected>8</option><option value="16">16</option><option value="32">32</option></select>
@@ -53,21 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">warmup 比例</label><output for="control-3" data-unit="%" aria-hidden="true">6 %</output></div>
             <input id="control-3" name="warm" type="range" min="2" max="20" step="1" value="6">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>保持样本尺寸，翻倍 DP，比较相同 token 进度的学习率和步数。</li><li>把原本的有效 token 比例降到 40%，估算 warmup 延后多少步。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>保持样本尺寸，翻倍 DP，比较相同 token 进度的学习率和步数。</li><li>把原本的有效 token 比例降到 40%，估算 warmup 延后多少步。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>三种计数</h3><p>microstep 运行一次小批前向和反向，积累多轮后形成 optimizer step。真正的有效监督 token 又受 padding、样本边界和 loss mask 影响。</p></div><div><h3>token 轴调度</h3><p>warmup 让学习率逐步升高，余弦阶段向设定下限变化。按 token 预算设计时，在跨度变化和恢复训练时维护实际 token 计数。</p></div><div><h3>跨卡口径</h3><p>DP 各数据副本处理独立样本。TP、PP 等模型并行方式协作处理相同逻辑样本，世界卡数通常不能直接当成 DP 副本数。</p></div></div><pre class="formula" aria-label="计算公式">global batch = microbatch × gradient_accumulation × DP
-warmup 后 η = η_min + ½(η_max − η_min)[1 + cos(π·(seen−warmup)/(budget−warmup))]</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>确定一次更新量</h3><p>将每卡样本、长度、累积和数据并行数换算成一次优化器更新的 token。 microstep 运行一次小批前向和反向，积累多轮后形成 optimizer step。真正的有效监督 token 又受 padding、样本边界和 loss mask 影响。</p></section><section><h3>安排预热与衰减</h3><p>在统一的进度轴上规定何时到达峰值，何时进入低学习率精修。 warmup 让学习率逐步升高，余弦阶段向设定下限变化。按 token 预算设计时，在跨度变化和恢复训练时维护实际 token 计数。</p></section><section><h3>核对实际阅读量</h3><p>从有效掩码累计真实 token，检查变长、packing 和重启后进度是否一致。 DP 各数据副本处理独立样本。TP、PP 等模型并行方式协作处理相同逻辑样本，世界卡数通常不能直接当成 DP 副本数。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把 microstep 当成优化器更新 step，会把调度快进多倍。</li><li>变长数据只按最大长度估算，会高估实际有效 token。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>预热是先训练简单问题吗？</summary><p>学习率预热通常指开始时逐步提高更新步幅，数据本身可以不变。课程学习则涉及训练样本难度的安排，两种概念可以组合，但需要分别记录。</p></details><details><summary>训练中增加卡数会影响计划吗？</summary><p>如果每卡 batch 不变，数据并行数增加会让每步读更多内容。按固定步数调度就可能改变预热占比与总 token，预算和质量比较都需要重新对齐。</p></details><details><summary>断点恢复时应该恢复什么进度？</summary><p>恢复优化器步数、scheduler 状态和累计 token，并与数据游标一致。仅加载模型权重会失去历史动量与调度位置，续训轨迹可能明显改变。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>DP=8、梯度累积=4、microbatch=2 时全局每步样本数？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 64</label><label><input type="radio" name="quiz-1" value="1"> 16</label><label><input type="radio" name="quiz-1" value="2"> 32</label></div>
@@ -79,18 +90,13 @@ warmup 后 η = η_min + ½(η_max − η_min)[1 + cos(π·(seen−warmup)/(budg
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 每次重置 warmup</label><label><input type="radio" name="quiz-2" value="1"> 按实际累计有效 token 取调度值</label><label><input type="radio" name="quiz-2" value="2"> 只用 GPU 总卡数乘原步数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>保持计数口径，用累计 token 续算。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>恢复训练为何要保存调度器与数据状态？</summary><p>需要在同一进度以相同的学习率、样本切分和随机状态继续。回到错误的数据位置会改变有效 token、分域重复和实验可复现性。</p></details><details><summary>全局 token 与 loss 平均分母什么时候不一样？</summary><p>用于 FLOPs 或吞吐的 token 可能包括 prompt、padding 或占用的 slot。loss 只累计有效监督目标，观测时应分别记录。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="adamw.html">AdamW、动量与梯度裁剪</a></li><li><a href="sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2404.10630" target="_blank" rel="noopener noreferrer">采用 warmup 与 cosine 的 HLAT 技术报告</a></li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html" target="_blank" rel="noopener noreferrer">PyTorch CosineAnnealingLR</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="adamw.html">AdamW、动量与梯度裁剪</a></div><div><span>下一篇</span><a href="sequence-packing.html">Sequence Packing 与文档边界</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>恢复训练为何要保存调度器与数据状态？</summary><p>需要在同一进度以相同的学习率、样本切分和随机状态继续。回到错误的数据位置会改变有效 token、分域重复和实验可复现性。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></details><details><summary>全局 token 与 loss 平均分母什么时候不一样？</summary><p>用于 FLOPs 或吞吐的 token 可能包括 prompt、padding 或占用的 slot。loss 只累计有效监督目标，观测时应分别记录。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="adamw.html">AdamW、动量与梯度裁剪</a></li><li><a href="sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2404.10630" target="_blank" rel="noopener noreferrer">采用 warmup 与 cosine 的 HLAT 技术报告</a></li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html" target="_blank" rel="noopener noreferrer">PyTorch CosineAnnealingLR</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="adamw.html">AdamW、动量与梯度裁剪</a></div><div><span>下一篇</span><a href="sequence-packing.html">Sequence Packing 与文档边界</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const stepTokens=Number(p.dp)*p.accum*4*2048*p.valid/100;
 const eta=progress=>{
   if(progress<=p.warm) return 3e-4*progress/p.warm;
@@ -101,8 +107,6 @@ const progress=[...new Set([0,p.warm,20,40,60,80,100])].sort((a,b)=>a-b);
 return {metrics:[["每步有效 token（估算）",Math.round(stepTokens).toLocaleString("en-US")],["到达预算的步数（估算）",Math.ceil(1e8/stepTokens)],["到达 warmup 的步数（估算）",Math.ceil(p.warm*1e6/stepTokens)]],
   table:{headers:["进度","累计 token（百万）","达到该 token 数的步数","目标学习率"],
     rows:progress.map(x=>[x+"%",x,Math.ceil(x*1e6/stepTokens),eta(x).toExponential(3)])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

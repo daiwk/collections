@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从参数量、token 吞吐和峰值算力反推训练效率及 GPU-hours。">
-  <title>训练 FLOPs、MFU 与工期 · 大模型面试实验室</title>
+  <meta name="description" content="先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。">
+  <title>训练 FLOPs、MFU 与工期 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-training-systems">训练效率与可靠性</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-training-systems">训练效率与可靠性</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>训练 FLOPs、MFU 与工期</h1>
-      <p>从参数量、token 吞吐和峰值算力反推训练效率及 GPU-hours。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>训练 FLOPs、MFU 与工期</h1><p class="lead">先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道参数量和训练 token 数 · 理解峰值速率与实际速率不同</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>有了模型大小和训练数据量，能先估一个训练工期吗？</h2><p>出发前可以先用里程除以速度估旅行时间，再补上停留与拥堵。Dense 模型训练也常用参数量和 token 数估算主要矩阵计算量，一次前向约 2N，反向约 4N 次浮点运算。MFU 表示实际完成的有用模型计算占硬件峰值的比例。它帮助把理论算力折算成现实吞吐，但口径必须说明是否包含重算、停机和无效 padding。</p>
+      <div class="everyday-example"><p>7B 模型训练 100B token，粗略计算量为 6×7×10⁹×100×10⁹=4.2×10²¹ FLOPs。如果 100 张卡每张峰值 300 TFLOP/s、MFU 为 40%，理想活跃训练时间约 4.05 天。</p></div>
+      <p class="takeaway">先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>从训练目标反推工期</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>明确工作量</strong><span>参数 7B、训练 100B token，先估主要权重矩阵的总运算次数。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>折算有效速率</strong><span>把卡数、同精度峰值和 MFU 相乘，得到每秒有效模型 FLOPs。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>补时间损耗</strong><span>总工作量除有效速率，再考虑保存、故障、排队和恢复。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>明确工作量</h3><p>6N 是 dense 模型的常用近似。长上下文注意力、输出层、MoE 路由和其他算子会影响准确性，需要按目标模型补算。</p></div><div class="step-detail" id="visual-detail-1"><h3>折算有效速率</h3><p>峰值应匹配实际精度路径。MFU 的分子只计有用模型计算，若把重算当作有用 token 工作量加入，会混淆与 HFU 的关系。</p></div><div class="step-detail" id="visual-detail-2"><h3>补时间损耗</h3><p>若直接使用包含停机的墙钟 token/s，损耗已经计入，不能重复乘可用率。预算要注明活跃区间和总日历时间的区别。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C\approx6ND,\qquad \mathrm{MFU}=\frac{6N R}{P F_{\max}},\qquad T\approx\frac{C}{P F_{\max}\mathrm{MFU}}">C\approx6ND,\qquad \mathrm{MFU}=\frac{6N R}{P F_{\max}},\qquad T\approx\frac{C}{P F_{\max}\mathrm{MFU}}</div></div>
+          <dl class="symbol-list"><div><dt>C</dt><dd>主要训练浮点运算总次数</dd></div><div><dt>N</dt><dd>dense 模型参数量</dd></div><div><dt>D</dt><dd>训练 token 数</dd></div><div><dt>R</dt><dd>全局有效训练 token/s</dd></div><div><dt>P</dt><dd>GPU 数</dd></div><div><dt>Fmax</dt><dd>每卡对应精度峰值 FLOP/s</dd></div><div><dt>T</dt><dd>活跃训练时间，单位秒</dd></div></dl><p>总运算量除卡数、单卡峰值与有效利用比例，得到活跃训练时间。MFU 可从实测 token/s 反推。这里把主要权重矩阵工作近似为 6N，每次换架构、上下文或统计窗口都应核对这个假设是否仍够准确。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>总工作量约为 4.2×10²¹ FLOPs。</li><li>100 卡×300×10¹² FLOP/s×40%=1.2×10¹⁶ 有效 FLOP/s。</li><li>相除为 350000 秒，约 4.05 天，尚未加入停机与其他损耗。</li></ol><p class="worked-conclusion">估算用来检查数量级和取舍，最终预算应由实际并行配置的短跑吞吐校正。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>选择 dense 模型并输入实测全局吞吐。固定 2T 有效训练 token，使用可设的 dense 峰值算力估算不含停机的工期。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>选择 dense 模型并输入实测全局吞吐。固定 2T 有效训练 token，使用可设的 dense 峰值算力估算不含停机的工期。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">Dense 参数量</label></div>
             <select id="control-0" name="model"><option value="7" selected>7B</option><option value="14">14B</option><option value="32">32B</option><option value="70">70B</option></select>
@@ -53,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">全局有效 token 吞吐</label><output for="control-3" data-unit="千 token/s" aria-hidden="true">250 千 token/s</output></div>
             <input id="control-3" name="throughput" type="range" min="10" max="2000" step="10" value="250">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>默认配置下把 GPU 数翻倍，同时保持吞吐不变，观察 MFU 和 GPU-hours。</li><li>在固定算力下切换到 70B，从 100% MFU 上界反推可能的吞吐区间。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>默认配置下把 GPU 数翻倍，同时保持吞吐不变，观察 MFU 和 GPU-hours。</li><li>在固定算力下切换到 70B，从 100% MFU 上界反推可能的吞吐区间。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>计算量近似</h3><p>对 dense 自回归模型，主要权重矩阵一次前向约 2N FLOPs/token，反向约 4N。总量可先用 6N×有效训练 token 数估算。</p></div><div><h3>MFU 与 HFU</h3><p>MFU 衡量有用模型 FLOPs 相对峰值的比例。HFU 的分子包含硬件实际执行的额外计算，如 activation recomputation，两者应报告不同的统计口径。</p></div><div><h3>统一吞吐口径</h3><p>对齐全局 token/s 与峰值精度，说明有效 token、padding、embedding、长上下文的 attention 开销、MoE 激活参数与 checkpoint 停顿。</p></div></div><pre class="formula" aria-label="计算公式">C_train≈6NT，MFU≈6N·global_tokens_per_second/(GPU_count·F_peak)，GPU-hours = wall_hours × GPU_count</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>计算量近似</h3><p>先统一运算量、速率和秒的量纲。 对 dense 自回归模型，主要权重矩阵一次前向约 2N FLOPs/token，反向约 4N。总量可先用 6N×有效训练 token 数估算。</p></section><section><h3>MFU 与 HFU</h3><p>硬件忙碌与完成有用训练工作不是同一统计。 MFU 衡量有用模型 FLOPs 相对峰值的比例。HFU 的分子包含硬件实际执行的额外计算，如 activation recomputation，两者应报告不同的统计口径。</p></section><section><h3>统一吞吐口径</h3><p>所有效率数字都需要明确窗口与 token 口径。 对齐全局 token/s 与峰值精度，说明有效 token、padding、embedding、长上下文的 attention 开销、MoE 激活参数与 checkpoint 停顿。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把包含 padding 的 token/s 直接当有效吞吐，会夸大 MFU。</li><li>用墙钟吞吐后再扣一次停机比例，会重复计算损失。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>MFU 是 GPU 利用率吗？</summary><p>MFU 比较模型有用计算与硬件峰值。监控里的 GPU 利用率常表示设备在某段时间是否忙，两者含义不同。GPU 一直忙也可能忙在通信、重算或低效小 kernel 上。</p></details><details><summary>更多卡总能按比例缩短工期吗？</summary><p>卡数增加后局部 batch、通信和流水气泡可能变化，MFU 未必保持。应使用至少两三个规模的短跑测扩展曲线，再估目标规模工期和成本。</p></details><details><summary>HFU 为什么可能高于 MFU？</summary><p>HFU 会考虑硬件实际执行的额外计算，重算可增加硬件 FLOPs，却不增加已完成的有用训练 token。因此二者需分别报告，并说明计算估算方法。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>增加 activation recomputation，在有效 token/s 保持不变时，6N 估算的 MFU 怎样变？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 保持不变</label><label><input type="radio" name="quiz-1" value="1"> 随重算 FLOPs 等比例上涨</label><label><input type="radio" name="quiz-1" value="2"> 一定为 100%</label></div>
@@ -78,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 4.2×10¹⁹ FLOPs</label><label><input type="radio" name="quiz-2" value="1"> 4.2×10²² FLOPs</label><label><input type="radio" name="quiz-2" value="2"> 4.2×10²⁵ FLOPs</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>6×7×10⁹×10¹²=4.2×10²²。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>长序列上 6N 估算还能用吗？</summary><p>作为起点可以，把与序列长度有关的 QKᵀ 和 PV 算力加回。根据 mask 和实际 kernel 明确计算的有效位置。</p></details><details><summary>从 64 卡扩到 128 卡怎样报告扩展效率？</summary><p>固定模型、吞吐口径及训练语义，报告吞吐提升除以卡数提升。解释全局 batch、microbatch 和并行布局是否变化，并比较 MFU 与暴露通信。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="../gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li><li><a href="../distributed-training/training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../../practice/design-debug/design-training-budget.html">系统设计题 · 训练预算与交付</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/html/2204.02311" target="_blank" rel="noopener noreferrer">PaLM 原论文的 MFU 与 HFU 定义</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="training-mixed-precision.html">混合精度、Loss Scale 与溢出</a></div><div><span>下一篇</span><a href="training-input-pipeline.html">数据管线、Padding 与 Packing</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>长序列上 6N 估算还能用吗？</summary><p>作为起点可以，把与序列长度有关的 QKᵀ 和 PV 算力加回。根据 mask 和实际 kernel 明确计算的有效位置。</p></details><details><summary>从 64 卡扩到 128 卡怎样报告扩展效率？</summary><p>固定模型、吞吐口径及训练语义，报告吞吐提升除以卡数提升。解释全局 batch、microbatch 和并行布局是否变化，并比较 MFU 与暴露通信。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="../gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li><li><a href="../distributed-training/training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../../practice/design-debug/design-training-budget.html">系统设计题 · 训练预算与交付</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/html/2204.02311" target="_blank" rel="noopener noreferrer">PaLM 原论文的 MFU 与 HFU 定义</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="training-mixed-precision.html">混合精度、Loss Scale 与溢出</a></div><div><span>下一篇</span><a href="training-input-pipeline.html">数据管线、Padding 与 Packing</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const gpus = Number(p.gpus), n = Number(p.model) * 1e9;
 const tokens = p.throughput * 1000;
 const useful = 6 * n * tokens / 1e15;
@@ -102,8 +109,6 @@ return {
   note: useful > peak ? "近似 MFU 超过 100%。检查吞吐是否为有效全局 token、参数口径与峰值精度。" :
     "6N 近似省略 O(S²) attention 等非权重矩阵计算。工期假定吞吐稳定，停机、保存等成本按测量口径另计。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="逐步查看温度缩放、候选集合、重归一化和逆 CDF 采样。">
-  <title>Temperature、Top-k 与 Top-p · 大模型面试实验室</title>
+  <meta name="description" content="模型每次回答不同，随机性从哪里来？ 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。">
+  <title>Temperature、Top-k 与 Top-p · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-06-decoding">解码与推理时计算</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-06-decoding">解码与推理时计算</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Temperature、Top-k 与 Top-p</h1>
-      <p>逐步查看温度缩放、候选集合、重归一化和逆 CDF 采样。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 12 分钟</p>
+      <h1>Temperature、Top-k 与 Top-p</h1><p class="lead">模型每次回答不同，随机性从哪里来？ 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>模型每次回答不同，随机性从哪里来？</h2><p>模型先给候选词打分，解码器再决定实际选哪一个。温度调节分布尖锐程度，Top-k 只保留分数最高的 k 项，Top-p 则保留累计概率达到阈值的一小组候选。过滤后还要重新归一化再抽样。创意、稳定性与长尾风险会随设置改变，具体收益必须用任务观察。</p>
+      <div class="everyday-example"><p>候选概率为 [0.5,0.3,0.15,0.05]。Top-p 设为 0.8 时，前两项刚好达到阈值，保留后重新归一化为 [0.625,0.375]。下面按固定操作顺序，看看温度和两种过滤如何改变抽样支持集。</p></div>
+      <p class="takeaway">温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>模型每次回答不同，随机性从哪里来的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>调整分数温度</strong><span>将 logits 除以正温度，使分布变尖或变平，保留分数排序。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>保留候选集合</strong><span>按 top-k 与累计概率 top-p 的约定顺序裁掉部分候选。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>归一化后抽样</strong><span>剩余概率重新求和归一化，再依据随机数选择实际 token。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>调整分数温度</h3><p>T&gt;0 时先缩放 logits，再得到 softmax 分布。T 越低，最高分候选通常越集中，排序保持。greedy 选择最高 logit，需要明确定义平局规则。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></div><div class="step-detail" id="visual-detail-1"><h3>保留候选集合</h3><p>top-k 保留分数最高的 k 项。top-p 选择累计概率达到 p 的最短降序前缀，边界上跨过阈值的 token 也保留。不同分布可留下不同数量的候选。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></div><div class="step-detail" id="visual-detail-2"><h3>归一化后抽样</h3><p>实验按温度、top-k、在剩余候选上执行 top-p 的顺序计算。实际框架的排序、最小保留数与浮点边界需要查实现，再设定可比的采样参数。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_i=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad p_{i,\mathrm{new}}=\frac{p_i\mathbf1(i\in S)}{\sum_{j\in S}p_j}">p_i=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad p_{i,\mathrm{new}}=\frac{p_i\mathbf1(i\in S)}{\sum_{j\in S}p_j}</div></div>
+          <dl class="symbol-list"><div><dt>zᵢ</dt><dd>模型原始分数 logit</dd></div><div><dt>T</dt><dd>正温度</dd></div><div><dt>S</dt><dd>过滤后保留的候选集合</dd></div><div><dt>pᵢ、pᵢ′</dt><dd>过滤前和重新归一化后的概率</dd></div></dl><p>温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>概率为 0.5、0.3、0.15、0.05。</li><li>累计前两项为 0.8，因此阈值 0.8 保留两项。</li><li>归一化得到 0.5/0.8=0.625 与 0.3/0.8=0.375。</li></ol><p class="worked-conclusion">温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定六个候选词的 logits。从左到右查看温度概率、top-k 后的分布、top-p 保留集合与最终采样结果。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>候选概率为 [0.5,0.3,0.15,0.05]。Top-p 设为 0.8 时，前两项刚好达到阈值，保留后重新归一化为 [0.625,0.375]。下面按固定操作顺序，看看温度和两种过滤如何改变抽样支持集。 固定六个候选词的 logits。从左到右查看温度概率、top-k 后的分布、top-p 保留集合与最终采样结果。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">温度 T</label><output for="control-0" data-unit="" aria-hidden="true">1</output></div>
             <input id="control-0" name="temperature" type="range" min="0.2" max="3" step="0.1" value="1">
@@ -53,21 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">固定抽样点 U</label><output for="control-3" data-unit="" aria-hidden="true">0.58</output></div>
             <input id="control-3" name="draw" type="range" min="0" max="0.99" step="0.01" value="0.58">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将 p 固定为 85%，增大温度并比较最终候选数。</li><li>把 k 设为 1，再来回移动 U，检查抽样 token 有何变化。</li><li>确保至少保留两项，寻找 U 落入第二项概率区间的一组参数。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>将 p 固定为 85%，增大温度并比较最终候选数。</li><li>把 k 设为 1，再来回移动 U，检查抽样 token 有何变化。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>温度作用</h3><p>T&gt;0 时先缩放 logits，再得到 softmax 分布。T 越低，最高分候选通常越集中，排序保持。greedy 选择最高 logit，需要明确定义平局规则。</p></div><div><h3>截断策略</h3><p>top-k 保留分数最高的 k 项。top-p 选择累计概率达到 p 的最短降序前缀，边界上跨过阈值的 token 也保留。不同分布可留下不同数量的候选。</p></div><div><h3>组合顺序</h3><p>实验按温度、top-k、在剩余候选上执行 top-p 的顺序计算。实际框架的排序、最小保留数与浮点边界需要查实现，再设定可比的采样参数。</p></div></div><pre class="formula" aria-label="计算公式">P_T(i) = softmax(z/T)ᵢ    P_final(i) = P_T(i) / Σⱼ∈S P_T(j)，i∈S
-U∼Uniform[0,1)，选首个累计 P_final(i) 大于 U 的 token</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>调整分数温度</h3><p>将 logits 除以正温度，使分布变尖或变平，保留分数排序。 T&gt;0 时先缩放 logits，再得到 softmax 分布。T 越低，最高分候选通常越集中，排序保持。greedy 选择最高 logit，需要明确定义平局规则。</p></section><section><h3>保留候选集合</h3><p>按 top-k 与累计概率 top-p 的约定顺序裁掉部分候选。 top-k 保留分数最高的 k 项。top-p 选择累计概率达到 p 的最短降序前缀，边界上跨过阈值的 token 也保留。不同分布可留下不同数量的候选。</p></section><section><h3>归一化后抽样</h3><p>剩余概率重新求和归一化，再依据随机数选择实际 token。 实验按温度、top-k、在剩余候选上执行 top-p 的顺序计算。实际框架的排序、最小保留数与浮点边界需要查实现，再设定可比的采样参数。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>过滤后忘记归一化，概率和不再为 1。</li><li>把低温当作正确性保证，忽略模型本身的知识和推理错误。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>温度为零还能代公式吗？</summary><p>温度公式要求正数。很多接口把 0 解释为贪心选择或特殊极限行为，应查具体约定。温度很小会使分布高度集中，但并不自动解决事实错误。</p></details><details><summary>产品应把温度统一调到最低吗？</summary><p>固定格式和可复现任务常偏好更稳定设置，创意生成可能需要多样性。应把任务质量、格式率与重复率一起评测，尤其注意工具参数和代码任务的约束。</p></details><details><summary>Top-k 与 Top-p 同时用，会发生什么？</summary><p>结果取决于先后顺序和重新归一化的位置。两种过滤可能共同缩小支持集，实验明确使用一种顺序，部署时要对齐推理引擎的真实实现。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>概率从大到小为 [0.5, 0.3, 0.2]，top-p=0.75 会保留几项？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 两项</label><label><input type="radio" name="quiz-1" value="1"> 一项</label><label><input type="radio" name="quiz-1" value="2"> 三项</label></div>
@@ -79,18 +90,13 @@ U∼Uniform[0,1)，选首个累计 P_final(i) 大于 U 的 token</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 候选概率之和下降</label><label><input type="radio" name="quiz-2" value="1"> 分数排序必然反转</label><label><input type="radio" name="quiz-2" value="2"> 分数排序保持，概率更平坦</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>正的公共温度系数保留顺序，缩小 logit 差，概率仍归一化。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>Top-k 与 top-p 的主要差异？</summary><p>top-k 的目标保留个数固定，top-p 的目标累计质量固定。概率更集中时，同一个 p 通常只需更少候选。</p></details><details><summary>温度和 top-p 都一样时，为何两个引擎仍可能出不同文本？</summary><p>核对 logits processor 的顺序与重复惩罚、随机种子/RNG、分片加总误差、平局处理和 EOS 停止规则。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></li><li><a href="../../serving/serving-optimization/serving-speculative-decoding.html">Speculative Decoding 与接受率</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener noreferrer">Nucleus Sampling 原论文</a></li><li><a href="https://huggingface.co/docs/transformers/main/en/internal/generation_utils" target="_blank" rel="noopener noreferrer">Hugging Face 的生成参数与处理器</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></div><div><span>下一篇</span><a href="test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>Top-k 与 top-p 的主要差异？</summary><p>top-k 的目标保留个数固定，top-p 的目标累计质量固定。概率更集中时，同一个 p 通常只需更少候选。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></details><details><summary>温度和 top-p 都一样时，为何两个引擎仍可能出不同文本？</summary><p>核对 logits processor 的顺序与重复惩罚、随机种子/RNG、分片加总误差、平局处理和 EOS 停止规则。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></li><li><a href="../../serving/serving-optimization/serving-speculative-decoding.html">Speculative Decoding 与接受率</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener noreferrer">Nucleus Sampling 原论文</a></li><li><a href="https://huggingface.co/docs/transformers/main/en/internal/generation_utils" target="_blank" rel="noopener noreferrer">Hugging Face 的生成参数与处理器</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></div><div><span>下一篇</span><a href="test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const tokens=[["猫",3.3],["狗",2.6],["熊",2.2],["鸟",1.6],["鱼",0.9],["鹿",-0.2]];
 const exps=tokens.map(([,z])=>Math.exp((z-tokens[0][1])/p.temperature));
 const sum=values=>values.reduce((a,b)=>a+b,0);
@@ -113,8 +119,6 @@ return {metrics:[["最终候选数",size],["候选在原温度分布的质量",p
   table:{headers:["token","logit","温度后","Top-k 后","Top-p 后"],
     rows:tokens.map(([token,z],i)=>[token,z,pct(base[i]),pct(topK[i]),pct(final[i])])},
   bars:{title:"重归一化后的抽样概率",unit:"%",items:tokens.map(([token],i)=>[token,100*final[i]])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

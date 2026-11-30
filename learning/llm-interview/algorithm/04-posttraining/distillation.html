@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="比较教师与学生的软目标、KL 和温度缩放。">
-  <title>知识蒸馏与温度 · 大模型面试实验室</title>
+  <meta name="description" content="大老师的答案怎样教给小模型？ 软标签蒸馏让学生匹配教师的分布结构。">
+  <title>知识蒸馏与温度 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>知识蒸馏与温度</h1>
-      <p>比较教师与学生的软目标、KL 和温度缩放。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>知识蒸馏与温度</h1><p class="lead">大老师的答案怎样教给小模型？ 软标签蒸馏让学生匹配教师的分布结构。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>大老师的答案怎样教给小模型？</h2><p>教师只写“选 A”，学生只能学到一个标签。教师若同时表达“A 很像，B 也有一点可能”，学生还能学到类别之间的关系。知识蒸馏利用教师概率分布、生成回答或中间表示训练学生。温度可以让分布变平，显露次优候选的信息。教师的错误也会传给学生，因此教学材料与独立评测同样重要。</p>
+      <div class="everyday-example"><p>教师给三个候选的分数是 [3,1,0]。温度 1 时最优项很突出，温度 2 时分布更平，其他候选也有明显概率。下面调整温度与学生分布，观察 KL 差异和软标签的信息。</p></div>
+      <p class="takeaway">软标签蒸馏让学生匹配教师的分布结构。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>大老师的答案怎样教给小模型的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>选教师与任务</strong><span>确定教师擅长的场景，收集概率、答案或解题过程等教学信号。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>形成学生目标</strong><span>软分布可用温度与 KL，文本样本可用监督学习，目标按信号类型选择。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>检查学生泛化</strong><span>在独立任务上比较能力、错误和成本，避免把教师的局限一起复制。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>选教师与任务</h3><p>logit 蒸馏让学生匹配教师分布，暴露次优候选的相对信息。序列蒸馏从教师采样或筛选文本，再用常规 token CE 训练学生。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></div><div class="step-detail" id="visual-detail-1"><h3>形成学生目标</h3><p>同时把教师、学生 logits 除以 T，升高 T 通常使分布变软。经典训练常把 soft 分支乘 T² 再与 hard-label CE 混合，以补偿梯度尺度。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查学生泛化</h3><p>逐 token 分布匹配要求输入历史、词表语义和位置可对齐。不同 tokenizer 时可用文本序列蒸馏，或明确设计跨词表分布对齐。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_i^{(T)}=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad \mathcal L_{\mathrm{KD}}=T^2\operatorname{KL}(p_{\mathrm{teacher}}^{(T)}\Vert p_{\mathrm{student}}^{(T)})">p_i^{(T)}=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad \mathcal L_{\mathrm{KD}}=T^2\operatorname{KL}(p_{\mathrm{teacher}}^{(T)}\Vert p_{\mathrm{student}}^{(T)})</div></div>
+          <dl class="symbol-list"><div><dt>zᵢ</dt><dd>第 i 项 logit</dd></div><div><dt>T</dt><dd>蒸馏温度，正数</dd></div><div><dt>p^(T)</dt><dd>温度缩放后的概率</dd></div><div><dt>KL</dt><dd>衡量两个概率分布差异的散度</dd></div></dl><p>软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>分数 [3,1,0]，温度 1 的最大概率约 0.844。</li><li>温度 2 后先变为 [1.5,0.5,0]。</li><li>归一化后最大概率约 0.629，其他项的信息更明显。</li></ol><p class="worked-conclusion">软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>三类教师与学生 logits，调温度和学生第一类 logit，观察软标签和教师–学生距离。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教师给三个候选的分数是 [3,1,0]。温度 1 时最优项很突出，温度 2 时分布更平，其他候选也有明显概率。下面调整温度与学生分布，观察 KL 差异和软标签的信息。 三类教师与学生 logits，调温度和学生第一类 logit，观察软标签和教师–学生距离。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">温度 T</label><output for="control-0" data-unit="" aria-hidden="true">1</output></div>
             <input id="control-0" name="temperature" type="range" min="0.25" max="5" step="0.25" value="1">
@@ -45,21 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">学生第一类 logit</label><output for="control-1" data-unit="" aria-hidden="true">2</output></div>
             <input id="control-1" name="student" type="range" min="-3" max="6" step="0.25" value="2">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将 T 拉高，观察非最高分类别的软概率。</li><li>逐渐提高学生首类 logit，找出一组低 KL 的值。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>将 T 拉高，观察非最高分类别的软概率。</li><li>逐渐提高学生首类 logit，找出一组低 KL 的值。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>两种监督</h3><p>logit 蒸馏让学生匹配教师分布，暴露次优候选的相对信息。序列蒸馏从教师采样或筛选文本，再用常规 token CE 训练学生。</p></div><div><h3>温度</h3><p>同时把教师、学生 logits 除以 T，升高 T 通常使分布变软。经典训练常把 soft 分支乘 T² 再与 hard-label CE 混合，以补偿梯度尺度。</p></div><div><h3>数据和对齐</h3><p>逐 token 分布匹配要求输入历史、词表语义和位置可对齐。不同 tokenizer 时可用文本序列蒸馏，或明确设计跨词表分布对齐。</p></div></div><pre class="formula" aria-label="计算公式">p_T = softmax(z_teacher/T)    q_T = softmax(z_student/T)
-L_soft = T²·KL(p_T ∥ q_T)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>选教师与任务</h3><p>确定教师擅长的场景，收集概率、答案或解题过程等教学信号。 logit 蒸馏让学生匹配教师分布，暴露次优候选的相对信息。序列蒸馏从教师采样或筛选文本，再用常规 token CE 训练学生。</p></section><section><h3>形成学生目标</h3><p>软分布可用温度与 KL，文本样本可用监督学习，目标按信号类型选择。 同时把教师、学生 logits 除以 T，升高 T 通常使分布变软。经典训练常把 soft 分支乘 T² 再与 hard-label CE 混合，以补偿梯度尺度。</p></section><section><h3>检查学生泛化</h3><p>在独立任务上比较能力、错误和成本，避免把教师的局限一起复制。 逐 token 分布匹配要求输入历史、词表语义和位置可对齐。不同 tokenizer 时可用文本序列蒸馏，或明确设计跨词表分布对齐。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>教师生成的错误与偏见未抽检，会作为监督被放大。</li><li>不同词表的教师与学生概率不能直接按同一 ID 对齐。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>小模型会变得和教师一模一样吗？</summary><p>学生容量、训练预算与输入分布都会限制可学内容。蒸馏能转移部分行为和知识，但是否足以替代教师，需要在实际任务与长尾样本中验证。</p></details><details><summary>产品为什么常用蒸馏？</summary><p>当大模型已能完成某类稳定任务时，可用它生成或标注数据，训练更便宜的专用学生。收益要扣除教师数据成本，并检查学生在异常场景的失败模式。</p></details><details><summary>只拿文本答案也算蒸馏吗？</summary><p>可以属于序列或数据蒸馏，学生用教师生成的文本训练。它与直接获取全词表概率的软标签蒸馏有不同信息量、接口要求和目标函数。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>相同 logits 若温度 T 增大，通常会怎样？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 所有概率固定</label><label><input type="radio" name="quiz-1" value="1"> 趋向 one-hot</label><label><input type="radio" name="quiz-1" value="2"> 趋向更平坦的分布</label></div>
@@ -71,18 +82,13 @@ L_soft = T²·KL(p_T ∥ q_T)</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 去掉教师全部输出</label><label><input type="radio" name="quiz-2" value="1"> 把 token ID 按整数硬对应</label><label><input type="radio" name="quiz-2" value="2"> 使用教师生成的文本，按学生词表重新 tokenize</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>序列蒸馏可以通过文本作为共享接口。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>教师更强为何学生有时蒸馏更差？</summary><p>教师输出分布和学生容量不匹配，采样与筛选可能覆盖不足，也可能传递教师错误。按领域、难度和短长答案独立评估，并保留 hard-label 对照。</p></details><details><summary>在线与离线蒸馏的区别？</summary><p>离线先缓存教师响应或 logits，训练可重复使用。在线可根据学生当前上下文获得教师分布，需要额外 teacher 计算和请求调度。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">Distilling the Knowledge in a Neural Network</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="grpo.html">GRPO 与可验证奖励</a></div><div><span>下一篇</span><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>教师更强为何学生有时蒸馏更差？</summary><p>教师输出分布和学生容量不匹配，采样与筛选可能覆盖不足，也可能传递教师错误。按领域、难度和短长答案独立评估，并保留 hard-label 对照。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></details><details><summary>在线与离线蒸馏的区别？</summary><p>离线先缓存教师响应或 logits，训练可重复使用。在线可根据学生当前上下文获得教师分布，需要额外 teacher 计算和请求调度。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">Distilling the Knowledge in a Neural Network</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="grpo.html">GRPO 与可验证奖励</a></div><div><span>下一篇</span><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const soft=z=>{
   const max=Math.max(...z);
   const exps=z.map(v=>Math.exp((v-max)/p.temperature));
@@ -93,8 +99,6 @@ const t=soft([4,1.5,0.2]), q=soft([p.student,2,0.5]);
 const kl=t.reduce((sum,v,i)=>sum+v*Math.log(v/q[i]),0);
 return {metrics:[["教师到学生 KL",fmt(kl,5)],["T² 缩放后 KL",fmt(p.temperature**2*kl,5)]],
   table:{headers:["类别","教师软概率","学生软概率","差值"],rows:t.map((v,i)=>[i+1,fmt(v,5),fmt(q[i],5),fmt(v-q[i],5)])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

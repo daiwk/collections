@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="计算灰度样本是否足以观察低概率失败，并检查滚动更新时的容量缺口。">
-  <title>推理模型灰度、质量守门与故障余量 · 大模型面试实验室</title>
+  <meta name="description" content="模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。">
+  <title>推理模型灰度、质量守门与故障余量 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>推理模型灰度、质量守门与故障余量</h1>
-      <p>计算灰度样本是否足以观察低概率失败，并检查滚动更新时的容量缺口。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>推理模型灰度、质量守门与故障余量</h1><p class="lead">模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道模型部署含多项配置 · 理解小样本可能看不到罕见故障</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>新模型小流量跑了十分钟没报错，就能放心全量吗？</h2><p>新品试吃只有几位熟客，没遇到过敏不代表所有人都适合。模型上线要同时检查质量、延迟、错误和容量，且覆盖长输入、工具调用与关键人群。版本不只是权重，还包括分词器、模板、采样、量化与缓存身份。灰度逐步增加真实流量，旧版本留在可回滚状态。稀有故障需要足够样本，关键长尾可以单独回放。</p>
+      <div class="everyday-example"><p>若真实故障率为千分之一，灰度只跑 100 条请求，至少观察到一次故障的概率约 9.5%。跑 3000 条才约 95%。无故障结果还需结合覆盖范围，不能只按运行分钟数判断。</p></div>
+      <p class="takeaway">模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>从离线回放走到真实放量</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先做固定对照</strong><span>在相同请求上比较新旧模型和运行配置，检查关键质量与数值。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>小流量真实验证</strong><span>新副本预热就绪后接少量请求，按切片观察错误与延迟门槛。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>逐步放量与回滚</strong><span>增加流量时保留故障余量和旧版本，出现回归及时切回。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先做固定对照</h3><p>权重以外的模板、分词器、适配器和量化可能改变输出。记录完整版本并核对缓存命名空间，避免新模型读到旧版本状态。</p></div><div class="step-detail" id="visual-detail-1"><h3>小流量真实验证</h3><p>样本要覆盖长输入、特殊格式和高风险路径。仅短文本平均值达标不足以证明全部场景安全，应提前定义停止与回滚条件。</p></div><div class="step-detail" id="visual-detail-2"><h3>逐步放量与回滚</h3><p>回滚依赖真实可用容量，不能把旧副本全撤掉再宣称支持快速回滚。已有流的完成、取消和缓存生命周期也需要处理。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\Pr(\text{at least one failure})=1-(1-p)^n">\Pr(\text{at least one failure})=1-(1-p)^n</div></div>
+          <dl class="symbol-list"><div><dt>p</dt><dd>每请求独立故障概率，教学假设</dd></div><div><dt>n</dt><dd>灰度请求数</dd></div><div><dt>Pr(·)</dt><dd>观察到事件的概率</dd></div></dl><p>所有 n 条都不失败的概率为 (1−p) 的 n 次方，用一减去它便得至少一次故障概率。该式假设独立且分布稳定，真实故障可能按节点、输入类型或时间相关，所以样本量之外还要覆盖关键切片。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>故障率 p=0.001，100 请求无故障概率约 90.5%。</li><li>因此至少看到一次故障概率仅约 9.5%。</li><li>3000 请求时，至少一次概率约 95.0%，但仍不能覆盖完全未出现的输入类型。</li></ol><p class="worked-conclusion">灰度证据应同时说明样本量、切片覆盖和已执行门槛，别把“暂未观察”当成完全无风险。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>一个评估窗内总流量固定 20000 请求，按灰度比例入候选版本。以独立等概率故障计算观测概率。另假定 8 副本满载时提供 80 RPS，日常高峰为 55 RPS，更新时恰有 1 个额外故障。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一个评估窗内总流量固定 20000 请求，按灰度比例入候选版本。以独立等概率故障计算观测概率。另假定 8 副本满载时提供 80 RPS，日常高峰为 55 RPS，更新时恰有 1 个额外故障。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">灰度流量比例</label><output for="control-0" data-unit="%" aria-hidden="true">5 %</output></div>
             <input id="control-0" name="share" type="range" min="1" max="50" step="1" value="5">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">更新中不可用副本</label><output for="control-2" data-unit="个" aria-hidden="true">1 个</output></div>
             <input id="control-2" name="unavailable" type="range" min="0" max="5" step="1" value="1">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把故障率降到 0.01%，比较灰度 1% 与 20% 观察到故障的概率。</li><li>把滚动更新不可用副本设为 2，查看叠加故障后是否满足高峰。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把故障率降到 0.01%，比较灰度 1% 与 20% 观察到故障的概率。</li><li>把滚动更新不可用副本设为 2，查看叠加故障后是否满足高峰。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>端到端版本</h3><p>上线单元包含模型权重、tokenizer、模板、采样、量化、adapter 与 cache schema。对照环境应核对这些版本，避免错误共用旧 KV。</p></div><div><h3>灰度与回滚</h3><p>先可重复回放，再将小比例真实请求路由到候选版本。比较 TTFT/ITL、错误率和质量指标。候选副本完成 warm-up 与 readiness 后再接流量。旧版本保留到回滚窗口结束。</p></div><div><h3>小样本风险</h3><p>稀有故障在少量样本里可能一次也观察不到。用流量分片设计样本量，关键长尾场景可单独重放。滚动更新和故障重叠时也要保住容量。</p></div></div><pre class="formula" aria-label="计算公式">P(观察到 ≥1 次故障) = 1 − (1 − failure_rate)^(canary_requests)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>端到端版本</h3><p>版本应覆盖所有改变计算与提示的条件。 上线单元包含模型权重、tokenizer、模板、采样、量化、adapter 与 cache schema。对照环境应核对这些版本，避免错误共用旧 KV。</p></section><section><h3>灰度与回滚</h3><p>稀有事件需要样本量和切片覆盖。 先可重复回放，再将小比例真实请求路由到候选版本。比较 TTFT/ITL、错误率和质量指标。候选副本完成 warm-up 与 readiness 后再接流量。旧版本保留到回滚窗口结束。</p></section><section><h3>小样本风险</h3><p>回滚承诺需要真实容量支撑。 稀有故障在少量样本里可能一次也观察不到。用流量分片设计样本量，关键长尾场景可单独重放。滚动更新和故障重叠时也要保住容量。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>仅按分钟数决定样本充分，会忽略低流量与稀有故障。</li><li>复用旧缓存或撤光旧副本，会让灰度与回滚失去一致性。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>模型版本为什么包含模板？</summary><p>同样权重在不同系统提示、角色格式或终止符下会接收不同 token 序列，行为和 token 成本都可能变化。完整上线单元需把这些配置一起记录。</p></details><details><summary>产品何时可以决定放量？</summary><p>在提前约定的质量、延迟、错误和成本门槛通过后，再看样本量与关键切片覆盖。重要场景可单独回放，决策应有明确观测窗口和回滚触发线。</p></details><details><summary>回滚为什么也要算容量？</summary><p>旧版本可能冷启动很慢，切回后流量还可能突然集中。要保留热副本或经过验证的恢复路径，并处理已有流和版本隔离，否则回滚动作本身会制造故障。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>灰度没有观察到一次稀有错误，能推出真实概率为零吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 能</label><label><input type="radio" name="quiz-1" value="1"> 不能，小样本仍可能漏检</label><label><input type="radio" name="quiz-1" value="2"> 只有模型版本较大时能</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 只按文本匹配即可</label><label><input type="radio" name="quiz-2" value="1"> 靠请求 id 随机复用</label><label><input type="radio" name="quiz-2" value="2"> 先核验版本及格式兼容，版本默认独立命名空间</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>不兼容的模型状态可能悄悄改变结果，或使 kernel 读取错误。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎样定义具备接流量条件？</summary><p>权重完整且 checksum/version 对齐，tokenizer 与模板核验通过，缓存与图预热完成，健康请求预测无误，资源信号在预算内，再加入路由。</p></details><details><summary>灰度 TTFT 变差但质量变好，如何决定是否切全量？</summary><p>按流量和长度评估是否跨过 SLO 与容量成本边界，定位性能回退。提前定义质量门槛和性能门槛，必要时保留分流或回滚。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></li><li><a href="../serving-execution/serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" target="_blank" rel="noopener noreferrer">Kubernetes Deployment 滚动更新</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/pods/probes/" target="_blank" rel="noopener noreferrer">Kubernetes 容器探针</a></li><li><a href="https://docs.vllm.ai/en/stable/usage/metrics/" target="_blank" rel="noopener noreferrer">vLLM 生产指标</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样定义具备接流量条件？</summary><p>权重完整且 checksum/version 对齐，tokenizer 与模板核验通过，缓存与图预热完成，健康请求预测无误，资源信号在预算内，再加入路由。</p></details><details><summary>灰度 TTFT 变差但质量变好，如何决定是否切全量？</summary><p>按流量和长度评估是否跨过 SLO 与容量成本边界，定位性能回退。提前定义质量门槛和性能门槛，必要时保留分流或回滚。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></li><li><a href="../serving-execution/serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" target="_blank" rel="noopener noreferrer">Kubernetes Deployment 滚动更新</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/pods/probes/" target="_blank" rel="noopener noreferrer">Kubernetes 容器探针</a></li><li><a href="https://docs.vllm.ai/en/stable/usage/metrics/" target="_blank" rel="noopener noreferrer">vLLM 生产指标</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div><div><span>下一篇</span><a href="../recent-serving-systems/serving-mooncake-pool.html">Mooncake · 围绕 KV 组织服务</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const n=20000*p.share/100;
 const r=p.fault/100;
 const observed=-Math.expm1(n*Math.log1p(-r));
@@ -94,8 +101,6 @@ const margin=available*10-55;
 return {metrics:[['候选版采样请求',fmt(n,0)],['至少看到 1 次故障的概率',fmt(observed*100)+'%'],['主流量容量剩余',String(margin)+' 请求/s']],
   table:{headers:['更新负载场景','可用副本','估算容量','边际容量'],rows:[[ '仅发生故障',7,'70 请求/s','15 请求/s'],['更新叠加故障',available,available*10+' 请求/s',margin+' 请求/s']]},
   note:'至少看见一次只作样本直觉。确定回归仍需对照基线、置信区间、请求相关性和停止规则。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

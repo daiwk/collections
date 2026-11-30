@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从目标采样配比推导各域 token 预算和重复轮数。">
-  <title>预训练数据配比与去重 · 大模型面试实验室</title>
+  <meta name="description" content="训练数据多一点，为什么反而可能学偏？ 数据配比改变各领域的学习权重，也改变重复曝光次数。">
+  <title>预训练数据配比与去重 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>预训练数据配比与去重</h1>
-      <p>从目标采样配比推导各域 token 预算和重复轮数。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>预训练数据配比与去重</h1><p class="lead">训练数据多一点，为什么反而可能学偏？ 数据配比改变各领域的学习权重，也改变重复曝光次数。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>训练数据多一点，为什么反而可能学偏？</h2><p>学习材料像一份课程表。数学课排得太少，考试可能薄弱。某篇课文反复抄写很多遍，也不等于接触了更多知识。预训练数据配比决定每种领域在训练里被看到的次数，去重则减少重复材料支配更新。质量、覆盖、重复率与验证集污染都需要一起检查，数据总字节数只描述其中一部分。</p>
+      <div class="everyday-example"><p>有 100B token 的原始池，其中代码只占 10B。若训练时给代码 30% 的抽样权重，在 100B 训练预算里，代码将被看到约 30B token，相当于平均重复约 3 次。下面把领域配比与重复曝光一起算出来。</p></div>
+      <p class="takeaway">数据配比改变各领域的学习权重，也改变重复曝光次数。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>训练数据多一点，为什么反而可能学偏的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>盘点材料来源</strong><span>记录领域、语言、质量和去重后的独立量，明确哪些数据可以使用。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>安排抽样课表</strong><span>为不同领域设置训练权重，估计在固定预算中会重复多少遍。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>用留出集验收</strong><span>检查各领域质量与能力变化，避免训练数据进入评测后造成虚高成绩。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>盘点材料来源</h3><p>按来源记录许可、时间、语言和领域，做清洗、质量过滤、确切及近似去重，再构造训练和验证切分。聚类去重与测试集独立性要结合源域及时间审查。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></div><div class="step-detail" id="visual-detail-1"><h3>安排抽样课表</h3><p>同样的文档比例与 token 比例可以给出不同的梯度构成。小域高权重会导致覆盖更快和更多重复，监控分域验证 loss、下游能力与采样次数。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></div><div class="step-detail" id="visual-detail-2"><h3>用留出集验收</h3><p>按 benchmark 独立查找题目和答案重叠，结合字符串、近似匹配与人工抽检。记录过滤前后的 token 保留比例和误杀样本。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="D_i=p_iD,\qquad e_i=\frac{D_i}{U_i},\qquad\sum_i p_i=1">D_i=p_iD,\qquad e_i=\frac{D_i}{U_i},\qquad\sum_i p_i=1</div></div>
+          <dl class="symbol-list"><div><dt>D</dt><dd>总训练 token 预算</dd></div><div><dt>pᵢ</dt><dd>领域 i 的抽样权重</dd></div><div><dt>Dᵢ</dt><dd>领域 i 实际训练 token 量</dd></div><div><dt>Uᵢ</dt><dd>领域 i 可用的独立 token 量</dd></div><div><dt>eᵢ</dt><dd>示例中的平均曝光次数</dd></div></dl><p>数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>总训练预算为 100B token。</li><li>代码抽样占 30%，得到 30B 次代码 token 曝光。</li><li>若独立代码只有 10B token，平均曝光约 3 次。</li></ol><p class="worked-conclusion">数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>通用、代码、数学可用量分别是 400B、80B、20B token。调节预算、代码/数学比例和数学去重移除比例。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>有 100B token 的原始池，其中代码只占 10B。若训练时给代码 30% 的抽样权重，在 100B 训练预算里，代码将被看到约 30B token，相当于平均重复约 3 次。下面把领域配比与重复曝光一起算出来。 通用、代码、数学可用量分别是 400B、80B、20B token。调节预算、代码/数学比例和数学去重移除比例。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">训练预算</label><output for="control-0" data-unit="B token" aria-hidden="true">500 B token</output></div>
             <input id="control-0" name="budget" type="range" min="100" max="1000" step="25" value="500">
@@ -53,21 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">数学去重移除</label><output for="control-3" data-unit="%" aria-hidden="true">20 %</output></div>
             <input id="control-3" name="dedup" type="range" min="0" max="60" step="5" value="20">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>保持总预算与占比，改变数学去重比例，观察遍历当量。</li><li>在预算 500B 下，把数学遍历当量压到约 2 次，记录配比和去重的组合。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>保持总预算与占比，改变数学去重比例，观察遍历当量。</li><li>在预算 500B 下，把数学遍历当量压到约 2 次，记录配比和去重的组合。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>数据管道</h3><p>按来源记录许可、时间、语言和领域，做清洗、质量过滤、确切及近似去重，再构造训练和验证切分。聚类去重与测试集独立性要结合源域及时间审查。</p></div><div><h3>配比口径</h3><p>同样的文档比例与 token 比例可以给出不同的梯度构成。小域高权重会导致覆盖更快和更多重复，监控分域验证 loss、下游能力与采样次数。</p></div><div><h3>检测污染</h3><p>按 benchmark 独立查找题目和答案重叠，结合字符串、近似匹配与人工抽检。记录过滤前后的 token 保留比例和误杀样本。</p></div></div><pre class="formula" aria-label="计算公式">某域期望训练 token ≈ 全局训练预算 × 该域 token 采样比例
-平均遍历当量 ≈ 分配 token / 去重后语料 token</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>盘点材料来源</h3><p>记录领域、语言、质量和去重后的独立量，明确哪些数据可以使用。 按来源记录许可、时间、语言和领域，做清洗、质量过滤、确切及近似去重，再构造训练和验证切分。聚类去重与测试集独立性要结合源域及时间审查。</p></section><section><h3>安排抽样课表</h3><p>为不同领域设置训练权重，估计在固定预算中会重复多少遍。 同样的文档比例与 token 比例可以给出不同的梯度构成。小域高权重会导致覆盖更快和更多重复，监控分域验证 loss、下游能力与采样次数。</p></section><section><h3>用留出集验收</h3><p>检查各领域质量与能力变化，避免训练数据进入评测后造成虚高成绩。 按 benchmark 独立查找题目和答案重叠，结合字符串、近似匹配与人工抽检。记录过滤前后的 token 保留比例和误杀样本。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>用原始文件大小代替有效训练 token 量。</li><li>去重范围只覆盖训练分片，遗漏验证集与测试集污染。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>去重就是把重复句子全删掉吗？</summary><p>可以按完整文档、段落或近似相似片段去重，策略会影响数据覆盖。短常用句和合法模板经常自然重复，是否删除要结合任务和误杀率评估。</p></details><details><summary>业务资料很少，重复训练会有用吗？</summary><p>适度重复可能帮助模型学习特定格式与知识，但过多会放大噪声和记忆风险。应保留独立业务验证集，比较训练次数、泛化和遗忘通用能力的关系。</p></details><details><summary>为什么训练权重与语料占比不同？</summary><p>原始池占比描述存量，抽样权重描述训练时看到的频率。按文档抽样与按 token 抽样还会受长度影响，日志应记录实际有效 token 的领域构成。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>统一改用长文档来源后，保持文档数占比会保证 token 占比一致吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 保证</label><label><input type="radio" name="quiz-1" value="1"> 只有验证集变化</label><label><input type="radio" name="quiz-1" value="2"> 可能变化</label></div>
@@ -79,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 数据集题目和答案重叠</label><label><input type="radio" name="quiz-2" value="1"> 硬件峰值</label><label><input type="radio" name="quiz-2" value="2"> 随机数范围</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>基准污染是可直接核查的因素，结合近似查重和样本审计。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何验证配比调整真的改善模型？</summary><p>同等预算控制优化器和架构，把报告按领域和难度切分，保留干净的未见集合，跟踪通用任务回归和小域重复。</p></details><details><summary>近似去重会掩盖哪些问题？</summary><p>去重阈值会合并合法变体或漏掉改写。评估误杀和漏检，先保留来源与版本证据，再看覆盖率和验证质量变化。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../02-architectures/scaling-law.html">Scaling Law 与计算预算</a></li><li><a href="sequence-packing.html">Sequence Packing 与文档边界</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener noreferrer">FineWeb 的过滤和去重消融</a></li><li><a href="https://arxiv.org/abs/2107.06499" target="_blank" rel="noopener noreferrer">Deduplicating Training Data Makes Language Models Better</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../02-architectures/gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></div><div><span>下一篇</span><a href="adamw.html">AdamW、动量与梯度裁剪</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何验证配比调整真的改善模型？</summary><p>同等预算控制优化器和架构，把报告按领域和难度切分，保留干净的未见集合，跟踪通用任务回归和小域重复。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></details><details><summary>近似去重会掩盖哪些问题？</summary><p>去重阈值会合并合法变体或漏掉改写。评估误杀和漏检，先保留来源与版本证据，再看覆盖率和验证质量变化。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../02-architectures/scaling-law.html">Scaling Law 与计算预算</a></li><li><a href="sequence-packing.html">Sequence Packing 与文档边界</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener noreferrer">FineWeb 的过滤和去重消融</a></li><li><a href="https://arxiv.org/abs/2107.06499" target="_blank" rel="noopener noreferrer">Deduplicating Training Data Makes Language Models Better</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../02-architectures/gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></div><div><span>下一篇</span><a href="adamw.html">AdamW、动量与梯度裁剪</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const domains=[["通用",100-p.code-p.math,400],["代码",p.code,80],["数学",p.math,20*(1-p.dedup/100)]];
 const rows=domains.map(([name,share,size])=>{
   const allocated=p.budget*share/100;
@@ -99,8 +105,6 @@ const rows=domains.map(([name,share,size])=>{
 return {metrics:[["数学预计平均遍历",rows[2][4]+"×"],["总预算",p.budget+" B token"]],
   table:{headers:["领域","token 采样比例","去重后池（B）","分配（B）","遍历当量"],rows},
   note:"遍历当量是一阶估算，实际重复和覆盖取决于按文档还是 token 抽样、替换策略和样本长度。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

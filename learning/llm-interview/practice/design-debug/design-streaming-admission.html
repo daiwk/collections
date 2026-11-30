@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用不同 token 预算推演保留容量、租户争抢和过载保护。">
-  <title>系统设计题 · 多租户流式推理 · 大模型面试实验室</title>
+  <meta name="description" content="把推理服务想成共享厨房，先算每类订单消耗，再设计配额与过载出口。">
+  <title>系统设计题 · 多租户流式推理 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice">面试实战</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice-design-debug">系统设计与故障诊断</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>系统设计题 · 多租户流式推理</h1>
-      <p>用不同 token 预算推演保留容量、租户争抢和过载保护。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 14 分钟</p>
+      <h1>系统设计题 · 多租户流式推理</h1><p class="lead">把推理服务想成共享厨房，先算每类订单消耗，再设计配额与过载出口。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解每秒到达量与平均长度 · 知道服务容量有限</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>都是每秒十个请求，为什么一种流量会把服务压垮？</h2><p>厨房每分钟能做固定数量的菜，十桌各点一道菜和十桌各点十道菜显然不同。大模型服务的请求也有长短，输入和输出 token 都影响工作量。多租户服务需要按任务成本分配容量，并保护约定的关键流量。先用平均输出预算做量纲估算，再结合输入处理、显存、突发与客户端等待做压测，才能决定如何准入。</p>
+      <div class="everyday-example"><p>关键租户每秒 12 请求，每个输出 100 token，需求为 1,200 token/s。普通租户每秒 10 请求，每个输出 300 token，需求为 3,000 token/s。总需求 4,200，大于池子 3,000 的容量，必须限流、排队或增加服务能力。</p></div>
+      <p class="takeaway">请求数相同不代表工作量相同，配额与准入要同时关注 token、显存和用户等待。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>都是每秒十个请求，为什么一种流量会把服务压垮？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先把请求换工作量</strong><span>用每秒请求数乘平均输出长度，分别计算租户需求。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>分配配额并借闲置</strong><span>给关键流量预留容量，允许另一组借用闲置部分。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>用端到端目标验收</strong><span>检查首字等待、后续字间隔、错误与按时完成的吞吐。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先把请求换工作量</h3><p>这里只估计逐 token 生成阶段。真实请求还要处理输入，保存历史键值缓存，并承担队列与网络时间。长度分布和突发比单个平均值更重要。</p></div><div class="step-detail" id="visual-detail-1"><h3>分配配额并借闲置</h3><p>配额需要对应用户可理解的承诺。借用能提高空闲利用率，但关键流量回来时要有回收策略。不同优先级还需要有界排队与公平调度。</p></div><div class="step-detail" id="visual-detail-2"><h3>用端到端目标验收</h3><p>首 token 时间通常简称 TTFT，后续 token 间隔影响流式体验。GPU 利用率高不代表用户体验达标，应在真实分布和故障情况下验证。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>工作量与副本数量</h3>
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="D=\lambda\,\bar L,\qquad N=\left\lceil\frac{D}{Q}\right\rceil">D=\lambda\,\bar L,\qquad N=\left\lceil\frac{D}{Q}\right\rceil</div></div>
+          <dl class="symbol-list"><div><dt>D</dt><dd>平均输出需求，token/s</dd></div><div><dt>λ</dt><dd>到达率，请求/s</dd></div><div><dt>L̄</dt><dd>每请求平均输出 token</dd></div><div><dt>Q</dt><dd>单副本实测可用吞吐，token/s</dd></div><div><dt>N</dt><dd>仅按此吞吐约束的最低副本数</dd></div></dl><p>先统一量纲，得到每秒需要生成的 token，再除以单副本可用能力并向上取整。吞吐应来自满足时延目标的实测值，输入、缓存、网络及故障余量另行核算。</p></section></section>
+    <section class="reading-block worked-example"><h2>两种租户争抢一个池子</h2><ol><li>关键流量需求为 12×100=1,200 token/s。</li><li>普通流量需求为 10×300=3,000 token/s。</li><li>合计 4,200，超过 3,000 容量约 40%。</li></ol><p class="worked-conclusion">请求数相同不代表工作量相同，配额与准入要同时关注 token、显存和用户等待。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>假设池子固定有 3,000 输出 tokens/s。关键租户每请求输出 100 token，普通租户输出 300 token。只算 decode 的平均负载。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>共享池子每秒能生成 3,000 token。关键请求各输出 100 token，普通请求各输出 300 token。拖动两组到达率和关键配额，观察容量缺口与借用。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">关键租户到达率</label><output for="control-0" data-unit="req/s" aria-hidden="true">12 req/s</output></div>
             <input id="control-0" name="critical" type="range" min="1" max="32" step="1" value="12">
@@ -49,44 +69,30 @@
           <div class="lab-control">
             <div><label for="control-2">关键流量预留</label><output for="control-2" data-unit="%" aria-hidden="true">60 %</output></div>
             <input id="control-2" name="reserve" type="range" min="0" max="100" step="5" value="60">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>从 60% 预留逐步降到 0%，观察两种租户的缺口。</li><li>把总负载调到低于 100%，检查闲置配额是否可借用。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持默认流量，把关键预留从 60% 降到 0%，看两组得到的容量。</li><li>把总需求调低于 3,000 token/s，检查闲置配额如何被借用。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>先明确输入</h3><p>问清模型规格、输入和输出 token 分布、峰值突发、租户优先级，以及客户端观测的 TTFT 与 ITL/TPOT 目标。给出请求量和 token 负载两套数值。</p></div><div><h3>按 token 控制准入</h3><p>请求长度差异大。可同时约束每租户并发、token 预算及存活 KV 容量，并用优先级队列或配额承诺保护关键流量。</p></div><div><h3>限流与可观测</h3><p>记录排队、prefill、decode 和错误分布。超出队列时限就尽早反馈，避免重试继续放大载荷。对准入前请求、成功流和错误流分别统计。</p></div></div><pre class="formula" aria-label="计算公式">需求 (tokens/s) ≈ 到达率 (requests/s) × 每请求输出 token
-最低 decode 副本数 = ⌈总输出需求 / 单副本可用输出吞吐⌉</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>准入与排队</h3><p>准入决定是否接受新请求，调度决定已接收请求怎样使用 GPU。队列必须有长度和时限，避免接受过多任务后让用户无限等待。拒绝与超时状态应清楚反馈。</p></section><section><h3>多租户公平</h3><p>关键租户可有保留能力，普通租户可以借闲置容量。公平可以按请求、token、权重或资源时间定义，选择前先确认业务承诺与不同长度请求的影响。</p></section><section><h3>容量需要校准</h3><p>平均 token 预算能快速发现数量级错误，最终容量仍需真实工作负载压测。记录输入输出长度、并发、模型精度和实际并行布局，确保数据可复现。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>平均容量足够却忽略突发和长输入，仍可能导致尾延迟和显存失败。</li><li>实验仅计算稳态输出 token，不能直接承诺首字或整段响应的 P99 时延。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>token/s 为什么比请求数更有信息？</summary><p>它把请求长度纳入工作量。在本例中，普通请求的输出是关键请求三倍，单看请求数会低估它的生成负载。输入长度与缓存占用还需另外计算。</p></details><details><summary>产品如何给租户承诺服务？</summary><p>明确峰值、持续配额、优先级、排队时限和过载行为，并用客户端时延与完成率验收。只承诺“最多并发多少”很难覆盖长短请求差异。</p></details><details><summary>流量突发快于扩容怎么办？</summary><p>保留热容量，使用有界队列和按 token 的准入，并保护关键流量。限制重试放大，观察满足时延目标的有效吞吐，再决定扩容和降载。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>为何统一用 requests/s 限流可能失真？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 不同请求的 token 成本不同</label><label><input type="radio" name="quiz-1" value="1"> token 数总相同</label><label><input type="radio" name="quiz-1" value="2"> 只有流式请求消耗 GPU</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>在此模型里普通请求平均输出 token 是关键请求的三倍。</p>
+        <p class="explanation" hidden>在此模型里普通请求平均输出 token 是关键请求的三倍。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset>
       <fieldset class="quiz-question" data-answer="1">
         <legend>平均 token 容量足以承诺 P99 TTFT 吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 足以</label><label><input type="radio" name="quiz-2" value="1"> 还要结合到达突发、prefill、排队与实际压测</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>TTFT 衡量客户端首 token，受到队列和输入阶段的影响。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>用两分钟给出架构。</summary><p>从负载和 SLO 起算，说明网关限流与租户配额、路由器、GPU 副本和流式响应。接着估算 token 和 KV 容量，说明高峰、失败重试和可观测指标。</p></details><details><summary>扩容比流量突发慢时怎样稳住服务？</summary><p>保留常驻热容量，配置限流与有界排队。优先保留关键请求的完成率。观察 goodput 变化，按 SLO 而非 GPU 利用率单独决定告警。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../serving/serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="../../serving/serving-operations/serving-goodput.html">SLO Goodput 与开环压测</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://sre.google/sre-book/handling-overload/" target="_blank" rel="noopener noreferrer">Google SRE · Handling Overload</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../coding/implement-sharded-topk.html">手写分片 Top-K 合并</a></div><div><span>下一篇</span><a href="design-training-budget.html">系统设计题 · 训练预算与交付</a></div></nav>
-    </div>
+        <p class="explanation" hidden>TTFT 衡量客户端首 token，受到队列和输入阶段的影响。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>流量突发快于扩容怎么办？</summary><p>保留热容量，使用有界队列和按 token 的准入，并保护关键流量。限制重试放大，观察满足时延目标的有效吞吐，再决定扩容和降载。</p></details><details><summary>用两分钟给出架构。</summary><p>从负载和 SLO 起算，说明网关限流与租户配额、路由器、GPU 副本和流式响应。接着估算 token 和 KV 容量，说明高峰、失败重试和可观测指标。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../serving/serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="../../serving/serving-operations/serving-goodput.html">SLO Goodput 与开环压测</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://sre.google/sre-book/handling-overload/" target="_blank" rel="noopener noreferrer">Google SRE · Handling Overload</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../coding/implement-sharded-topk.html">手写分片 Top-K 合并</a></div><div><span>下一篇</span><a href="design-training-budget.html">系统设计题 · 训练预算与交付</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const supply = 3000;
 const needHigh = p.critical * 100;
 const needLow = p.regular * 300;
@@ -103,8 +109,6 @@ return {
   ]},
   note: "两组配额可借用闲置容量。平均 token 预算只反映稳态需求，线上还要验证 TTFT / ITL、KV、突发、节点故障及机型实测吞吐。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

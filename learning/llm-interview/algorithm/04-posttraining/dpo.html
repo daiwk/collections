@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="计算策略相对 reference 的偏好边际及 logistic loss。">
-  <title>DPO 与偏好对 · 大模型面试实验室</title>
+  <meta name="description" content="只知道两个回答哪个更好，能直接训练吗？ DPO 比较两个回答相对参考模型的对数概率变化。">
+  <title>DPO 与偏好对 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>DPO 与偏好对</h1>
-      <p>计算策略相对 reference 的偏好边际及 logistic loss。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>DPO 与偏好对</h1><p class="lead">只知道两个回答哪个更好，能直接训练吗？ DPO 比较两个回答相对参考模型的对数概率变化。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>只知道两个回答哪个更好，能直接训练吗？</h2><p>编辑审两份回答时，常能选出更合适的一份，却很难给出精确分数。DPO 使用这种偏好对，鼓励当前模型相对参考模型更偏向获胜回答。参考模型提供一个锚点，避免把训练目标理解成单纯把所有赢家概率无限增大。偏好数据本身的准确性、长度差异与覆盖范围会直接影响学到的行为。</p>
+      <div class="everyday-example"><p>同一问题有回答 A 与 B。当前模型对 A 相对 B 的对数概率优势为 1，参考模型的优势为 0.5，二者差为 0.5。β 再缩放这个差值，决定该偏好对在逻辑损失中的位置。下面调概率差观察训练信号。</p></div>
+      <p class="takeaway">DPO 比较两个回答相对参考模型的对数概率变化。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>只知道两个回答哪个更好，能直接训练吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>准备同题偏好对</strong><span>对同一输入保存获胜和落败回答，标注标准清楚且经过抽检。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>相对参考比较</strong><span>计算两种回答在当前模型与参考模型中的对数概率，形成相对优势。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>优化偏好损失</strong><span>用逻辑损失推动模型更符合偏好，并监测质量、长度和参考偏移。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>准备同题偏好对</h3><p>以同一个 prompt 的 chosen/rejected 响应构造偏好对。原始 DPO 用固定 reference 的对数概率差校正策略偏好差，经 logistic loss 优化。 DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></div><div class="step-detail" id="visual-detail-1"><h3>相对参考比较</h3><p>序列 logp 是有效 completion token logp 之和。padding、模板、输出截断和长度分布要一致。长度归一属于目标改动，应单独评估。 DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></div><div class="step-detail" id="visual-detail-2"><h3>优化偏好损失</h3><p>提高相对参考边际即可降低 loss。chosen 的绝对概率可能下降，因此要分别记录 chosen、rejected 与 reference 的 logp，再看质量评测。 DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathcal L_{\mathrm{DPO}}=-\log\sigma\!\left(\beta\left[\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right]\right)">\mathcal L_{\mathrm{DPO}}=-\log\sigma\!\left(\beta\left[\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right]\right)</div></div>
+          <dl class="symbol-list"><div><dt>x</dt><dd>相同提示</dd></div><div><dt>y_w、y_l</dt><dd>偏好获胜和落败的完整回答</dd></div><div><dt>πθ、πref</dt><dd>当前策略与固定参考策略的序列概率</dd></div><div><dt>β</dt><dd>目标中的缩放超参数</dd></div><div><dt>σ</dt><dd>sigmoid 函数</dd></div></dl><p>DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>当前赢家减输家的对数概率差为 1。</li><li>参考模型相应差为 0.5。</li><li>相对差为 0.5，β=1 时损失约 −log(sigmoid(0.5))=0.474。</li></ol><p class="worked-conclusion">DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>直接输入 policy 和 reference 的 chosen−rejected 序列 logp 差，计算 relative margin、DPO loss 和对 margin 的梯度。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>同一问题有回答 A 与 B。当前模型对 A 相对 B 的对数概率优势为 1，参考模型的优势为 0.5，二者差为 0.5。β 再缩放这个差值，决定该偏好对在逻辑损失中的位置。下面调概率差观察训练信号。 直接输入 policy 和 reference 的 chosen−rejected 序列 logp 差，计算 relative margin、DPO loss 和对 margin 的梯度。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">policy logp 差</label><output for="control-0" data-unit="" aria-hidden="true">1.5</output></div>
             <input id="control-0" name="policy" type="range" min="-8" max="8" step="0.25" value="1.5">
@@ -49,21 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">β</label><output for="control-2" data-unit="" aria-hidden="true">0.35</output></div>
             <input id="control-2" name="beta" type="range" min="0.05" max="2" step="0.05" value="0.35">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把 policy 差调成与 reference 差相同，计算 loss。</li><li>保持负边际并改变 β，比较梯度绝对值和 loss。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>把 policy 差调成与 reference 差相同，计算 loss。</li><li>保持负边际并改变 β，比较梯度绝对值和 loss。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>离线偏好</h3><p>以同一个 prompt 的 chosen/rejected 响应构造偏好对。原始 DPO 用固定 reference 的对数概率差校正策略偏好差，经 logistic loss 优化。</p></div><div><h3>对数概率约定</h3><p>序列 logp 是有效 completion token logp 之和。padding、模板、输出截断和长度分布要一致。长度归一属于目标改动，应单独评估。</p></div><div><h3>目标行为</h3><p>提高相对参考边际即可降低 loss。chosen 的绝对概率可能下降，因此要分别记录 chosen、rejected 与 reference 的 logp，再看质量评测。</p></div></div><pre class="formula" aria-label="计算公式">m = [log π(y⁺|x) − log π(y⁻|x)] − [log π_ref(y⁺|x) − log π_ref(y⁻|x)]
-L = −log σ(βm)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>准备同题偏好对</h3><p>对同一输入保存获胜和落败回答，标注标准清楚且经过抽检。 以同一个 prompt 的 chosen/rejected 响应构造偏好对。原始 DPO 用固定 reference 的对数概率差校正策略偏好差，经 logistic loss 优化。</p></section><section><h3>相对参考比较</h3><p>计算两种回答在当前模型与参考模型中的对数概率，形成相对优势。 序列 logp 是有效 completion token logp 之和。padding、模板、输出截断和长度分布要一致。长度归一属于目标改动，应单独评估。</p></section><section><h3>优化偏好损失</h3><p>用逻辑损失推动模型更符合偏好，并监测质量、长度和参考偏移。 提高相对参考边际即可降低 loss。chosen 的绝对概率可能下降，因此要分别记录 chosen、rejected 与 reference 的 logp，再看质量评测。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>偏好双方不是同一个 prompt，比较会混入任务难度差。</li><li>只看偏好训练损失，遗漏长度、拒答与通用能力变化。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>DPO 一定要单独训练奖励模型吗？</summary><p>经典 DPO 直接使用偏好对和参考模型概率，不需要显式拟合一个独立奖励模型。这会改变训练链路，但偏好数据质量与参考配置仍需要认真管理。</p></details><details><summary>用户喜欢长回答，会把模型越训越啰嗦吗？</summary><p>如果标注标准隐含偏爱长度，模型可能学到这种捷径。可以检查长度分布、同等信息量下的偏好，以及简洁场景的切片评测，明确产品对好回答的定义。</p></details><details><summary>序列概率怎么计算？</summary><p>通常将回答有效 token 的条件对数概率相加，提示部分作为上下文。是否加入长度归一化会改变目标，应以采用的算法定义为准并保持比较口径一致。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>policy 与 reference 在该对上的 logp 差完全相同，loss 是多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> β</label><label><input type="radio" name="quiz-1" value="1"> ln 2</label><label><input type="radio" name="quiz-1" value="2"> 0</label></div>
@@ -75,18 +86,13 @@ L = −log σ(βm)</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 可能，若 rejected 降得更多</label><label><input type="radio" name="quiz-2" value="1"> 只能保持不变</label><label><input type="radio" name="quiz-2" value="2"> 必然增加</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>相对边际可能变大，即使 chosen 的绝对 logp 下滑。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么会怀疑 DPO 学到了长度偏差？</summary><p>序列 logp 是逐 token 相加，长度分布与标签相关时可能利用捷径。检查按长度差分桶的 win rate、chosen/rejected 各自 logp 与输出长度。</p></details><details><summary>如何比较 DPO 与在线强化学习的训练工程？</summary><p>离线 DPO 在固定偏好数据上计算策略和参考的 logp，参考可在固定数据上预计算。在线 RL 还需管理 rollout、奖励、策略同步和时效。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></li><li><a href="../05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">Direct Preference Optimization</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="lora.html">LoRA 与低秩参数高效微调</a></div><div><span>下一篇</span><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么会怀疑 DPO 学到了长度偏差？</summary><p>序列 logp 是逐 token 相加，长度分布与标签相关时可能利用捷径。检查按长度差分桶的 win rate、chosen/rejected 各自 logp 与输出长度。 DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></details><details><summary>如何比较 DPO 与在线强化学习的训练工程？</summary><p>离线 DPO 在固定偏好数据上计算策略和参考的 logp，参考可在固定数据上预计算。在线 RL 还需管理 rollout、奖励、策略同步和时效。 DPO 比较两个回答相对参考模型的对数概率变化。序列概率、回答长度和数据偏好都要按实际实现核对，β 的影响需要结合训练与验证观察。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></li><li><a href="../05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">Direct Preference Optimization</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="lora.html">LoRA 与低秩参数高效微调</a></div><div><span>下一篇</span><a href="rlhf-ppo.html">RLHF、奖励模型与 PPO</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const m=p.policy-p.reference;
 const z=p.beta*m;
 const loss=Math.log1p(Math.exp(-z));
@@ -94,8 +100,6 @@ const grad=-p.beta/(1+Math.exp(z));
 const rows=[-3,-1,0,1,3,m].map(x=>[fmt(x,2),fmt(1/(1+Math.exp(-p.beta*x)),4),fmt(Math.log1p(Math.exp(-p.beta*x)),4)]);
 return {metrics:[["当前边际",fmt(m,3)],["当前 DPO loss",fmt(loss,4)],["∂loss / ∂m",fmt(grad,4)]],
   table:{headers:["边际 m","σ(βm)","loss"],rows}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

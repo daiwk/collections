@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="比较 eager launch 和图重放，找到形状填充压过启动节省的区间。">
-  <title>CUDA Graph 捕获、Batch Bucket 与 Padding · 大模型面试实验室</title>
+  <meta name="description" content="CUDA Graph 通过重放预捕获执行图减少提交开销，动态形状常以分桶和填充适配。">
+  <title>CUDA Graph 捕获、Batch Bucket 与 Padding · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>CUDA Graph 捕获、Batch Bucket 与 Padding</h1>
-      <p>比较 eager launch 和图重放，找到形状填充压过启动节省的区间。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>CUDA Graph 捕获、Batch Bucket 与 Padding</h1><p class="lead">CUDA Graph 通过重放预捕获执行图减少提交开销，动态形状常以分桶和填充适配。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道一次模型执行包含许多 kernel · 理解重复操作可预先安排</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>每天重复同一套工序，能不能只交一次流程图？</h2><p>小 batch Decode 往往由许多很短的 GPU kernel 组成，CPU 每次逐个提交也会耗时。CUDA Graph 先记录固定工作拓扑与依赖，之后一次重放整张图，减少反复调度。请求数每轮变化时，引擎常为几个 batch 桶预先捕获，实际请求向上放进合适的桶。较多桶减少填充，却增加预热、内存和管理成本。</p>
+      <div class="everyday-example"><p>实际 batch 是 9，预捕获桶只有 8、16、32，只能使用 16 的图并处理无效槽。如果新增 12 桶，填充可减少，但需要额外捕获与工作区。是否合算取决于提交开销和填充成本。</p></div>
+      <p class="takeaway">CUDA Graph 通过重放预捕获执行图减少提交开销，动态形状常以分桶和填充适配。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>从逐次提交到按形状重放</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>普通执行</strong><span>CPU 逐个提交模型中的 kernel，每次都支付发射与调度成本。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>捕获并重放</strong><span>预先记录依赖，使用稳定缓冲地址，多次重放相同拓扑。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>选合适桶</strong><span>实际 9 条请求用 16 桶，无效槽掩掉，以填充换取图重用。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>普通执行</h3><p>单个 kernel 很长时，这点成本容易被计算掩盖。kernel 很短、依赖很多或 CPU 发射跟不上时，GPU 时间线可能出现明显空隙。</p></div><div class="step-detail" id="visual-detail-1"><h3>捕获并重放</h3><p>输入内容可写进预分配缓冲，但拓扑、地址与布局约束必须满足。动态算子和不支持路径需要安全回退，不能复用不兼容图。</p></div><div class="step-detail" id="visual-detail-2"><h3>选合适桶</h3><p>更多桶可降低形状浪费，却增加捕获与驻留成本。应按真实 batch 分布比较总显存、冷启动与稳态输出间隔。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_e\approx n\alpha+B c,\qquad t_g\approx r+K(B)c">t_e\approx n\alpha+B c,\qquad t_g\approx r+K(B)c</div></div>
+          <dl class="symbol-list"><div><dt>te</dt><dd>普通执行简化耗时</dd></div><div><dt>n</dt><dd>kernel 数</dd></div><div><dt>α</dt><dd>每个 kernel 提交的近似开销</dd></div><div><dt>B</dt><dd>真实 batch 数</dd></div><div><dt>c</dt><dd>每槽计算耗时近似</dd></div><div><dt>tg</dt><dd>图重放简化耗时</dd></div><div><dt>r</dt><dd>重放提交开销</dd></div><div><dt>K(B)</dt><dd>容纳 B 的捕获桶大小</dd></div></dl><p>普通执行为多个 kernel 支付提交成本，图重放则以一次重放成本加桶大小对应计算。桶越大，填充越多。线性每槽模型只是教学近似，真实 kernel 效率、掩码与动态路径应通过测量校正。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>20 个 kernel，每次提交 5 微秒，普通提交开销约 100 微秒。</li><li>图重放若提交需 10 微秒，先节省约 90 微秒。</li><li>但 B=9 使用 16 桶会多 7 个槽的工作，需与这 90 微秒比较。</li></ol><p class="worked-conclusion">捕获有价值的形状即可，收益要把启动、填充、冷启动和显存一起看。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>对比两种可捕获集合。80 个 kernel 的单次 eager dispatch 采用你选择的开销，图重放固定 10 μs，按每个槽 3 μs 估算工作。这里只做串行加法模型。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>对比两种可捕获集合。80 个 kernel 的单次 eager dispatch 采用你选择的开销，图重放固定 10 μs，按每个槽 3 μs 估算工作。这里只做串行加法模型。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">真实 batch size</label><output for="control-0" data-unit="请求" aria-hidden="true">35 请求</output></div>
             <input id="control-0" name="batch" type="range" min="1" max="256" step="1" value="35">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">捕获集合</label></div>
             <select id="control-2" name="scheme"><option value="powers" selected>2 的整数次幂，直到 128</option><option value="dense">1、8、16、32、48、64、96、128、192、256</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>在 batch=33 时切换 bucket 策略，比较填充与耗时。</li><li>把 eager launch 调小，再挑一个接近翻倍边界的形状，检查重放是否还划算。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>在 batch=33 时切换 bucket 策略，比较填充与耗时。</li><li>把 eager launch 调小，再挑一个接近翻倍边界的形状，检查重放是否还划算。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>Graph 重放</h3><p>把固定工作拓扑的一组 kernel 和依赖捕获成图，减少后续 dispatch 开销。重放一般要求稳定的地址和布局，内容可写入预分配缓冲。</p></div><div><h3>离散捕获形状</h3><p>引擎为若干 batch bucket 预捕获，根据本轮形状向上找适配的 bucket，并对无效项作掩码。超过覆盖形状或遇到未支持的动态算子，可回退。</p></div><div><h3>工程代价</h3><p>更多 bucket 有机会减少填充，但通常增加捕获时间、图和 workspace 占用。CPU launch 主导的小 Decode 步更容易从图重放受益。</p></div></div><pre class="formula" aria-label="计算公式">t_eager ≈ n_kernels × launch + B × t_lane；t_graph ≈ replay + bucket(B) × t_lane</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>Graph 重放</h3><p>先确认 CPU 发射空洞是否在关键路径。 把固定工作拓扑的一组 kernel 和依赖捕获成图，减少后续 dispatch 开销。重放一般要求稳定的地址和布局，内容可写入预分配缓冲。</p></section><section><h3>离散捕获形状</h3><p>图捕获需要稳定的执行与内存约定。 引擎为若干 batch bucket 预捕获，根据本轮形状向上找适配的 bucket，并对无效项作掩码。超过覆盖形状或遇到未支持的动态算子，可回退。</p></section><section><h3>工程代价</h3><p>桶数量在填充与预热资源之间折中。 更多 bucket 有机会减少填充，但通常增加捕获时间、图和 workspace 占用。CPU launch 主导的小 Decode 步更容易从图重放受益。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>复用不兼容地址或形状，会造成错误执行。</li><li>只看重放提交变快而忽略桶填充，会夸大收益。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>图里输入能变化吗？</summary><p>通常可以把新内容写入预分配输入缓冲，按相同地址与兼容形状重放。变化的是数值，执行拓扑和内存约束仍需满足，具体能力看引擎实现。</p></details><details><summary>为什么部署新副本要预热很久？</summary><p>除了加载权重，还可能编译内核、分配工作区、捕获多个图并预热缓存。产品容量计划应把这些启动步骤计入副本真正可接流量的时间。</p></details><details><summary>图重放总比普通执行快吗？</summary><p>大计算已掩盖提交开销，或图桶填充太多时收益可能很小甚至回退。应按 batch、长度和动态算子覆盖率分别验证，并保留兼容的回退路径。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>Graph 重放对哪类问题最直接？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> CPU 每轮发射很多小 kernel 的开销</label><label><input type="radio" name="quiz-1" value="1"> 生成样本中类别不均衡</label><label><input type="radio" name="quiz-1" value="2"> 路由缓存被驱逐</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 输入 token 必须加密</label><label><input type="radio" name="quiz-2" value="1"> 图、状态与 workspace 的显存以及启动捕获时间</label><label><input type="radio" name="quiz-2" value="2"> 强制改变输出采样算法</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>形状越多，捕获、存储和预热成本累积。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>Graph 下同一地址可以处理不同请求吗？</summary><p>可以把不同批的数据拷入图引用的静态缓冲区。还要更新索引、长度与 mask，并确保不会在前轮完成前覆盖活跃缓冲。</p></details><details><summary>为什么只能捕获部分 batch 或算子？</summary><p>动态控制流、形状、内存分配和个别 kernel 可能不满足捕获约束。用预定义 bucket、piecewise graphs 或 eager fallback。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></li><li><a href="../serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.vllm.ai/en/stable/design/cuda_graphs/" target="_blank" rel="noopener noreferrer">vLLM CUDA Graphs 设计</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html" target="_blank" rel="noopener noreferrer">CUDA 编程指南 · CUDA Graphs</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></div><div><span>下一篇</span><a href="../serving-optimization/serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>Graph 下同一地址可以处理不同请求吗？</summary><p>可以把不同批的数据拷入图引用的静态缓冲区。还要更新索引、长度与 mask，并确保不会在前轮完成前覆盖活跃缓冲。</p></details><details><summary>为什么只能捕获部分 batch 或算子？</summary><p>动态控制流、形状、内存分配和个别 kernel 可能不满足捕获约束。用预定义 bucket、piecewise graphs 或 eager fallback。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></li><li><a href="../serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.vllm.ai/en/stable/design/cuda_graphs/" target="_blank" rel="noopener noreferrer">vLLM CUDA Graphs 设计</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html" target="_blank" rel="noopener noreferrer">CUDA 编程指南 · CUDA Graphs</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></div><div><span>下一篇</span><a href="../serving-optimization/serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const pools = {powers:[1,2,4,8,16,32,64,128],dense:[1,8,16,32,48,64,96,128,192,256]};
 const bucket = pools[p.scheme].find(n=>n>=p.batch);
 const eager = 80*p.launch + 3*p.batch;
@@ -93,8 +100,6 @@ const graph = bucket ? 10 + 3*bucket : eager;
 return {metrics:[['重放 bucket',bucket ?? '超出，回退 eager'],['填充空槽',bucket?bucket-p.batch:0],['估算 eager / 执行耗时',fmt(eager/graph,2)+'×']],
   bars:{title:'单个迭代开销',unit:'μs',items:[['Eager',eager],['当前捕获方案',graph]]},
   note:'实际 kernel 的耗时不一定和 batch 大小线性，Graph 内存、捕获形状限制和重放并行也应测量。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

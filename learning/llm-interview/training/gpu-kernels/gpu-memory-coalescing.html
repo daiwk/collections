@@ -4,57 +4,69 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="对比 global memory 的 sector 合并和 shared memory 的 bank 冲突。">
-  <title>Coalescing 与 Bank Conflict · 大模型面试实验室</title>
+  <meta name="description" content="让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。">
+  <title>Coalescing 与 Bank Conflict · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>Coalescing 与 Bank Conflict</h1>
-      <p>对比 global memory 的 sector 合并和 shared memory 的 bank 冲突。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>Coalescing 与 Bank Conflict</h1><p class="lead">让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道数组元素按地址存放 · 知道一组线程会同时读写数据</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>同样读 32 个数，为什么一种写法要跑更多次内存事务？</h2><p>想象 32 个人从书架取资料。每人要的页码连在一起，搬运工一次搬几叠就够。若页码散落在许多书架，每人只要一页也得跑很多趟。GPU 显存按小段取数据，warp 内线程访问相邻地址更容易合并。片上的共享内存又分成多个 bank，类似多个服务窗口。同一时刻都找同一个窗口的不同资料，就要排队。两类问题对应不同存储层级。</p>
+      <div class="everyday-example"><p>32 个线程各读一个 4 字节整数。对齐且连续时共 128 字节，理想只覆盖 4 个 32 字节 sector。若相邻线程跨 32 个整数访问，就可能触及 32 个 sector，取回的许多字节都没用上。</p></div>
+      <p class="takeaway">让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>相同的数，三种搬法</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>连续取数</strong><span>线程 0 到 31 分别读连续整数，覆盖 128 字节，理想涉及 4 个 sector。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>大步跨行</strong><span>每个线程跳过 31 个整数再读下一个，32 个请求散到许多 sector。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>共享内存转置</strong><span>先连续读进片上 tile，再调整内部访问顺序，最后连续写回。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>连续取数</h3><p>以 32 字节 sector 估算，线程请求可以合并。起始地址未对齐或不同数据宽度会改变实际覆盖数量，缓存也可能减少真正到显存的流量。</p></div><div class="step-detail" id="visual-detail-1"><h3>大步跨行</h3><p>需要的数据仍然只有 128 字节，但搬运单元可能提供远多于 128 字节的内容。可以改变线程和数组维度的对应关系，让同 warp 的访问连续。</p></div><div class="step-detail" id="visual-detail-2"><h3>共享内存转置</h3><p>常见 32 bank 布局中，32×32 tile 的整列可能集中到同一 bank。把行宽补成 33 能改变映射，让相邻行落入不同窗口。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="a_i=4is,\qquad \mathrm{sector}_i=\left\lfloor\frac{a_i}{32}\right\rfloor,\qquad \mathrm{bank}_i=\left\lfloor\frac{a_i}{4}\right\rfloor\bmod32">a_i=4is,\qquad \mathrm{sector}_i=\left\lfloor\frac{a_i}{32}\right\rfloor,\qquad \mathrm{bank}_i=\left\lfloor\frac{a_i}{4}\right\rfloor\bmod32</div></div>
+          <dl class="symbol-list"><div><dt>i</dt><dd>warp 中的线程编号，从 0 到 31</dd></div><div><dt>s</dt><dd>相邻线程地址的跨度，以 4 字节元素计</dd></div><div><dt>ai</dt><dd>线程访问的字节地址，假定基址对齐且为 0</dd></div><div><dt>sectori</dt><dd>32 字节显存 sector 编号</dd></div><div><dt>banki</dt><dd>示例 32-bank 共享内存中的 bank 编号</dd></div></dl><p>同一地址可以按两套规则分组。地址除以 32 判断落在哪个显存 sector，按 4 字节字编号再对 32 取余，判断共享内存 bank。这里只描述常见访问模型，广播、缓存和硬件指令宽度会影响真实代价。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>stride=1 时，线程地址为 0、4、8……124，覆盖 sector 0 到 3。</li><li>stride=32 时，地址为 0、128、256……，32 个线程可触及 32 个 sector。</li><li>共享 tile 行宽 32 时，相邻行同列 bank 相同。行宽 33 时，bank 每行前进一格。</li></ol><p class="worked-conclusion">合并访存减少显存事务，padding 改变共享内存映射。两者应分别观察对应层级的指标。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>模拟一条 warp load。每个 lane 读取 4 B，起始地址以 32 B 对齐，stride 以 32-bit word 计且各 lane 地址互异。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>模拟一条 warp load。每个 lane 读取 4 B，起始地址以 32 B 对齐，stride 以 32-bit word 计且各 lane 地址互异。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">lane 地址步幅</label><output for="control-0" data-unit="word" aria-hidden="true">32 word</output></div>
             <input id="control-0" name="stride" type="range" min="1" max="40" step="1" value="32">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>将 stride 从 32 改到 33，比较 global sector 和 shared bank 的变化。</li><li>对比 stride=1 与 stride=2 的有效 sector 利用率。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>将 stride 从 32 改到 33，比较 global sector 和 shared bank 的变化。</li><li>对比 stride=1 与 stride=2 的有效 sector 利用率。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>全局内存合并</h3><p>warp 的线程读取相邻地址时，数据可以由更少的 32 B sector 提供。用 sector 数量理解合并，实际流量还取决于缓存命中、数据宽度与指令。</p></div><div><h3>共享内存冲突</h3><p>常见 NVIDIA shared memory 组织使用 32 banks，每个 32-bit word 映射到一个 bank。同一 warp 请求同一 bank 的不同地址时需分批服务。</p></div><div><h3>转置优化</h3><p>先合并读写到 shared memory，再用 tile 交换访问顺序。对 32×32 tile 的部分转置访问，可把行宽 padding 到 33，避免整列集中到同一 bank。</p></div></div><pre class="formula" aria-label="计算公式">lane i 地址 = i × stride × 4 B，sector = ⌊地址/32 B⌋，bank = ⌊地址/4 B⌋ mod 32</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>全局内存合并</h3><p>先想象同一个 warp 的全部地址，而非单个线程的代码。 warp 的线程读取相邻地址时，数据可以由更少的 32 B sector 提供。用 sector 数量理解合并，实际流量还取决于缓存命中、数据宽度与指令。</p></section><section><h3>共享内存冲突</h3><p>共享内存虽然快，也有同拍访问的结构限制。 常见 NVIDIA shared memory 组织使用 32 banks，每个 32-bit word 映射到一个 bank。同一 warp 请求同一 bank 的不同地址时需分批服务。</p></section><section><h3>转置优化</h3><p>转置的关键是协调读入和写出两个方向的连续性。 先合并读写到 shared memory，再用 tile 交换访问顺序。对 32×32 tile 的部分转置访问，可把行宽 padding 到 33，避免整列集中到同一 bank。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把共享内存 bank 冲突归因于 HBM 带宽，会选错优化方向。</li><li>只统计请求字节而忽略实际事务覆盖，会低估访存成本。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>什么叫 bank conflict？</summary><p>共享内存有多个能并行服务的 bank。一组线程同拍读取同一 bank 内不同地址时，需要分批完成。多个线程读同一地址常可广播，不能把它和不同地址冲突混为一谈。</p></details><details><summary>为什么数据布局也影响成本？</summary><p>相同模型可能由于布局转换多读写几倍数据。产品做硬件迁移或量化部署时，应测真实输入形状下的端到端成本，避免只比较模型参数量。</p></details><details><summary>padding 到 33 总是更好吗？</summary><p>这一技巧针对特定 32-bank、32-bit 元素及转置模式。更宽数据、不同指令或 tile 形状要重新算映射，同时留意多占的共享内存是否降低驻留 block 数。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>连续且对齐的 32 个 float32，每个 lane 读一个值，最少触及多少个 32 B sector？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 4</label><label><input type="radio" name="quiz-1" value="1"> 8</label><label><input type="radio" name="quiz-1" value="2"> 32</label></div>
@@ -66,18 +78,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 需要 32 个不同 sector</label><label><input type="radio" name="quiz-2" value="1"> 一定发生 32 路冲突</label><label><input type="radio" name="quiz-2" value="2"> 可使用 broadcast</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>bank 冲突来自相同 bank 上的不同地址，同地址读取支持广播。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>内存合并差与 bank 冲突怎样区分？</summary><p>先确定指令走的是 global 还是 shared，查看 Nsight Compute 的 memory workload 和 shared bank 统计，再对照地址、数据宽度与访问模式。</p></details><details><summary>float4 一定能提升带宽吗？</summary><p>若对齐良好且数据可以向量化，它可能减少指令数量。要比较 sector 数、有效带宽、尾部处理和寄存器压力。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></li><li><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></div><div><span>下一篇</span><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>内存合并差与 bank 冲突怎样区分？</summary><p>先确定指令走的是 global 还是 shared，查看 Nsight Compute 的 memory workload 和 shared bank 统计，再对照地址、数据宽度与访问模式。</p></details><details><summary>float4 一定能提升带宽吗？</summary><p>若对齐良好且数据可以向量化，它可能减少指令数量。要比较 sector 数、有效带宽、尾部处理和寄存器压力。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></li><li><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></div><div><span>下一篇</span><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const lanes = Array.from({length:32}, (_, i) => {
   const word = i * p.stride;
   return [i, word * 4, Math.floor(word / 8), word % 32];
@@ -91,8 +98,6 @@ return {
   table: {headers: ["Lane", "地址 (B)", "Global sector ID", "Shared bank ID"], rows: lanes.slice(0, 16)},
   note: "表格展示前 16 个 lane，结果统计覆盖全部 32 个 lane。全局和共享内存是同地址布局下的两个独立场景。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="分块计算精确 softmax，直观看到中间矩阵的显存规模。">
-  <title>FlashAttention 与 Online Softmax · 大模型面试实验室</title>
+  <meta name="description" content="FlashAttention 用分块和在线归一化减少注意力中间量的显存读写。">
+  <title>FlashAttention 与 Online Softmax · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-gpu-kernels">GPU 与 Kernel</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>FlashAttention 与 Online Softmax</h1>
-      <p>分块计算精确 softmax，直观看到中间矩阵的显存规模。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>FlashAttention 与 Online Softmax</h1><p class="lead">FlashAttention 用分块和在线归一化减少注意力中间量的显存读写。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解 Q、K、V 是注意力的输入 · 知道 softmax 把分数变成权重</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>查一整本书时，能不能边看边记结果，省掉一张巨大的打分表？</h2><p>普通注意力先比较每个 query 和所有 key，再把分数归一化，用得到的权重混合 value。若把整张分数表存到显存，长文本会产生很大的中间量。FlashAttention 把书分成小段，在片上边看边更新“最大分数、权重总和、加权内容”三份统计。新段出现更高分数时，同时调整旧统计的刻度，最终仍得到完整注意力的结果。</p>
+      <div class="everyday-example"><p>只有一行分数 [1,2,3,4] 时，可以先处理 [1,2] 再处理 [3,4]。后一段最大分数更高，旧段的指数和要乘 exp(2−4)，再加到新段中。这样无需把四个指数全部长期保存。</p></div>
+      <p class="takeaway">FlashAttention 用分块和在线归一化减少注意力中间量的显存读写。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>边看 KV 块，边更新三份统计</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先读一块</strong><span>当前块分数是 [1,2]，记录最大值 2、指数和与加权内容和。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>统一刻度</strong><span>新块最大值为 4，把旧指数和和旧加权和都乘 exp(2−4)。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>最后相除</strong><span>累积全部允许访问的块，用总加权和除以总指数和得到输出。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先读一块</h3><p>为了避免指数溢出，块内先减最大值再取指数。这些缩放后的数值需要和最大值一起保存，后续才能与其他块处于同一个刻度。</p></div><div class="step-detail" id="visual-detail-1"><h3>统一刻度</h3><p>分母和分子必须同步缩放，才能保持最终比值。仅更新指数和或只更新最大值，都会让前面块对输出的贡献发生错误。</p></div><div class="step-detail" id="visual-detail-2"><h3>最后相除</h3><p>每个 query 仍与所有可见 key 做匹配，因此 dense 注意力的总计算量仍按长度平方增长。减少的是显存中的中间表和搬运。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\begin{aligned}m&#x27;&amp;=\max(m,\max_j s_j)\\ \ell&#x27;&amp;=e^{m-m&#x27;}\ell+\sum_j e^{s_j-m&#x27;}\\ u&#x27;&amp;=e^{m-m&#x27;}u+\sum_j e^{s_j-m&#x27;}v_j,\qquad o=\frac{u&#x27;}{\ell&#x27;}\end{aligned}">\begin{aligned}m&#x27;&amp;=\max(m,\max_j s_j)\\ \ell&#x27;&amp;=e^{m-m&#x27;}\ell+\sum_j e^{s_j-m&#x27;}\\ u&#x27;&amp;=e^{m-m&#x27;}u+\sum_j e^{s_j-m&#x27;}v_j,\qquad o=\frac{u&#x27;}{\ell&#x27;}\end{aligned}</div></div>
+          <dl class="symbol-list"><div><dt>m、m′</dt><dd>处理新块前后的全局最大分数</dd></div><div><dt>sj</dt><dd>当前块第 j 个注意力分数</dd></div><div><dt>ℓ、ℓ′</dt><dd>处理新块前后的缩放指数和</dd></div><div><dt>u、u′</dt><dd>处理新块前后的缩放加权 value 和</dd></div><div><dt>vj</dt><dd>当前位置的 value 向量</dd></div><div><dt>o</dt><dd>该 query 的注意力输出</dd></div></dl><p>第一行选择全局最大分数，后两行把旧统计换到新刻度，再加入当前块。最终分子分母相除，缩放因子抵消。该方法按完整可见范围计算注意力，浮点归约顺序可能带来微小数值差异。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>第一块 [1,2] 的最大值是 2，指数和为 exp(−1)+1≈1.368。</li><li>第二块 [3,4] 把最大值更新成 4，旧和先乘 exp(−2)，约为 0.185。</li><li>新块的指数和约为 1.368，两块合并约 1.553，与一次对 [1,2,3,4] 减 4 的结果相同。</li></ol><p class="worked-conclusion">示例验证归一化统计可逐块合并。真实内核还要高效组织矩阵乘、掩码、片上存储与反向重算。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>同时展示一个八分数、标量 V 的在线 softmax，以及给定序列长度时一个 head 的中间张量规模。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>同时展示一个八分数、标量 V 的在线 softmax，以及给定序列长度时一个 head 的中间张量规模。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">分数分块大小</label></div>
             <select id="control-0" name="block"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option><option value="8">8</option></select>
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">序列长度</label><output for="control-2" data-unit="token" aria-hidden="true">8192 token</output></div>
             <input id="control-2" name="context" type="range" min="1024" max="65536" step="1024" value="8192">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>调整分块大小，核对在线输出与全行参考在舍入容差内一致。</li><li>把序列长度翻倍，检查两个内存量的增长倍数。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>调整分块大小，核对在线输出与全行参考在舍入容差内一致。</li><li>把序列长度翻倍，检查两个内存量的增长倍数。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>朴素路径</h3><p>分别计算 QKᵀ、softmax、乘 V 时，朴素实现可在 HBM 里物化长度 S 的 S×S logits 和概率矩阵。</p></div><div><h3>在线归一化</h3><p>每个 query 行在处理 KV block 时维护最大值 m、指数和 ℓ、加权值和 u。遇到更大的 m 时，旧的 ℓ 和 u 同步重缩放，最后取 u/ℓ。</p></div><div><h3>计算和 IO</h3><p>分块精确 Attention 保持完整 score 计算的二次复杂度。它减少 HBM 中间张量，在反向使用 softmax 统计量并重算部分值，换取显存与流量收益。</p></div></div><pre class="formula" aria-label="计算公式">m′=max(m, max(s))，ℓ′=exp(m−m′)ℓ+Σexp(s−m′)，u′=exp(m−m′)u+Σexp(s−m′)V，O=u/ℓ</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>朴素路径</h3><p>先想清完整中间表究竟有多大。 分别计算 QKᵀ、softmax、乘 V 时，朴素实现可在 HBM 里物化长度 S 的 S×S logits 和概率矩阵。</p></section><section><h3>在线归一化</h3><p>在线更新的关键在于维护同一个数值刻度。 每个 query 行在处理 KV block 时维护最大值 m、指数和 ℓ、加权值和 u。遇到更大的 m 时，旧的 ℓ 和 u 同步重缩放，最后取 u/ℓ。</p></section><section><h3>计算和 IO</h3><p>算术工作量和显存搬运量是两个独立指标。 分块精确 Attention 保持完整 score 计算的二次复杂度。它减少 HBM 中间张量，在反向使用 softmax 统计量并重算部分值，换取显存与流量收益。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>忘记同步缩放分子和分母，会让不同块的结果无法正确合并。</li><li>把 IO 优化理解成线性复杂度，会误判长文本总计算量。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>它会少看一些历史 token 吗？</summary><p>标准 FlashAttention 处理掩码允许的全部位置。它改变数据组织和统计方式，避免把完整中间表写进显存。稀疏或滑窗注意力则改变可见范围，需要另外讨论。</p></details><details><summary>用户会感觉哪里变快？</summary><p>长 prompt 的处理和训练注意力常能获益，幅度取决于序列长度、GPU 和其他算子的占比。产品应测首 token、整体耗时与显存峰值，而不是直接套用论文加速比。</p></details><details><summary>反向为什么常需要重算？</summary><p>前向没有长期保存完整注意力概率，反向可利用保存的输入和归一化统计重建局部结果。它用额外计算换取更少的显存容量和带宽消耗。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>FlashAttention 按块处理完整 dense attention 时，随着 S 增长哪个量仍为二次级别？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 理论计算量中的 QKᵀ 和 PV</label><label><input type="radio" name="quiz-1" value="1"> 持久保存的行级归一化统计量</label><label><input type="radio" name="quiz-1" value="2"> 单个 query 向量长度</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 只缩放 ℓ</label><label><input type="radio" name="quiz-2" value="1"> 用 exp(m_old−m_new) 同时缩放 ℓ 与 u</label><label><input type="radio" name="quiz-2" value="2"> 用 exp(m_new−m_old) 同时缩放</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>两者共享同一 softmax 指数平移基准。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何处理全 mask 的块？</summary><p>对包含有效元素的行持续合并有效分数，全被屏蔽的局部块不贡献统计量。整行都被屏蔽时要显式定义边界行为并验证实现。</p></details><details><summary>FlashAttention 的结果与普通 Attention bitwise 相同吗？</summary><p>数学表达式相同，分块可能改变浮点累加顺序与低精度舍入。用固定输入、mask 和 dtype 进行参考对照。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="../distributed-training/context-parallel-ring.html">Context Parallel 与 Ring Attention</a></li><li><a href="../training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a></li><li><a href="../../algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="../../serving/serving-execution/serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">FlashAttention 原论文</a></li><li><a href="https://arxiv.org/abs/1805.02867" target="_blank" rel="noopener noreferrer">Online Normalizer Calculation for Softmax</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a></div><div><span>下一篇</span><a href="gpu-profile-timeline.html">GPU Profiling 与关键路径</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何处理全 mask 的块？</summary><p>对包含有效元素的行持续合并有效分数，全被屏蔽的局部块不贡献统计量。整行都被屏蔽时要显式定义边界行为并验证实现。</p></details><details><summary>FlashAttention 的结果与普通 Attention bitwise 相同吗？</summary><p>数学表达式相同，分块可能改变浮点累加顺序与低精度舍入。用固定输入、mask 和 dtype 进行参考对照。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="../distributed-training/context-parallel-ring.html">Context Parallel 与 Ring Attention</a></li><li><a href="../training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a></li><li><a href="../../algorithm/01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="../../serving/serving-execution/serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">FlashAttention 原论文</a></li><li><a href="https://arxiv.org/abs/1805.02867" target="_blank" rel="noopener noreferrer">Online Normalizer Calculation for Softmax</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a></div><div><span>下一篇</span><a href="gpu-profile-timeline.html">GPU Profiling 与关键路径</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const scores = [3, 1, 2, -1, 5, 0, 2, 4 + p.bump];
 const values = [1, 0, 2, 3, -1, 4, 5, 3];
 let m = -Infinity, l = 0, u = 0;
@@ -114,8 +121,6 @@ return {
   table:{headers:["本块分数", "当前最大值 m", "指数和 ℓ", "当前归一化输出"], rows},
   note:"数组大小对比只展示指定的中间量。Q/K/V、输出、block 缓冲及反向工作区另计。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

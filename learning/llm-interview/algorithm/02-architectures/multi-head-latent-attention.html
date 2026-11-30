@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="按潜变量和解耦位置分支分别计算缓存。">
-  <title>MLA 与低秩 KV 压缩 · 大模型面试实验室</title>
+  <meta name="description" content="历史笔记能先压缩，再按需要展开吗？ MLA 用较短潜向量表示历史内容，并将位置路径单独处理。">
+  <title>MLA 与低秩 KV 压缩 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p2">P2</span> 延伸专题</div>
-      <h1>MLA 与低秩 KV 压缩</h1>
-      <p>按潜变量和解耦位置分支分别计算缓存。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 16 分钟</p>
+      <h1>MLA 与低秩 KV 压缩</h1><p class="lead">历史笔记能先压缩，再按需要展开吗？ MLA 用较短潜向量表示历史内容，并将位置路径单独处理。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>历史笔记能先压缩，再按需要展开吗？</h2><p>一份长会议记录可以压成一张提要，读者需要某个角度时，再把提要变换成对应视角。MLA 采用类似想法，将每个 token 的部分键和值共同压进较短的潜向量，并保留单独的位置键。在满足线性变换条件时，查询变换和内容投影还能吸收到其他乘法里，从而直接读压缩笔记。实际实现需要专门配合的内核。</p>
+      <div class="everyday-example"><p>把每 token 的 8 组、每组 128 维 K 和 V 共 2,048 个数，改为 512 维内容 latent 加 64 维位置键。在每元素 2 字节的教学配置中，缓存从 4,096 字节变为 1,152 字节。实际维度请以模型报告为准。</p></div>
+      <p class="takeaway">MLA 用较短潜向量表示历史内容，并将位置路径单独处理。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>历史笔记能先压缩，再按需要展开吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>写入紧凑提要</strong><span>每个 token 先保存较短的 latent，把内容 K、V 的冗余压进共享表示。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>单独保存位置</strong><span>位置相关的键走独立路径，避免旋转位置操作破坏内容分支的线性吸收。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>直接读取提要</strong><span>利用线性代数交换乘法顺序，尽量减少将所有历史键值完整展开的成本。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>写入紧凑提要</h3><p>Multi-head Latent Attention 将 token 的内容 KV 压缩为共享 latent c。内容 K/V 是 latent 经各 head 线性变换的结果，另保留解耦 RoPE 的 key 向量。 MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></div><div class="step-detail" id="visual-detail-1"><h3>单独保存位置</h3><p>内容分数 qᵀW_Kc = (W_Kᵀq)ᵀc，可预先变换 query。加权 value 的线性映射与求和可交换。解耦 RoPE 将位置相关路径与上述内容低秩投影区分开。 MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></div><div class="step-detail" id="visual-detail-2"><h3>直接读取提要</h3><p>紧凑缓存随序列长度线性增长。若内核先展开 K/V，实际中间带宽与工作区会变化，性能还取决于潜维、并行、批量与选用的 kernel。 MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{MLA}}=(d_c+d_r)b,\qquad q^{\mathsf T}W_Kc=(W_K^{\mathsf T}q)^{\mathsf T}c">B_{\mathrm{MLA}}=(d_c+d_r)b,\qquad q^{\mathsf T}W_Kc=(W_K^{\mathsf T}q)^{\mathsf T}c</div></div>
+          <dl class="symbol-list"><div><dt>d_c</dt><dd>内容潜向量维度</dd></div><div><dt>d_r</dt><dd>解耦位置键维度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>q</dt><dd>查询向量</dd></div><div><dt>W_K</dt><dd>从潜向量生成内容键的线性变换</dd></div><div><dt>c</dt><dd>内容潜向量</dd></div></dl><p>MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>普通 KV 共 2×8×128=2,048 个数。</li><li>压缩缓存为 512+64=576 个数。</li><li>BF16 下每 token 为 576×2=1,152 字节。</li></ol><p class="worked-conclusion">MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 head dim=128、相同缓存 dtype。比较按紧凑布局缓存的 MLA 与不同分组数的 MHA/GQA。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>把每 token 的 8 组、每组 128 维 K 和 V 共 2,048 个数，改为 512 维内容 latent 加 64 维位置键。在每元素 2 字节的教学配置中，缓存从 4,096 字节变为 1,152 字节。实际维度请以模型报告为准。 固定 head dim=128、相同缓存 dtype。比较按紧凑布局缓存的 MLA 与不同分组数的 MHA/GQA。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">内容 latent 维度</label><output for="control-0" data-unit="" aria-hidden="true">512</output></div>
             <input id="control-0" name="latent" type="range" min="128" max="1024" step="64" value="512">
@@ -53,21 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">上下文长度</label><output for="control-3" data-unit="" aria-hidden="true">8192</output></div>
             <input id="control-3" name="tokens" type="range" min="1024" max="32768" step="1024" value="8192">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把参照切成 1 个 KV head，检查同一组 MLA 参数是否仍更小。</li><li>找一组较小 latent，确认额外位置缓存占比如何变化。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>把参照切成 1 个 KV head，检查同一组 MLA 参数是否仍更小。</li><li>找一组较小 latent，确认额外位置缓存占比如何变化。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>缓存对象</h3><p>Multi-head Latent Attention 将 token 的内容 KV 压缩为共享 latent c。内容 K/V 是 latent 经各 head 线性变换的结果，另保留解耦 RoPE 的 key 向量。</p></div><div><h3>线性吸收</h3><p>内容分数 qᵀW_Kc = (W_Kᵀq)ᵀc，可预先变换 query。加权 value 的线性映射与求和可交换。解耦 RoPE 将位置相关路径与上述内容低秩投影区分开。</p></div><div><h3>部署成本</h3><p>紧凑缓存随序列长度线性增长。若内核先展开 K/V，实际中间带宽与工作区会变化，性能还取决于潜维、并行、批量与选用的 kernel。</p></div></div><pre class="formula" aria-label="计算公式">MLA cache/token/layer = (d_latent + d_rope) × bytes
-GQA cache/token/layer = 2 H_KV dₕ × bytes</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>写入紧凑提要</h3><p>每个 token 先保存较短的 latent，把内容 K、V 的冗余压进共享表示。 Multi-head Latent Attention 将 token 的内容 KV 压缩为共享 latent c。内容 K/V 是 latent 经各 head 线性变换的结果，另保留解耦 RoPE 的 key 向量。</p></section><section><h3>单独保存位置</h3><p>位置相关的键走独立路径，避免旋转位置操作破坏内容分支的线性吸收。 内容分数 qᵀW_Kc = (W_Kᵀq)ᵀc，可预先变换 query。加权 value 的线性映射与求和可交换。解耦 RoPE 将位置相关路径与上述内容低秩投影区分开。</p></section><section><h3>直接读取提要</h3><p>利用线性代数交换乘法顺序，尽量减少将所有历史键值完整展开的成本。 紧凑缓存随序列长度线性增长。若内核先展开 K/V，实际中间带宽与工作区会变化，性能还取决于潜维、并行、批量与选用的 kernel。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把内容 latent 当成人类摘要，会误解压缩的对象。</li><li>缓存中间展开工作区可能抵消一部分逻辑缓存优势。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>低秩压缩是在推理时临时压缩文本吗？</summary><p>压缩发生在模型内部的数字表示中，相关矩阵在训练时学习。它不会生成一段人类可读摘要，也无法任意套到已经按普通 MHA 训练的权重上而保持完全一致。</p></details><details><summary>产品怎样判断 MLA 值不值得？</summary><p>用真实长输入与并发分布测显存、首 token 时间和生成速度，再同时检查任务效果。短输入时其他计算可能占主导，单看缓存字节比例不足以判断整体收益。</p></details><details><summary>为什么把 RoPE 路径单独处理？</summary><p>位置旋转依赖 token 的位置。如果把位置相关操作直接夹在内容低秩变换中，部分矩阵吸收不再容易成立。解耦路径让内容压缩与相对位置表达各自遵循可实现的计算形式。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>MLA 按紧凑布局一般持久缓存哪些向量？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> latent 与解耦位置 key</label><label><input type="radio" name="quiz-1" value="1"> 所有历史 query</label><label><input type="radio" name="quiz-1" value="2"> 所有展开后的 content K、V</label></div>
@@ -79,26 +90,19 @@ GQA cache/token/layer = 2 H_KV dₕ × bytes</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 约 4</label><label><input type="radio" name="quiz-2" value="1"> 约 2</label><label><input type="radio" name="quiz-2" value="2"> 约 1</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>latent 仍是每个 token 独立缓存，整体随序列长度增长。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么普通 RoPE 路径可能妨碍矩阵吸收？</summary><p>如果 K 的内容投影后直接乘位置相关 R(n)，qᵀR(n)W_K 的左侧随历史位置 n 变化。解耦位置分支后，内容项可用位置无关的吸收矩阵。</p></details><details><summary>GQA 与 MLA 如何挑选？</summary><p>先对齐质量、训练成本和上下文长度，再按缓存维数、真实 HBM 读取、内核可用性与 GPU 分片测 TTFT、TPOT 和吞吐。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></li><li><a href="../01-transformer/rope-position.html">RoPE 与相对位置</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 技术报告</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></div><div><span>下一篇</span><a href="scaling-law.html">Scaling Law 与计算预算</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么普通 RoPE 路径可能妨碍矩阵吸收？</summary><p>如果 K 的内容投影后直接乘位置相关 R(n)，qᵀR(n)W_K 的左侧随历史位置 n 变化。解耦位置分支后，内容项可用位置无关的吸收矩阵。 MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></details><details><summary>GQA 与 MLA 如何挑选？</summary><p>先对齐质量、训练成本和上下文长度，再按缓存维数、真实 HBM 读取、内核可用性与 GPU 分片测 TTFT、TPOT 和吞吐。 MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></li><li><a href="../01-transformer/rope-position.html">RoPE 与相对位置</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 技术报告</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></div><div><span>下一篇</span><a href="scaling-law.html">Scaling Law 与计算预算</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const kv=Number(p.heads), layers=32, b=2;
 const configs=[["MLA",p.latent+p.rope],["MHA/GQA/MQA 参照",2*kv*128]];
 return {metrics: [["MLA 每层每 token 元素",p.latent+p.rope],["参照缓存 / MLA",fmt(configs[1][1]/configs[0][1], 2)+"×"]],
   table:{headers:["布局","每层每 token 字节","单请求全部层（MiB）"],
     rows:configs.map(([label,d])=>[label,d*b,fmt(d*b*layers*p.tokens/2**20,2)])},
   note:"按 32 层 BF16 估算，只计持久缓存，共享位置 key 按一个向量计。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

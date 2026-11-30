@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="控制候选相关性与验证器误判，比较候选存在正确解和实际选中正确解的概率。">
-  <title>推理时计算与 Best-of-N 验证 · 大模型面试实验室</title>
+  <meta name="description" content="多想几份答案，怎样把额外计算变成正确率？ 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。">
+  <title>推理时计算与 Best-of-N 验证 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-06-decoding">解码与推理时计算</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-06-decoding">解码与推理时计算</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>推理时计算与 Best-of-N 验证</h1>
-      <p>控制候选相关性与验证器误判，比较候选存在正确解和实际选中正确解的概率。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>推理时计算与 Best-of-N 验证</h1><p class="lead">多想几份答案，怎样把额外计算变成正确率？ 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>多想几份答案，怎样把额外计算变成正确率？</h2><p>考试前写出多种解法确实可能找到一条好路线，前提是能认出哪条正确。Best-of-N 生成多份回答，再交给测试器或评分器选择。候选质量、错误相关性和验证器误判共同决定收益。如果大家都沿着同一个错误假设作答，多采样帮助很小，评分器偏好错误还可能让选择变差。</p>
+      <div class="everyday-example"><p>单次成功率为 0.4，若四次独立，至少一条成功的概率约为 1−0.6⁴=87%。这只是理想候选上界。若验证器看不出正确答案，真正交付的准确率会低于这个数。下面分别调共同难度和验证器的识别能力。</p></div>
+      <p class="takeaway">增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>多想几份答案，怎样把额外计算变成正确率的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>生成多条路径</strong><span>在相同提示和预算下采样多份候选，记录任务和候选的差异。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>验证候选结果</strong><span>使用代码测试、答案规则或独立评分器，识别正确与错误候选。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>交付并算成本</strong><span>选择最终回答，计算真实成功率、token 数和用户等待时间。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>生成多条路径</h3><p>推理时可增加并行候选、单条推理长度、验证或搜索预算。按同一题集和 FLOPs、token 或延迟预算比较，按难度分桶看收益。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></div><div class="step-detail" id="visual-detail-1"><h3>验证候选结果</h3><p>候选往往共享提示、能力盲区和常见误解。用边际单样本通过率代入独立公式可能高估 oracle 覆盖。选择器还会受到假阳性、假阴性和长度偏差影响。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></div><div class="step-detail" id="visual-detail-2"><h3>交付并算成本</h3><p>候选层报告有正确解的比例，部署层报告选择后准确率。两者的差可用于定位生成不足、verifier 误判与候选重复。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{oracle}}=1-(1-p)^N,\qquad P_{\mathrm{selected}}\le P_{\mathrm{oracle}}">P_{\mathrm{oracle}}=1-(1-p)^N,\qquad P_{\mathrm{selected}}\le P_{\mathrm{oracle}}</div></div>
+          <dl class="symbol-list"><div><dt>p</dt><dd>独立同分布假设下单候选成功率</dd></div><div><dt>N</dt><dd>候选数</dd></div><div><dt>P_oracle</dt><dd>完美选择器能实现的集合成功率</dd></div><div><dt>P_selected</dt><dd>实际选择器选中正确答案的概率</dd></div></dl><p>增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式给出相应假设下的参照，实际选择器的上限由真实候选集合的正确解覆盖率决定，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>单次成功率 p=0.4，失败率为 0.6。</li><li>独立四次都失败的概率为 0.6⁴=0.1296。</li><li>完美选择器上界为 1−0.1296=0.8704。</li></ol><p class="worked-conclusion">增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式给出相应假设下的参照，实际选择器的上限由真实候选集合的正确解覆盖率决定，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>等量的两类题分别有 35%±偏移的单样本通过率。同题候选共享题型，在该题型下独立。模拟二元验证器优先选标记通过的候选，同分时随机选。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>单次成功率为 0.4，若四次独立，至少一条成功的概率约为 1−0.6⁴=87%。这只是理想候选上界。若验证器看不出正确答案，真正交付的准确率会低于这个数。下面分别调共同难度和验证器的识别能力。 等量的两类题分别有 35%±偏移的单样本通过率。同题候选共享题型，在该题型下独立。模拟二元验证器优先选标记通过的候选，同分时随机选。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">生成候选 N</label><output for="control-0" data-unit="" aria-hidden="true">8</output></div>
             <input id="control-0" name="samples" type="range" min="1" max="40" step="1" value="8">
@@ -53,22 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">错误候选误过验证</label><output for="control-3" data-unit="%" aria-hidden="true">20 %</output></div>
             <input id="control-3" name="fpr" type="range" min="0" max="100" step="5" value="20">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把偏移从 0 拉到 35 个百分点，观察独立基线何时高估 oracle。</li><li>设 TPR=100%、FPR=0%，检查 verifier 曲线与 oracle 是否重合。</li><li>设 TPR=FPR，再增大 N，对比 oracle 和最终准确率。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>把偏移从 0 拉到 35 个百分点，观察独立基线何时高估 oracle。</li><li>设 TPR=100%、FPR=0%，检查 verifier 曲线与 oracle 是否重合。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>分配计算</h3><p>推理时可增加并行候选、单条推理长度、验证或搜索预算。按同一题集和 FLOPs、token 或延迟预算比较，按难度分桶看收益。</p></div><div><h3>噪声与多样性</h3><p>候选往往共享提示、能力盲区和常见误解。用边际单样本通过率代入独立公式可能高估 oracle 覆盖。选择器还会受到假阳性、假阴性和长度偏差影响。</p></div><div><h3>两层评估</h3><p>候选层报告有正确解的比例，部署层报告选择后准确率。两者的差可用于定位生成不足、verifier 误判与候选重复。</p></div></div><pre class="formula" aria-label="计算公式">给定题型通过率 p，oracle_N = 1 − (1 − p)ᴺ
-q = p·TPR + (1−p)·FPR
-命中选择 = [1−(1−q)ᴺ]·P(正确|标记通过) + (1−q)ᴺ·P(正确|未标记)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>生成多条路径</h3><p>在相同提示和预算下采样多份候选，记录任务和候选的差异。 推理时可增加并行候选、单条推理长度、验证或搜索预算。按同一题集和 FLOPs、token 或延迟预算比较，按难度分桶看收益。</p></section><section><h3>验证候选结果</h3><p>使用代码测试、答案规则或独立评分器，识别正确与错误候选。 候选往往共享提示、能力盲区和常见误解。用边际单样本通过率代入独立公式可能高估 oracle 覆盖。选择器还会受到假阳性、假阴性和长度偏差影响。</p></section><section><h3>交付并算成本</h3><p>选择最终回答，计算真实成功率、token 数和用户等待时间。 候选层报告有正确解的比例，部署层报告选择后准确率。两者的差可用于定位生成不足、verifier 误判与候选重复。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把候选存在正确解的上界写成最终交付成功率。</li><li>候选高度相关时仍套独立采样收益公式。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>让同一模型再检查一遍就够了吗？</summary><p>自检可能发现部分错误，也可能重复原有假设。可以用可执行测试、不同证据或人工抽检评估验证能力，不能只因回答更自信就视为正确。</p></details><details><summary>什么时候值得开多采样？</summary><p>高价值、可验证且允许额外延迟的任务更容易体现收益。需要比较每成功任务成本与最终成功率，简单问题可能一次回答已足够，难题也可能多次都失败。</p></details><details><summary>怎样衡量验证器的贡献？</summary><p>分别统计正确候选是否出现、出现后是否被选中，以及错误候选被误判为正确的比例。按题目级别切分，防止把同一道题的多条候选当成独立用户请求。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>验证器对正确与错误候选给出同样的通过率，增加 N 的预期选择收益如何？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 一定达到 oracle 覆盖</label><label><input type="radio" name="quiz-1" value="1"> 期望准确率仍等于单样本水平</label><label><input type="radio" name="quiz-1" value="2"> 近似翻倍</label></div>
@@ -80,18 +90,13 @@ q = p·TPR + (1−p)·FPR
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 常高估候选含正确解的概率</label><label><input type="radio" name="quiz-2" value="1"> 只改变 VRAM</label><label><input type="radio" name="quiz-2" value="2"> 总是低估候选覆盖</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>正相关使多次失败更可能集中发生，按总体边际通过率做独立组合会过于乐观。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>怎样判断该继续增加候选还是优化 verifier？</summary><p>同预算对比实际准确率和 oracle 覆盖率。如果候选层在增长但选择曲线平坦，优先评估验证器分桶中的误判与校准。</p></details><details><summary>什么时候分配给逐步修订更划算？</summary><p>在题目可获得可靠的中间反馈、适度修订能纠正常见误解时评估。与独立采样用相同总 token 或 FLOPs，并对照延迟和反馈噪声。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="decoding-sampling.html">Temperature、Top-k 与 Top-p</a></li><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="../04-posttraining/grpo.html">GRPO 与可验证奖励</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a></li><li><a href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener noreferrer">Scaling LLM Test-Time Compute Optimally</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="decoding-sampling.html">Temperature、Top-k 与 Top-p</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样判断该继续增加候选还是优化 verifier？</summary><p>同预算对比实际准确率和 oracle 覆盖率。如果候选层在增长但选择曲线平坦，优先评估验证器分桶中的误判与校准。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></details><details><summary>什么时候分配给逐步修订更划算？</summary><p>在题目可获得可靠的中间反馈、适度修订能纠正常见误解时评估。与独立采样用相同总 token 或 FLOPs，并对照延迟和反馈噪声。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="decoding-sampling.html">Temperature、Top-k 与 Top-p</a></li><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="../04-posttraining/grpo.html">GRPO 与可验证奖励</a></li><li><a href="../../agents/agent-control/agent-budget-stop.html">预算与停止 · 下一轮还值得做吗</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a></li><li><a href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener noreferrer">Scaling LLM Test-Time Compute Optimally</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="decoding-sampling.html">Temperature、Top-k 与 Top-p</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const gap=p.gap/100, truePositive=p.tpr/100, falsePositive=p.fpr/100;
 const classRates=[0.35+gap,0.35-gap];
 const oracle=(r,n)=>1-(1-r)**n;
@@ -108,8 +113,6 @@ return {metrics:[["当前 N 的选中正确率",percent(avg(selected,p.samples))
   table:{headers:["N","独立基线（忽略题型）","真实 oracle 覆盖","经验证器选中正确"],
     rows:budgets.map(n=>[n,percent(oracle(0.35,n)),percent(avg(oracle,n)),percent(avg(selected,n))])},
   note:"共享题型产生边际相关性。题型比例和各题型通过率为模拟参数，用它们隔离采样相关性和验证器误判的影响。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="查看多轮会话中哪些目标 token 产生监督。">
-  <title>SFT、Chat Template 与 Loss Mask · 大模型面试实验室</title>
+  <meta name="description" content="给模型看聊天记录，怎样教它只学会回答？ SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。">
+  <title>SFT、Chat Template 与 Loss Mask · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-04-posttraining">后训练与对齐</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>SFT、Chat Template 与 Loss Mask</h1>
-      <p>查看多轮会话中哪些目标 token 产生监督。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 12 分钟</p>
+      <h1>SFT、Chat Template 与 Loss Mask</h1><p class="lead">给模型看聊天记录，怎样教它只学会回答？ SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>给模型看聊天记录，怎样教它只学会回答？</h2><p>给新客服看优秀对话时，我们希望它学习如何回答用户，而不是把用户的问题也当作自己该说的话。监督微调 SFT 将对话序列化为带角色和结束符的 token，再指定哪些位置参与预测损失。助手看到用户上下文后学习目标回答，训练过程仍是预测下一个 token，只是数据与监督位置经过了精心安排。</p>
+      <div class="everyday-example"><p>一段对话含 8 个用户 token 和 12 个助手 token。若只监督助手，损失分母就是 12。用户部分仍参与上下文计算，但自己的标签被忽略。下面改变监督范围，观察样本权重和有效 token 数怎样变化。</p></div>
+      <p class="takeaway">SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>给模型看聊天记录，怎样教它只学会回答的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>写成角色对话</strong><span>把用户和助手文本用训练模型认可的角色与结束标记连接起来。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>标出学习范围</strong><span>保留助手回答标签，忽略用户、padding 或其他不希望监督的位置。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>核对线上模板</strong><span>用相同角色结构发起生成，检查结束符、工具回复和多轮边界。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>写成角色对话</h3><p>角色标记、消息结束符、是否追加答复起始标记要与训练/部署约定一致。先处理序列拼接与边界，再对目标位置生成标签。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></div><div class="step-detail" id="visual-detail-1"><h3>标出学习范围</h3><p>assistant-only 常屏蔽 system 与 user 目标，assistant 内容及哪些控制符参与由模板策略决定。被屏蔽 token 通常仍可作为上下文，loss mask 决定监督范围，attention mask 决定可见范围。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></div><div class="step-detail" id="visual-detail-2"><h3>核对线上模板</h3><p>所有有效目标的 NLL 相加后除以有监督 token 数。跨 DP/累积时先确认框架的归约规则，防止不同长度样本或 rank 被赋予非预期权重。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathcal L_{\mathrm{SFT}}=-\frac{\sum_t m_t\log p_\theta(x_t\mid x_{&lt;t})}{\sum_t m_t}">\mathcal L_{\mathrm{SFT}}=-\frac{\sum_t m_t\log p_\theta(x_t\mid x_{&lt;t})}{\sum_t m_t}</div></div>
+          <dl class="symbol-list"><div><dt>mₜ</dt><dd>该目标位置是否计入损失，取 0 或 1</dd></div><div><dt>xₜ</dt><dd>目标 token</dd></div><div><dt>pθ</dt><dd>模型条件概率</dd></div></dl><p>SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>用户 8 token，助手 12 token。</li><li>用户标签掩码设 0，助手设 1。</li><li>损失在 12 个有效目标位置上平均。</li></ol><p class="worked-conclusion">SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定一段 12 位置的教学会话和每个目标的 NLL。控制 assistant-only、最后答复与结束标记策略。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一段对话含 8 个用户 token 和 12 个助手 token。若只监督助手，损失分母就是 12。用户部分仍参与上下文计算，但自己的标签被忽略。下面改变监督范围，观察样本权重和有效 token 数怎样变化。 固定一段 12 位置的教学会话和每个目标的 NLL。控制 assistant-only、最后答复与结束标记策略。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">训练目标</label></div>
             <select id="control-0" name="policy"><option value="full">整串</option><option value="all-assistant" selected>所有 assistant 答复</option><option value="last">仅最后答复</option></select>
@@ -45,21 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">纳入消息结束符</label></div>
             <select id="control-1" name="eos"><option value="yes" selected>纳入</option><option value="no">屏蔽</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把所有 assistant 改成仅最后答复，找出被改动的目标。</li><li>切换是否监督结束标记，查看分母与 loss 的同步变化。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>把所有 assistant 改成仅最后答复，找出被改动的目标。</li><li>切换是否监督结束标记，查看分母与 loss 的同步变化。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>模板协议</h3><p>角色标记、消息结束符、是否追加答复起始标记要与训练/部署约定一致。先处理序列拼接与边界，再对目标位置生成标签。</p></div><div><h3>只监督答复</h3><p>assistant-only 常屏蔽 system 与 user 目标，assistant 内容及哪些控制符参与由模板策略决定。被屏蔽 token 通常仍可作为上下文，loss mask 决定监督范围，attention mask 决定可见范围。</p></div><div><h3>损失分母</h3><p>所有有效目标的 NLL 相加后除以有监督 token 数。跨 DP/累积时先确认框架的归约规则，防止不同长度样本或 rank 被赋予非预期权重。</p></div></div><pre class="formula" aria-label="计算公式">mₜ = 1 当目标 xₜ 属于被监督的区域
-L = Σₜ mₜ (−log p(xₜ | x₍&lt;t₎)) / Σₜ mₜ</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>写成角色对话</h3><p>把用户和助手文本用训练模型认可的角色与结束标记连接起来。 角色标记、消息结束符、是否追加答复起始标记要与训练/部署约定一致。先处理序列拼接与边界，再对目标位置生成标签。</p></section><section><h3>标出学习范围</h3><p>保留助手回答标签，忽略用户、padding 或其他不希望监督的位置。 assistant-only 常屏蔽 system 与 user 目标，assistant 内容及哪些控制符参与由模板策略决定。被屏蔽 token 通常仍可作为上下文，loss mask 决定监督范围，attention mask 决定可见范围。</p></section><section><h3>核对线上模板</h3><p>用相同角色结构发起生成，检查结束符、工具回复和多轮边界。 所有有效目标的 NLL 相加后除以有监督 token 数。跨 DP/累积时先确认框架的归约规则，防止不同长度样本或 rank 被赋予非预期权重。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>输入和标签未错开一位会训练成错误目标。</li><li>训练与推理的角色模板不同会造成明显分布漂移。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>用户 token 不算损失，它还会被模型看到吗？</summary><p>通常会作为可见上下文参与注意力计算。标签 mask 只决定哪些预测产生训练损失，是否能看到某段输入还要看注意力 mask，两者不能混用。</p></details><details><summary>有几百条优秀回答就能让模型学会新知识吗？</summary><p>少量高质量样本常能帮助格式和行为适配。大量可靠知识、复杂推理或知识更新还需要合适数据与评测，样本量应按目标能力和独立验证结果决定。</p></details><details><summary>如何确认 loss mask 没错位？</summary><p>把几条样本解码显示，并逐 token 打印输入、目标、角色和掩码。检查 next-token 的一位偏移、助手结束符是否监督，以及多轮中旧回答的策略。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>user token 的 loss mask 为 0，它能给 assistant 提供上下文吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 不可以</label><label><input type="radio" name="quiz-1" value="1"> 可以，取决于 attention mask</label><label><input type="radio" name="quiz-1" value="2"> 仅在没有 EOS 时</label></div>
@@ -71,18 +82,13 @@ L = Σₜ mₜ (−log p(xₜ | x₍&lt;t₎)) / Σₜ mₜ</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 前一位置</label><label><input type="radio" name="quiz-2" value="1"> 后一位置</label><label><input type="radio" name="quiz-2" value="2"> 同一位置</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>自回归语言建模使用前缀预测下一个 token。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何排查 SFT 后答复不停止？</summary><p>核对训练目标中 EOS 或消息结束符是否有效，再查 chat template、控制 token ID、推理 stop 条件和截断策略。</p></details><details><summary>多个微批有 8、32 个监督 token，怎样实现 token 平均？</summary><p>分别累积 NLL 总和与有效 token 数，最终按有效 token 总数归一，并消除框架默认的逐步平均或 DDP 缩放造成的差异。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="../03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="lora.html">LoRA 与低秩参数高效微调</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 的监督微调流程</a></li><li><a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener noreferrer">Hugging Face TRL 的 SFTTrainer</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a></div><div><span>下一篇</span><a href="lora.html">LoRA 与低秩参数高效微调</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何排查 SFT 后答复不停止？</summary><p>核对训练目标中 EOS 或消息结束符是否有效，再查 chat template、控制 token ID、推理 stop 条件和截断策略。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></details><details><summary>多个微批有 8、32 个监督 token，怎样实现 token 平均？</summary><p>分别累积 NLL 总和与有效 token 数，最终按有效 token 总数归一，并消除框架默认的逐步平均或 DDP 缩放造成的差异。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="../03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="lora.html">LoRA 与低秩参数高效微调</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 的监督微调流程</a></li><li><a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener noreferrer">Hugging Face TRL 的 SFTTrainer</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a></div><div><span>下一篇</span><a href="lora.html">LoRA 与低秩参数高效微调</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const tokens=[
   ["<sys>","system",0.5],["简洁","system",0.9],["<user>","user",0.45],["2+2?","user",1.5],
   ["<assistant>","header",0.4],["4","first",0.65],["<end>","first",0.2],
@@ -102,8 +108,6 @@ const rows=tokens.map(([term,role,nll],i)=>{
 return {metrics:[["监督目标数",count],["监督 NLL 总和",fmt(sum,3)],["token 平均 NLL",fmt(sum/count,3)]],
   table:{headers:["目标位置","教学 token","角色/段","候选 NLL（nats）","loss mask"],rows},
   note:"表中目标 t 由位置 t−1 的 logits 预测，位置 0 未设置更前面的 BOS。assistant-only 模式这里屏蔽答复起始符。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="对照 AllReduce、ReduceScatter、AllGather 和 AllToAll 的列表布局与流量。">
-  <title>NCCL Collective 与 Ring 估算 · 大模型面试实验室</title>
+  <meta name="description" content="集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。">
+  <title>NCCL Collective 与 Ring 估算 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-distributed-training">分布式训练</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-distributed-training">分布式训练</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>NCCL Collective 与 Ring 估算</h1>
-      <p>对照 AllReduce、ReduceScatter、AllGather 和 AllToAll 的列表布局与流量。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>NCCL Collective 与 Ring 估算</h1><p class="lead">集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解求和与数组切片 · 知道不同 GPU 可以相互发送张量</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>“大家汇总数据”到底有几种不同做法？</h2><p>四个小组都有成绩表。若每组最后都要完整总分，用 AllReduce。若每组只负责总分表的一段，可以用 ReduceScatter。若每组各有完整表的一段，希望所有组拼出整张表，用 AllGather。若每组要把不同部分分别送给不同组，用 AllToAll。这些集合通信的区别在于输入输出应在哪里，先理解语义，才知道通信算法有没有做对。</p>
+      <div class="everyday-example"><p>两张卡分别持有 [1,2] 和 [3,4]。AllReduce 求和后，两张卡都得到 [4,6]。ReduceScatter 后，一张卡只留 [4]，另一张只留 [6]。后者用更少的结果副本配合参数或优化器分片。</p></div>
+      <p class="takeaway">集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>相同数据汇总后的三种布局</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>完整复制</strong><span>AllReduce 后每张卡拿到同样的完整归约结果。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>归约后分片</strong><span>ReduceScatter 求和后每张卡只拿结果的一段，减少重复驻留。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>按目的地分发</strong><span>AllToAll 把每张卡的不同片段分别送到对应目标卡。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>完整复制</h3><p>例如两卡的 [1,2] 与 [3,4] 求和，两边都得到 [4,6]。数据并行梯度同步常需要这种语义，所有副本才能做相同更新。</p></div><div class="step-detail" id="visual-detail-1"><h3>归约后分片</h3><p>示例两边分别得到 [4] 和 [6]。再执行一次 AllGather 可把各段拼回完整结果。ring AllReduce 可以按这两部分理解，但实际实现有多种算法。</p></div><div class="step-detail" id="visual-detail-2"><h3>按目的地分发</h3><p>专家并行中，token 的目标专家可能位于不同 GPU。它需要分发和收回，消息大小还会随路由改变，平均带宽无法反映所有热点。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q_{\mathrm{ring}}=2\frac{P-1}{P}Q,\qquad T\approx2(P-1)\alpha+\frac{Q_{\mathrm{ring}}}{B}">Q_{\mathrm{ring}}=2\frac{P-1}{P}Q,\qquad T\approx2(P-1)\alpha+\frac{Q_{\mathrm{ring}}}{B}</div></div>
+          <dl class="symbol-list"><div><dt>P</dt><dd>参与 ring AllReduce 的 rank 数</dd></div><div><dt>Q</dt><dd>每个 rank 的输入张量字节数</dd></div><div><dt>Qring</dt><dd>每个 rank 在理想 ring 中发送的字节数</dd></div><div><dt>α</dt><dd>每轮通信的近似启动延迟</dd></div><div><dt>B</dt><dd>有效链路带宽，单位字节每秒</dd></div><div><dt>T</dt><dd>简化通信耗时</dd></div></dl><p>ring 把归约和收集各分成 P−1 轮。每轮发一小片，总发送量接近原张量的两倍。小消息更容易被轮数和启动延迟限制，大消息更关注有效带宽。公式假设均匀链路与消息，实际 NCCL 会选择不同协议和算法。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>4 张卡，每卡输入张量 100 MB。</li><li>每卡理想 ring 发送量为 2×3÷4×100=150 MB。</li><li>若有效带宽为 50 GB/s，仅传输项约 3 毫秒，还应加 6 轮启动与其他等待。</li></ol><p class="worked-conclusion">字节数能估数量级，无法单独解释慢 rank、拓扑竞争或协议差异。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>以 Q 为完整张量或每 rank 的 AllToAll 输入总大小，分别估算每 rank 发送字节。不计接收与 self-copy。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>以 Q 为完整张量或每 rank 的 AllToAll 输入总大小，分别估算每 rank 发送字节。不计接收与 self-copy。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">通信组 rank 数</label></div>
             <select id="control-0" name="ranks"><option value="2">2</option><option value="4">4</option><option value="8" selected>8</option><option value="16">16</option><option value="32">32</option></select>
@@ -53,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">每轮启动延迟 α</label><output for="control-3" data-unit="µs" aria-hidden="true">4 µs</output></div>
             <input id="control-3" name="alpha" type="range" min="1" max="20" step="1" value="4">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定 Q，把 P 从 8 调到 16，比较发送量变化和轮数变化。</li><li>把 Q 降到 0.25 MB，分别调 α 和带宽，判断哪一项更敏感。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>固定 Q，把 P 从 8 调到 16，比较发送量变化和轮数变化。</li><li>把 Q 降到 0.25 MB，分别调 α 和带宽，判断哪一项更敏感。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>通信语义</h3><p>AllReduce 给每个 rank 同一个归约结果。ReduceScatter 把归约结果切给各 rank。AllGather 收集各 rank 的分片并复制完整张量。</p></div><div><h3>点对点交换</h3><p>AllToAll 将每个输入缓冲区切片，分别交给不同目标 rank。专家并行 dispatcher 也可能使用动态分片大小或其他 dispatch 实现。</p></div><div><h3>Ring 与 Tree</h3><p>朴素 ring AllReduce 分成 P−1 轮 ReduceScatter 与 P−1 轮 AllGather。实际 NCCL 可使用不同算法和协议。消息形状和拓扑决定实际延迟、带宽和竞争。</p></div></div><pre class="formula" aria-label="计算公式">ring AllReduce 每 rank 发送 = 2(P−1)Q/P，轮数 = 2(P−1)，t≈steps·α + bytes/B</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>通信语义</h3><p>先写清每张卡最终应该拿到什么。 AllReduce 给每个 rank 同一个归约结果。ReduceScatter 把归约结果切给各 rank。AllGather 收集各 rank 的分片并复制完整张量。</p></section><section><h3>点对点交换</h3><p>分发语义与底层传输算法属于两个层次。 AllToAll 将每个输入缓冲区切片，分别交给不同目标 rank。专家并行 dispatcher 也可能使用动态分片大小或其他 dispatch 实现。</p></section><section><h3>Ring 与 Tree</h3><p>ring 模型提供数量级，实际路径要由基准和时间线验证。 朴素 ring AllReduce 分成 P−1 轮 ReduceScatter 与 P−1 轮 AllGather。实际 NCCL 可使用不同算法和协议。消息形状和拓扑决定实际延迟、带宽和竞争。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把发送字节数与收发双向总量混用，会让带宽估算差一倍。</li><li>只看集合通信名称，忽略结果分片布局，会产生错误的后续计算。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>AllGather 与 AllReduce 都让每卡拿完整结果，有何不同？</summary><p>AllGather 拼接各卡已有的分片，不做同位置求和。AllReduce 先对相同位置归约，再给每卡完整结果。张量形状看似接近时也要核对结果语义。</p></details><details><summary>升级网络能加速多少？</summary><p>先确认瓶颈消息的大小和出现频次。大消息受带宽影响较大，短消息可能主要花在启动和同步。把通信尾部占总训练时间的比例一起算入收益。</p></details><details><summary>为什么单项通信基准快，训练仍慢？</summary><p>应用里可能同时有多个通信组、计算和内存拷贝争资源，或某个 rank 晚到。需对齐所有 rank 的开始时刻，并检查实际消息形状和拓扑。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>用两种操作组合成 AllReduce，顺序是什么？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> AllGather 后 Broadcast</label><label><input type="radio" name="quiz-1" value="1"> AllToAll 后 ReduceScatter</label><label><input type="radio" name="quiz-1" value="2"> ReduceScatter 后 AllGather</label></div>
@@ -78,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> AllToAll</label><label><input type="radio" name="quiz-2" value="1"> Broadcast</label><label><input type="radio" name="quiz-2" value="2"> AllReduce</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>每个目标接收每个发送 rank 为它准备的分片。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>8 卡 1 GB AllReduce，为什么算法带宽和总线带宽口径不同？</summary><p>算法带宽是输入张量字节除以时间。nccl-tests 的 AllReduce 总线带宽由算法带宽乘 2(P−1)/P 得出，用数据搬运因子便于比较同类通信。</p></details><details><summary>小消息的 ring 估算主要受什么影响？</summary><p>Q/B 变小时，随 P 线性增长的轮数和启动延迟更显著。可通过 nccl-tests 做消息大小和拓扑的实测曲线。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="expert-parallel-routing.html">Expert Parallel 与 AllToAll</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html" target="_blank" rel="noopener noreferrer">NCCL Collective Operations</a></li><li><a href="https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md" target="_blank" rel="noopener noreferrer">NCCL Tests 性能口径</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></div><div><span>下一篇</span><a href="tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>8 卡 1 GB AllReduce，为什么算法带宽和总线带宽口径不同？</summary><p>算法带宽是输入张量字节除以时间。nccl-tests 的 AllReduce 总线带宽由算法带宽乘 2(P−1)/P 得出，用数据搬运因子便于比较同类通信。</p></details><details><summary>小消息的 ring 估算主要受什么影响？</summary><p>Q/B 变小时，随 P 线性增长的轮数和启动延迟更显著。可通过 nccl-tests 做消息大小和拓扑的实测曲线。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="expert-parallel-routing.html">Expert Parallel 与 AllToAll</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html" target="_blank" rel="noopener noreferrer">NCCL Collective Operations</a></li><li><a href="https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md" target="_blank" rel="noopener noreferrer">NCCL Tests 性能口径</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></div><div><span>下一篇</span><a href="tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const n = Number(p.ranks);
 const one = p.message * (n - 1) / n;
 const ringEstimate = (rounds, volume) => fmt(rounds * p.alpha / 1000 + volume / p.bw, 4);
@@ -102,8 +109,6 @@ return {
     ["均匀 AllToAll", fmt(one), fmt(p.message), "随执行算法而变"]]},
   note:"AllGather 从 Q/P 大小的本地分片开始。表中环模型瓶颈为单方向每 rank 的发送带宽。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

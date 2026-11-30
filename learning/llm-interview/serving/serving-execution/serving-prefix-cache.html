@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="区分请求命中率与 token 命中率，估算可复用的 Prefill 工作。">
-  <title>Prefix Cache 命中、共享与隔离 · 大模型面试实验室</title>
+  <meta name="description" content="前缀缓存通过复用同条件下的历史 KV 减少重复输入处理，命中率要明确分母。">
+  <title>Prefix Cache 命中、共享与隔离 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Prefix Cache 命中、共享与隔离</h1>
-      <p>区分请求命中率与 token 命中率，估算可复用的 Prefill 工作。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>Prefix Cache 命中、共享与隔离</h1><p class="lead">前缀缓存通过复用同条件下的历史 KV 减少重复输入处理，命中率要明确分母。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道相同计算结果可缓存 · 知道因果模型只依赖当前位置之前的输入</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>每次都发同一份长文档，模型能记住已经读过的部分吗？</h2><p>同一模型对完全相同的前缀会得到相同 KV 状态，可以像复用读书笔记一样跳过重复 Prefill。这里的“相同”包括前面的全部上下文，因为某句话的内部状态取决于它之前读过什么。服务通常按完整块建立缓存身份，复用系统提示、公共文档或多轮对话的共同前段。命中能减少计算，但缓存占空间，也要隔离模型版本和租户。</p>
+      <div class="everyday-example"><p>100 个请求都带 2000 token 文档，但只有 60 个真的拥有可复用前缀。若块大小为 16，2000 刚好是完整块，可复用约 120000 token。请求命中率是 60%，token 命中率还取决于各请求总长度。</p></div>
+      <p class="takeaway">前缀缓存通过复用同条件下的历史 KV 减少重复输入处理，命中率要明确分母。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一段共享输入如何转为可复用 KV</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>形成缓存身份</strong><span>把父块身份、当前 token 与影响计算的模型条件一起编码。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>找到完整前缀</strong><span>从开头依次查匹配块，命中的完整前缀直接复用历史状态。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>只读新增部分</strong><span>未命中后续 token 继续 Prefill，再把新完整块纳入缓存。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>形成缓存身份</h3><p>相同片段若前文不同，内部 KV 也可能不同。身份通常还需区分模型版本、适配器与多模态条件，跨租户复用应遵守明确隔离策略。</p></div><div class="step-detail" id="visual-detail-1"><h3>找到完整前缀</h3><p>某些实现只复用完整块，尾部不足一块要重算。最后一个输入位置还可能需要重新计算以得到 logits，细节要核对引擎约定。</p></div><div class="step-detail" id="visual-detail-2"><h3>只读新增部分</h3><p>缓存会在压力下驱逐，路由器索引也可能滞后。请求命中一次不代表后续一定命中，需观察真实可复用 token 和首 token 时间。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="h_{\mathrm{token}}=\frac{N_{\mathrm{reused}}}{N_{\mathrm{prompt}}},\qquad h_{\mathrm{request}}=\frac{N_{\mathrm{hit\ requests}}}{N_{\mathrm{requests}}}">h_{\mathrm{token}}=\frac{N_{\mathrm{reused}}}{N_{\mathrm{prompt}}},\qquad h_{\mathrm{request}}=\frac{N_{\mathrm{hit\ requests}}}{N_{\mathrm{requests}}}</div></div>
+          <dl class="symbol-list"><div><dt>htoken</dt><dd>输入 token 复用比例</dd></div><div><dt>Nreused</dt><dd>实际复用的输入 token 数</dd></div><div><dt>Nprompt</dt><dd>所有请求的输入 token 总数</dd></div><div><dt>hrequest</dt><dd>请求命中率</dd></div><div><dt>Nhit requests</dt><dd>至少命中部分可复用前缀的请求数</dd></div><div><dt>Nrequests</dt><dd>请求总数</dd></div></dl><p>请求命中率只问一条请求是否命中，token 命中率反映到底省下多少输入计算。长短请求混合时，两者可能差很多。公式要使用同一时间窗的真实命中结果，别把预计缓存存在当成已经复用。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>10 个请求中 9 个短请求各复用 10 token，1 个长请求 10000 token 完全未命中。</li><li>请求命中率是 9÷10=90%。</li><li>总共仅复用 90 token，若总输入 10100 token，token 命中率约 0.89%。</li></ol><p class="worked-conclusion">高请求命中率未必省下大部分计算，产品和工程应一起看 token 复用与实际延迟。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 100 个 2048-token 请求和 16-token 块。假设复用完整块，至少留最后一个 token 求 logits。调节重复请求数、共同前缀和缓存实际可用比例。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 100 个 2048-token 请求和 16-token 块。假设复用完整块，至少留最后一个 token 求 logits。调节重复请求数、共同前缀和缓存实际可用比例。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">可复用同一前缀的请求</label><output for="control-0" data-unit="请求" aria-hidden="true">70 请求</output></div>
             <input id="control-0" name="hot" type="range" min="0" max="100" step="1" value="70">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">命中候选中的缓存可用率</label><output for="control-2" data-unit="%" aria-hidden="true">80 %</output></div>
             <input id="control-2" name="warm" type="range" min="0" max="100" step="1" value="80">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把共同前缀从 31 改为 32，找出完整块边界。</li><li>把共同前缀调短，解释为什么高请求命中率可能只节省少量工作。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把共同前缀从 31 改为 32，找出完整块边界。</li><li>把共同前缀调短，解释为什么高请求命中率可能只节省少量工作。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>什么可复用</h3><p>同模型配置下，因果模型的某个位置只依赖它的前缀。块哈希可以绑定父块、当前位置对应的 token、适配器等影响计算的额外身份。中间一段字符串相同并不足以复用。</p></div><div><h3>统计口径</h3><p>请求命中率以请求数为分母，可复用 token 比例以 prompt token 为分母。对长短混合 workload，两个指标可能反向变化。</p></div><div><h3>隔离与尾块</h3><p>不同模型版本、adapter、位置语义和租户隔离策略关系到缓存命名空间。只缓存完整块的实现会舍去最后一个不足块的共享尾部。</p></div></div><pre class="formula" aria-label="计算公式">reused = hits × floor(min(prefix, prompt − 1) / block) × block；token_hit = reused / all_prompt_tokens</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>什么可复用</h3><p>共享的是前缀计算状态，匹配条件要完整。 同模型配置下，因果模型的某个位置只依赖它的前缀。块哈希可以绑定父块、当前位置对应的 token、适配器等影响计算的额外身份。中间一段字符串相同并不足以复用。</p></section><section><h3>统计口径</h3><p>一次命中与节省多少 token 需分开统计。 请求命中率以请求数为分母，可复用 token 比例以 prompt token 为分母。对长短混合 workload，两个指标可能反向变化。</p></section><section><h3>隔离与尾块</h3><p>隔离、驱逐和块粒度共同决定复用效果。 不同模型版本、adapter、位置语义和租户隔离策略关系到缓存命名空间。只缓存完整块的实现会舍去最后一个不足块的共享尾部。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>忽略父前缀身份复用相同中间片段，会产生错误状态。</li><li>模型或 adapter 改版后沿用旧缓存，会把不兼容 KV 带入新计算。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>相同一句话就能复用吗？</summary><p>需要从开头到该位置的计算条件匹配。前文不同会改变因果模型内部状态，只有中间一句字符串相同通常不够。提示模板的小变化也可能让之后的块全部失配。</p></details><details><summary>怎样设计提示更容易命中？</summary><p>把稳定系统说明和公共资料放在前段，变化的用户问题放后段有助于共享。仍要遵守任务语义、隐私隔离与版本要求，并用真实 token 命中率检验。</p></details><details><summary>缓存命中为什么还需要排队？</summary><p>命中主要省 Prefill 计算，请求仍可能等 GPU slot、读取缓存、执行后续 token 并发送结果。热点路由还可能把许多命中请求挤到同一副本。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>要衡量复用掉多少输入工作，先看哪组数？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 请求命中数和 prompt token 的命中量</label><label><input type="radio" name="quiz-1" value="1"> 输出 token 与温度</label><label><input type="radio" name="quiz-1" value="2"> 模型参数量与 tokenizer 文件大小</label></div>
@@ -74,26 +86,19 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 沿用全部 KV</label><label><input type="radio" name="quiz-2" value="1"> 使用正确的 adapter 命名空间并核查兼容性</label><label><input type="radio" name="quiz-2" value="2"> 一律丢弃 PAD token 后沿用</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>adapter 可能改变隐状态和投影，缓存身份必须绑定计算条件。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么共享 system prompt 更容易提升命中？</summary><p>字符模板需要转换成实际 token，并且共同部分应位于请求起始处。把变化的字段放在共同模板之后，可以延长匹配前缀。</p></details><details><summary>开了 prefix cache 为何 TTFT p99 反而更高？</summary><p>按命中和未命中分别打点，检查热点 worker 排队、缓存驱逐、哈希或路由负担，并把节省的 prefill 时间与新增等待比较。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../serving-architecture/serving-cache-routing.html">KV-aware 路由与热点控制</a></li><li><a href="../serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.vllm.ai/en/stable/design/prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM 前缀缓存设计</a></li><li><a href="https://arxiv.org/abs/2312.07104" target="_blank" rel="noopener noreferrer">SGLang 与 RadixAttention</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></div><div><span>下一篇</span><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么共享 system prompt 更容易提升命中？</summary><p>字符模板需要转换成实际 token，并且共同部分应位于请求起始处。把变化的字段放在共同模板之后，可以延长匹配前缀。</p></details><details><summary>开了 prefix cache 为何 TTFT p99 反而更高？</summary><p>按命中和未命中分别打点，检查热点 worker 排队、缓存驱逐、哈希或路由负担，并把节省的 prefill 时间与新增等待比较。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-architecture/serving-cache-routing.html">KV-aware 路由与热点控制</a></li><li><a href="../serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.vllm.ai/en/stable/design/prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM 前缀缓存设计</a></li><li><a href="https://arxiv.org/abs/2312.07104" target="_blank" rel="noopener noreferrer">SGLang 与 RadixAttention</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></div><div><span>下一篇</span><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const shared = Math.floor(Math.min(p.prefix, 2047) / 16) * 16;
 const hits = shared > 0 ? Math.floor(p.hot * p.warm / 100) : 0;
 const saved = hits * shared;
 return {metrics:[['请求命中率',hits + '%'],['整体 token 命中率',fmt(saved / 204800 * 100) + '%'],['单个命中请求复用',shared + ' token']],
   bars:{title:'Prefill token 计量',unit:'token',items:[['需要处理（无缓存）',204800],['需要处理（按完整块复用）',204800 - saved],['KV 已复用',saved]]},
   note:'复用可省掉已缓存 token 的投影等工作。后缀 token 仍可能读取前缀 KV，因此该图无法直接推导端到端加速。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

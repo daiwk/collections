@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从层数、KV 头数和精度推导每 token 内存，估算可容纳的活跃请求数。">
-  <title>KV Cache 容量与 MHA、GQA、MQA · 大模型面试实验室</title>
+  <meta name="description" content="KV Cache 用显存换取历史计算复用，容量随层数、KV 头数、长度和并发增长。">
+  <title>KV Cache 容量与 MHA、GQA、MQA · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>KV Cache 容量与 MHA、GQA、MQA</h1>
-      <p>从层数、KV 头数和精度推导每 token 内存，估算可容纳的活跃请求数。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>KV Cache 容量与 MHA、GQA、MQA</h1><p class="lead">KV Cache 用显存换取历史计算复用，容量随层数、KV 头数、长度和并发增长。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道生成时需要参考前文 · 知道每个数会占一定字节</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>模型每写一个新词，都要把整篇对话重新读一遍吗？</h2><p>模型可把前文在各层算出的 key 和 value 保存起来，像读书时留下索引和摘记。生成新 token 时，只算新的 query 和新增状态，再读取已有历史，这就是 KV Cache。历史越长、同时对话越多，摘记就越多。多头注意力的不同头可能共享同一份 KV，这能明显减少缓存，但共享程度由模型架构和实现决定。</p>
+      <div class="everyday-example"><p>一个 32 层模型有 8 个 KV 头，每头 128 个数，BF16 每数 2 字节。每个历史 token 的 K 和 V 共占 128 KiB。4096 token 的一条历史约需 512 MiB，几十个并发就会占去很多显存。</p></div>
+      <p class="takeaway">KV Cache 用显存换取历史计算复用，容量随层数、KV 头数、长度和并发增长。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>新 token 怎样使用已经读过的历史</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>历史留摘记</strong><span>每层把旧 token 的 K 与 V 留在显存，按逻辑位置保存。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>新 query 查历史</strong><span>当前 token 产生 Q，与已有 K 匹配，再用权重混合已有 V。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>追加与共享</strong><span>写入当前 K/V，下一轮继续。GQA 让多组 Q 头共用较少 KV 头。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>历史留摘记</h3><p>缓存保存的是模型内部张量，并非原始文本副本。它绑定模型版本、适配器、位置与前缀上下文，不能随意在不同条件之间复用。</p></div><div class="step-detail" id="visual-detail-1"><h3>新 query 查历史</h3><p>旧位置的 K/V 无需重新生成，但仍需要被读取。历史变长以后，缓存即使放得下，也会增加每轮访问量和注意力计算。</p></div><div class="step-detail" id="visual-detail-2"><h3>追加与共享</h3><p>MHA、GQA、MQA 对应不同共享程度。减少 KV 头直接改变缓存字节，但能否按 TP 均分还取决于真实头布局与复制策略。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="heads">
+              <figcaption><h3>查询头怎样共享 KV 头</h3></figcaption>
+              <canvas role="img" aria-label="查询头怎样共享 KV 头" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>KV 头数量 <output>2</output><input type="range" min="0" max="3" step="1" value="2"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="b_{\mathrm{token}}=2LH_{kv}d_h b,\qquad M_{\mathrm{KV}}=BTb_{\mathrm{token}}">b_{\mathrm{token}}=2LH_{kv}d_h b,\qquad M_{\mathrm{KV}}=BTb_{\mathrm{token}}</div></div>
+          <dl class="symbol-list"><div><dt>btoken</dt><dd>全模型每历史 token 的 KV 字节数</dd></div><div><dt>L</dt><dd>层数</dd></div><div><dt>Hkv</dt><dd>每层 KV 头数</dd></div><div><dt>dh</dt><dd>每头维数</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>B</dt><dd>相同长度请求的并发数</dd></div><div><dt>T</dt><dd>每请求历史长度</dd></div><div><dt>MKV</dt><dd>这些请求的逻辑 KV 总字节数</dd></div></dl><p>前面的 2 分别代表 K 和 V，再乘每层头数、头宽和元素字节得到每 token 容量。按请求长度与并发累加即可算总量。这里未含块尾浪费、元数据、复制和工作区，布局不同需按每卡实际持有张量核算。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>每 token 为 2×32×8×128×2=131072 字节，即 128 KiB。</li><li>4096 token 占 512 MiB。</li><li>预留 24 GiB 给 KV，理论可容纳 48 条同长历史，实际还需留块分配和安全余量。</li></ol><p class="worked-conclusion">缓存容量与缓存读取成本都值得关注，支持更长上下文会同时影响并发和延迟。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 32 层和 128 维 head，预留 24 GiB 给 KV。假设单卡完整 KV、等长请求，忽略 block rounding、工作区和复制。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 32 层和 128 维 head，预留 24 GiB 给 KV。假设单卡完整 KV、等长请求，忽略 block rounding、工作区和复制。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">KV 头数</label></div>
             <select id="control-0" name="heads"><option value="32">32 · MHA</option><option value="8" selected>8 · GQA</option><option value="1">1 · MQA</option></select>
@@ -49,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-2">每请求已保留历史</label><output for="control-2" data-unit="token" aria-hidden="true">4096 token</output></div>
             <input id="control-2" name="length" type="range" min="256" max="32768" step="256" value="4096">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>在 4096 token 下比较 MHA 与 GQA 的每请求开销。</li><li>把历史翻倍，再把元素字节减半，观察两种变化是否正好抵消。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>在 4096 token 下比较 MHA 与 GQA 的每请求开销。</li><li>把历史翻倍，再把元素字节减半，观察两种变化是否正好抵消。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>按层保存历史</h3><p>自回归 Decode 用新 token 的 Q 与历史 K 计算注意力，再对历史 V 做加权求和。各层 K/V 都要保留，Q 可即时生成。</p></div><div><h3>头共享</h3><p>MHA 的 KV 头数等于 Q 头数，GQA 让一组 Q 头共享一个 KV 头，MQA 共享单个 KV 头。逻辑 KV 内存取决于 KV 头数。</p></div><div><h3>换算到每卡</h3><p>TP 只有在 KV 头或对应张量确实分片时才压缩单卡占用。遇到 KV 头数小于 TP 数或者实现复制 KV 时，核算真实布局。</p></div></div><pre class="formula" aria-label="计算公式">bytes_KV/token = 2 × layers × KV heads × head dim × bytes/element</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>按层保存历史</h3><p>缓存让历史状态免于重算，仍要每轮访问。 自回归 Decode 用新 token 的 Q 与历史 K 计算注意力，再对历史 V 做加权求和。各层 K/V 都要保留，Q 可即时生成。</p></section><section><h3>头共享</h3><p>共享头数直接影响容量公式。 MHA 的 KV 头数等于 Q 头数，GQA 让一组 Q 头共享一个 KV 头，MQA 共享单个 KV 头。逻辑 KV 内存取决于 KV 头数。</p></section><section><h3>换算到每卡</h3><p>逻辑缓存和物理每卡占用需要分别核验。 TP 只有在 KV 头或对应张量确实分片时才压缩单卡占用。遇到 KV 头数小于 TP 数或者实现复制 KV 时，核算真实布局。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>忽略 K 与 V 的两份张量，会少算一倍。</li><li>把标称上下文长度当成所有请求都使用的长度，会扭曲容量规划。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>为什么缓存里通常没有旧 Q？</summary><p>新位置需要用自己的 Q 去查询历史 K/V。旧位置的 Q 通常只服务于当时的输出，不参与以后新 query 的计算，因此无需按同样方式长期保存。</p></details><details><summary>产品标的 128K 上下文意味着什么成本？</summary><p>长上限只说明模型与服务允许处理的范围。真实缓存随请求长度增长，长请求会占更多显存和带宽。应按实际长度分布制定并发、价格和延迟目标。</p></details><details><summary>TP=8 时 KV 就每卡八分之一吗？</summary><p>只有 KV 张量确实在 8 卡之间分片才成立。KV 头过少、MQA 或某些 kernel 布局可能复制部分内容，必须核对引擎每卡缓存形状。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>32 层、8 个 KV 头、head dim 128、BF16 时每 token 的逻辑 KV 是多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 64 KiB</label><label><input type="radio" name="quiz-1" value="1"> 128 KiB</label><label><input type="radio" name="quiz-1" value="2"> 512 KiB</label></div>
@@ -74,25 +90,18 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 能，每个张量都按照 TP 等比切</label><label><input type="radio" name="quiz-2" value="1"> 能，只要是 BF16</label><label><input type="radio" name="quiz-2" value="2"> 取决于内核与网络布局，可能发生复制</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>某些布局会复制少量 KV 头。也可能有特定 head dim 分片设计，须核查。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>KV cache 如何改善复杂度？</summary><p>历史 K/V 的投影不必逐轮重算。全注意力下一步仍要扫描先前可见的 KV，单步注意力开销随历史长度增大。</p></details><details><summary>显存 80 GiB 为什么不能全用作 KV？</summary><p>先扣权重和其他常驻数据，再扣 workspace、Graph capture、通信缓冲与安全水位。页面容量还受尾块碎片和前缀共享影响。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="../serving-optimization/serving-kv-quantization.html">KV Cache 量化与长上下文</a></li><li><a href="../serving-optimization/serving-parallel-inference.html">推理里的 TP、DP 和通信成本</a></li><li><a href="../../algorithm/01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener noreferrer">GQA 论文</a></li><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></div><div><span>下一篇</span><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>KV cache 如何改善复杂度？</summary><p>历史 K/V 的投影不必逐轮重算。全注意力下一步仍要扫描先前可见的 KV，单步注意力开销随历史长度增大。</p></details><details><summary>显存 80 GiB 为什么不能全用作 KV？</summary><p>先扣权重和其他常驻数据，再扣 workspace、Graph capture、通信缓冲与安全水位。页面容量还受尾块碎片和前缀共享影响。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></li><li><a href="../serving-optimization/serving-kv-quantization.html">KV Cache 量化与长上下文</a></li><li><a href="../serving-optimization/serving-parallel-inference.html">推理里的 TP、DP 和通信成本</a></li><li><a href="../../algorithm/01-transformer/gqa-mqa.html">MHA、GQA 与 MQA</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener noreferrer">GQA 论文</a></li><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></div><div><span>下一篇</span><a href="serving-paged-attention.html">PagedAttention 与块式 KV 分配</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const perToken = 2 * 32 * Number(p.heads) * 128 * Number(p.bytes);
 const perRequest = perToken * p.length;
 const limit = Math.floor(24 * 1024 ** 3 / perRequest);
 return {metrics:[['逻辑 KV / token',fmt(perToken / 1024, 0) + ' KiB'],['逻辑 KV / 请求',fmt(perRequest / 1024 ** 2) + ' MiB'],['可驻留的完整请求',limit]],
   bars:{title:'各头配置的每请求 KV 内存',unit:'MiB',items:[['MHA',perRequest * 32 / Number(p.heads) / 1024 ** 2],['GQA',perRequest * 8 / Number(p.heads) / 1024 ** 2],['MQA',perRequest / Number(p.heads) / 1024 ** 2]]}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

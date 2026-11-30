@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="把首 token 的时间拆成网关、排队、Prefill、KV 交接和流式回传，比较常见的异常位置。">
-  <title>推理 Trace 与尾延迟定位 · 大模型面试实验室</title>
+  <meta name="description" content="请求 Trace 沿同一请求定位等待阶段，再用资源指标和对照实验验证根因。">
+  <title>推理 Trace 与尾延迟定位 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>推理 Trace 与尾延迟定位</h1>
-      <p>把首 token 的时间拆成网关、排队、Prefill、KV 交接和流式回传，比较常见的异常位置。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>推理 Trace 与尾延迟定位</h1><p class="lead">请求 Trace 沿同一请求定位等待阶段，再用资源指标和对照实验验证根因。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解请求会经过多个服务 · 知道相关变化不自动证明因果</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>用户等首 token 三秒，怎样知道该查 GPU 还是队列？</h2><p>包裹迟到时，需要沿单号看它在仓库、运输和派送各停多久。请求 trace 用同一身份串起客户端、网关、队列、Prefill、KV 交接与输出发送。GPU 指标描述资源忙闲，trace 描述这一条请求等在哪里。先把慢请求按长度、命中、版本和节点分组，再做固定条件对照，能减少把流量分布变化误当系统回归的机会。</p>
+      <div class="everyday-example"><p>首 token 总耗时 900 毫秒，其中网关 20、队列 600、Prefill 200、交接与发送 80。即使把 Prefill 加速一倍，仍约需 800 毫秒，优先解决排队可能更有效。</p></div>
+      <p class="takeaway">请求 Trace 沿同一请求定位等待阶段，再用资源指标和对照实验验证根因。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一条请求的首 token 路径</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>入场与排队</strong><span>从网关接收至 GPU 可运行，记录鉴权、限流和调度等待。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>执行与交接</strong><span>记录 Prefill、缓存查找、KV 传输与第一轮生成，关联 GPU 事件。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>发送到用户</strong><span>检查 token 是否被服务端缓冲、代理合并或下游反压。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>入场与排队</h3><p>如果慢请求主要堆在这里，GPU kernel 优化未必直接解决问题。需要比较到达负载、可用副本和准入规则，查看是否流量超过容量。</p></div><div class="step-detail" id="visual-detail-1"><h3>执行与交接</h3><p>缓存未命中会增加计算，远程交接可能受网络影响。跨节点时间戳需要考虑时钟误差，重叠阶段不能简单全相加。</p></div><div class="step-detail" id="visual-detail-2"><h3>发送到用户</h3><p>内部生成很快而客户端收到很晚，可能问题在传输与缓冲。使用一致 trace ID 和端点比对，避免把客户端指标与内部指标直接混为一谈。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{first}}\approx T_g+T_q+T_p+T_h+T_d+T_s">T_{\mathrm{first}}\approx T_g+T_q+T_p+T_h+T_d+T_s</div></div>
+          <dl class="symbol-list"><div><dt>Tfirst</dt><dd>串行教学模型的首 token 耗时</dd></div><div><dt>Tg</dt><dd>网关处理</dd></div><div><dt>Tq</dt><dd>排队等待</dd></div><div><dt>Tp</dt><dd>Prefill 执行</dd></div><div><dt>Th</dt><dd>状态交接</dd></div><div><dt>Td</dt><dd>首输出相关生成</dd></div><div><dt>Ts</dt><dd>流式发送与缓冲</dd></div></dl><p>将同一请求串行经过的阶段时间相加，有助于估算优化一段最多影响多少总耗时。真实执行可能重叠或有重试，需根据 span 依赖和关键路径计算，并说明是客户端到达还是服务端生成端点。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>总耗时 20+600+200+80=900 毫秒。</li><li>Prefill 从 200 降为 100 毫秒，总耗时仍 800 毫秒。</li><li>排队若能从 600 降到 200 毫秒，同样其余阶段下总耗时为 500 毫秒。</li></ol><p class="worked-conclusion">先量化阶段贡献，再选择能改变用户关键路径的优化。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>教学路径把 KV 交接放在首次回传之前。切换异常的阶段并调整额外延迟。ITL 中的网络回传卡顿仅在代理端拥堵场景增加。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学路径把 KV 交接放在首次回传之前。切换异常的阶段并调整额外延迟。ITL 中的网络回传卡顿仅在代理端拥堵场景增加。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">异常场景</label></div>
             <select id="control-0" name="fault"><option value="queue" selected>队列积压</option><option value="prefill">Prefill 执行变慢</option><option value="handoff">KV 交接拥塞</option><option value="flush">流式代理缓冲</option><option value="decode">Decode 抢占/恢复</option></select>
@@ -45,20 +65,12 @@
           <div class="lab-control">
             <div><label for="control-1">该阶段额外耗时</label><output for="control-1" data-unit="ms" aria-hidden="true">160 ms</output></div>
             <input id="control-1" name="delay" type="range" min="0" max="400" step="5" value="160">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>用相同额外耗时切换排队与 KV 交接，解释为什么只看 TTFT 无法定位。</li><li>在 Decode 抢占和流式代理之间切换，用客户端与引擎 ITL 区分异常。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>用相同额外耗时切换排队与 KV 交接，解释为什么只看 TTFT 无法定位。</li><li>在 Decode 抢占和流式代理之间切换，用客户端与引擎 ITL 区分异常。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>串联请求路径</h3><p>用 request/trace ID 连接客户端、网关、调度器、engine、缓存与网络。为每个关键事件打相同口径的时间，跨节点聚合关注时钟误差。</p></div><div><h3>阶段归因</h3><p>TTFT 高时可检查 gateway rate limit、Prefill queue、prefill 执行、KV handoff、token 缓冲。ITL 高时对照 step 时长、调度干扰、KV 抢占与下游反压。</p></div><div><h3>交叉验证</h3><p>GPU 指标说明资源状况，trace 说明同一请求在哪一段等。先按长度、命中、版本、节点和压测分组，再找指标共变。</p></div></div><pre class="formula" aria-label="计算公式">串行近似 TTFT = gateway + queue + prefill + handoff + first_decode + stream_flush</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>串联请求路径</h3><p>用请求身份把多系统事件连起来。 用 request/trace ID 连接客户端、网关、调度器、engine、缓存与网络。为每个关键事件打相同口径的时间，跨节点聚合关注时钟误差。</p></section><section><h3>阶段归因</h3><p>资源忙闲和请求等待互相补充。 TTFT 高时可检查 gateway rate limit、Prefill queue、prefill 执行、KV handoff、token 缓冲。ITL 高时对照 step 时长、调度干扰、KV 抢占与下游反压。</p></section><section><h3>交叉验证</h3><p>通过控制变量验证归因。 GPU 指标说明资源状况，trace 说明同一请求在哪一段等。先按长度、命中、版本、节点和压测分组，再找指标共变。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>跨节点时钟未对齐，会产生负耗时或错误排序。</li><li>重叠 span 全相加，会夸大总耗时。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>日志里没有报错，为什么还需要 trace？</summary><p>很多慢请求没有异常，只是在某段等待较久。Trace 用同一身份连接起止事件，帮助看请求在队列、执行和传输各占多久，日志片段未必能还原这些关系。</p></details><details><summary>产品投诉“卡”该先收集什么？</summary><p>记录客户端时间、输入输出长度、地区、模型版本和请求 ID。再区分首 token 等待还是生成中停顿，这些信息能把单个体验映射到服务端路径。</p></details><details><summary>看到某个指标与慢请求一起升高就能定因吗？</summary><p>共变只是线索，可能都由长输入或流量突发引起。固定版本、长度和负载做对照，再验证改变该因素是否缩短对应阶段，才能建立更可靠的归因。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>客户端 ITL 尖峰，engine step 和输出间隔都正常，优先排查哪一层？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> KV 内部数据类型</label><label><input type="radio" name="quiz-1" value="1"> 模型训练语料过滤</label><label><input type="radio" name="quiz-1" value="2"> 网关、网络、流式缓冲和客户端消费速度</label></div>
@@ -70,18 +82,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 不可靠，应合并可聚合直方图或全量样本</label><label><input type="radio" name="quiz-2" value="1"> 可靠，只要每台 GPU 型号相同</label><label><input type="radio" name="quiz-2" value="2"> 可靠，只要把单位都改成毫秒</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>各 worker 样本数不同，分位也不可直接求平均。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>KV 抢占与上下文变长可能同时出现，怎么分辨哪个造成 ITL？</summary><p>对比同长度、有无 preemption 的流，按抢占/恢复事件关联 token 时间，固定活跃并发后再扫历史长度。</p></details><details><summary>GPU 利用率低但 TTFT 高会是什么原因？</summary><p>排队、CPU tokenizer、排布不足、内存同步、KV 交接或网关网络都可能增加 TTFT。查每段耗时、GPU timeline 与 CPU schedule。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="../serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a></li><li><a href="../serving-architecture/serving-pd-disaggregation.html">Prefill/Decode 分离与 KV 传输</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.vllm.ai/en/stable/usage/metrics/" target="_blank" rel="noopener noreferrer">vLLM 生产指标</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-goodput.html">SLO Goodput 与开环压测</a></div><div><span>下一篇</span><a href="serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>KV 抢占与上下文变长可能同时出现，怎么分辨哪个造成 ITL？</summary><p>对比同长度、有无 preemption 的流，按抢占/恢复事件关联 token 时间，固定活跃并发后再扫历史长度。</p></details><details><summary>GPU 利用率低但 TTFT 高会是什么原因？</summary><p>排队、CPU tokenizer、排布不足、内存同步、KV 交接或网关网络都可能增加 TTFT。查每段耗时、GPU timeline 与 CPU schedule。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="../serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a></li><li><a href="../serving-architecture/serving-pd-disaggregation.html">Prefill/Decode 分离与 KV 传输</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.vllm.ai/en/stable/usage/metrics/" target="_blank" rel="noopener noreferrer">vLLM 生产指标</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-goodput.html">SLO Goodput 与开环压测</a></div><div><span>下一篇</span><a href="serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const stages=[['gateway','网关解析',10],['queue','调度排队',20],['prefill','执行 Prefill',45],['handoff','KV 交接',8],['first','首个可返回输出',12],['flush','流式回传',15]];
 let end=0;
 const rows=stages.map(([key,name,baseline])=>{
@@ -95,8 +102,6 @@ const itl=engineItl+(p.fault==='flush'?p.delay:0);
 return {metrics:[['客户端首 token',end+' ms'],['客户端异常轮 ITL',itl+' ms'],['引擎异常轮 ITL',engineItl+' ms']],
   table:{headers:['阶段','基线 ms','当前耗时 ms','开始 ms','结束 ms'],rows},
   note:'这里的设定是串行。实际请求的网络和设备工作可能重叠，排查时应比对请求关键路径。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

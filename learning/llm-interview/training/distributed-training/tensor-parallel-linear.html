@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="手算两层 MLP 的局部乘积和跨 rank 合并。">
-  <title>Tensor Parallel：列切与行切 · 大模型面试实验室</title>
+  <meta name="description" content="张量并行把同一层切到多卡，列切与行切相配可减少中间结果拼接。">
+  <title>Tensor Parallel：列切与行切 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-distributed-training">分布式训练</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-distributed-training">分布式训练</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Tensor Parallel：列切与行切</h1>
-      <p>手算两层 MLP 的局部乘积和跨 rank 合并。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>Tensor Parallel：列切与行切</h1><p class="lead">张量并行把同一层切到多卡，列切与行切相配可减少中间结果拼接。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解矩阵乘法的输入和输出维度 · 知道逐元素激活可分别计算</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>一层矩阵太大，能让两张卡各算一半吗？</h2><p>把一层神经网络想成许多独立的输出通道。第一层可以按输出列分工，两张卡各算一半通道。下一层恰好按输入行切，让每张卡继续使用自己刚算出的那一半，先产生一份局部答案。最后把两份答案相加就完成这两层。Tensor Parallel 通过选择相容的切法，减少中间张量不必要的来回拼接，但每层仍可能需要通信。</p>
+      <div class="everyday-example"><p>输入只有 [2,1]，第一层有 4 个输出通道。两卡分别拿前两个和后两个输出通道，再经过本地激活。第二层各用自己的两通道算出同样形状的输出部分和，求和后得到与完整矩阵相同的结果。</p></div>
+      <p class="takeaway">张量并行把同一层切到多卡，列切与行切相配可减少中间结果拼接。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>两层 MLP 怎样在两卡上合作</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>列切第一层</strong><span>两卡读同一输入 X，各持有 W₁ 的一部分输出列，得到局部中间通道。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>行切第二层</strong><span>每卡持有 W₂ 对应输入通道的行，用自己的局部激活算输出部分和。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>合并部分和</strong><span>对两个局部输出求和，得到与未分片计算相同的输出。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>列切第一层</h3><p>每个输出通道都可以独立做点积，所以这里不必先汇总。逐元素激活只依赖本通道数值，也能直接在本地完成。</p></div><div class="step-detail" id="visual-detail-1"><h3>行切第二层</h3><p>第二层输出的每个元素原本要跨全部中间通道求和。每卡只覆盖其中一些通道，因此本地结果形状相同，但只是一份贡献。</p></div><div class="step-detail" id="visual-detail-2"><h3>合并部分和</h3><p>在经典不含序列并行的布局中可用 AllReduce 合并。反向也有对应梯度通信，通信频次随层数增加，最好放在高速互联域。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="W_1=[W_{10}\mid W_{11}],\quad W_2=\begin{bmatrix}W_{20}\\W_{21}\end{bmatrix},\quad Y=\sum_{i=0}^{1}\phi(XW_{1i})W_{2i}">W_1=[W_{10}\mid W_{11}],\quad W_2=\begin{bmatrix}W_{20}\\W_{21}\end{bmatrix},\quad Y=\sum_{i=0}^{1}\phi(XW_{1i})W_{2i}</div></div>
+          <dl class="symbol-list"><div><dt>X</dt><dd>输入 token 的特征矩阵</dd></div><div><dt>W₁、W₂</dt><dd>两层 MLP 的完整权重</dd></div><div><dt>W₁ᵢ</dt><dd>按第一层输出列切给第 i 张卡的权重</dd></div><div><dt>W₂ᵢ</dt><dd>按第二层输入行切给第 i 张卡的权重</dd></div><div><dt>φ</dt><dd>逐元素激活函数</dd></div><div><dt>Y</dt><dd>合并后的完整输出</dd></div></dl><p>第一层把输出通道分开，激活函数在各片上独立执行。第二层按相同通道边界切行，各卡算完整输出的一部分贡献，最后求和。该等式要求切片边界一致，若激活跨通道耦合就需要额外通信处理。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>假设第二层某个输出需要四个中间通道的贡献 1、2、3、4。</li><li>卡 0 负责前两项，局部和为 3。卡 1 负责后两项，局部和为 7。</li><li>两卡归约后得到 3+7=10，与完整求和相同。</li></ol><p class="worked-conclusion">计算分工可保持数学等价，但收益要扣除层间通信、同步和小矩阵效率损失。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>用固定 3×4 与 4×2 权重构成 ReLU MLP。调整输入或 TP 数量，观察每个 rank 只算局部通道。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用固定 3×4 与 4×2 权重构成 ReLU MLP。调整输入或 TP 数量，观察每个 rank 只算局部通道。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">X 的第 1 项</label><output for="control-0" data-unit="" aria-hidden="true">1</output></div>
             <input id="control-0" name="x0" type="range" min="-4" max="4" step="1" value="1">
@@ -53,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">TP rank 数</label></div>
             <select id="control-3" name="ranks"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定输入，切换 TP=1、2、4，核对归约结果与每 rank 参数数。</li><li>把 X 一项调成负数，观察归约前哪些局部通道因 ReLU 成为 0。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>固定输入，切换 TP=1、2、4，核对归约结果与每 rank 参数数。</li><li>把 X 一项调成负数，观察归约前哪些局部通道因 ReLU 成为 0。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>列并行</h3><p>按 W₁ 的输出维度切片，X 在各 rank 可用，每个 rank 计算 Uᵢ=XW₁ᵢ 上的一部分输出通道。激活函数为逐元素时可直接在本地计算。</p></div><div><h3>行并行</h3><p>按 W₂ 的输入维度切片，对应同一批局部中间通道。每个 rank 计算 Yᵢ=φ(Uᵢ)W₂ᵢ，再对同形状的部分和做归约得到 Y。</p></div><div><h3>前反向通信</h3><p>无序列并行的经典布局中，列切首层的输入梯度需合并，行切末层的前向输出需合并。以 AllReduce 为例，通信量受 token 数和 hidden size 影响。</p></div></div><pre class="formula" aria-label="计算公式">W₁=[W₁₀|W₁₁|…]，W₂=[W₂₀;W₂₁;…]，Y=Σᵢφ(XW₁ᵢ)W₂ᵢ</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>列并行</h3><p>分工需要先保证每个局部输出的数学含义。 按 W₁ 的输出维度切片，X 在各 rank 可用，每个 rank 计算 Uᵢ=XW₁ᵢ 上的一部分输出通道。激活函数为逐元素时可直接在本地计算。</p></section><section><h3>行并行</h3><p>让下一层接着消费同一片通道能减少来回收集。 按 W₂ 的输入维度切片，对应同一批局部中间通道。每个 rank 计算 Yᵢ=φ(Uᵢ)W₂ᵢ，再对同形状的部分和做归约得到 Y。</p></section><section><h3>前反向通信</h3><p>把前向和反向的通信都计入并行计划。 无序列并行的经典布局中，列切首层的输入梯度需合并，行切末层的前向输出需合并。以 AllReduce 为例，通信量受 token 数和 hidden size 影响。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>行列切片边界不一致，会把不同通道的贡献错误相加。</li><li>忽略高频短消息延迟，容易高估小 batch decode 的扩展收益。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>张量并行和数据并行有何区别？</summary><p>张量并行让多张卡合作完成同一层，常用于模型太大或降低单请求时延。数据并行让不同卡各自运行完整模型或训练副本，处理不同样本或请求。</p></details><details><summary>单卡放得下还需要 TP 吗？</summary><p>可能用于降低单请求延迟，但多卡同步有代价。服务侧应比较每请求成本、延迟目标和总吞吐，独立副本有时能承接更多请求。</p></details><details><summary>TP 越大单卡显存就严格除以卡数吗？</summary><p>部分权重和激活可能复制，KV 头数也可能小于 TP 数，临时缓冲与通信状态还会增加。必须按实际张量布局核算，而非直接除总量。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>列切 W₁、行切 W₂ 的两层 MLP，中间接 ReLU。前向需要合并什么？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 先 AllGather 中间通道再做 ReLU</label><label><input type="radio" name="quiz-1" value="1"> 对 W₂ 局部乘积做求和归约</label><label><input type="radio" name="quiz-1" value="2"> 对 W₁ 的全部权重做求和</label></div>
@@ -78,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 需要额外统计量通信</label><label><input type="radio" name="quiz-2" value="1"> DP 数自动变大</label><label><input type="radio" name="quiz-2" value="2"> 只能将 ReLU 删去</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>每个 rank 只看到部分通道，跨 hidden 统计需要交换部分和等信息。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>TP 为什么通常优先放在节点内高速互联？</summary><p>TP 的 collectives 出现在多个层、多个 microbatch 的关键路径。较高延迟或较低带宽会重复放大，需要先验证 TP 组的本地性与实际链路。</p></details><details><summary>TP 加倍为什么不一定让单卡执行时间减半？</summary><p>GEMM 分片变小，Tensor Core 利用率可能下降。激活归约仍需搬运，消息延迟、尾部分片和跨节点放置都影响实际收益。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="sequence-parallel-activations.html">Sequence Parallel 与激活布局</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1909.08053" target="_blank" rel="noopener noreferrer">Megatron-LM 的张量并行原论文</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="training-collectives.html">NCCL Collective 与 Ring 估算</a></div><div><span>下一篇</span><a href="pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>TP 为什么通常优先放在节点内高速互联？</summary><p>TP 的 collectives 出现在多个层、多个 microbatch 的关键路径。较高延迟或较低带宽会重复放大，需要先验证 TP 组的本地性与实际链路。</p></details><details><summary>TP 加倍为什么不一定让单卡执行时间减半？</summary><p>GEMM 分片变小，Tensor Core 利用率可能下降。激活归约仍需搬运，消息延迟、尾部分片和跨节点放置都影响实际收益。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="sequence-parallel-activations.html">Sequence Parallel 与激活布局</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1909.08053" target="_blank" rel="noopener noreferrer">Megatron-LM 的张量并行原论文</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="training-collectives.html">NCCL Collective 与 Ring 估算</a></div><div><span>下一篇</span><a href="pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const input = [p.x0, p.x1, p.x2];
 const w1 = [[2,1,0,-1],[0,-2,1,1],[1,0,-1,2]];
 const w2 = [[1,-1],[2,1],[-1,2],[2,0]];
@@ -115,8 +122,6 @@ return {
   table:{headers:["Rank", "中间通道", "本地 ReLU 输出", "本地部分和"], rows},
   note:"W₁ 使用输入×输出布局，列切对应输出维度。这里前向最终归约以 SUM 表示。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

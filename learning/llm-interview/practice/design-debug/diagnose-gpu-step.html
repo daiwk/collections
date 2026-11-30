@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="分解同一迭代里的计算空洞，判断应该查数据、通信还是慢 rank。">
-  <title>诊断题 · GPU 慢了还是等得更久 · 大模型面试实验室</title>
+  <meta name="description" content="把一次训练迭代拆成取数、计算、等慢卡和通信，沿统一时间轴定位瓶颈。">
+  <title>诊断题 · GPU 慢了还是等得更久 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice">面试实战</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice-design-debug">系统设计与故障诊断</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>诊断题 · GPU 慢了还是等得更久</h1>
-      <p>分解同一迭代里的计算空洞，判断应该查数据、通信还是慢 rank。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 14 分钟</p>
+      <h1>诊断题 · GPU 慢了还是等得更久</h1><p class="lead">把一次训练迭代拆成取数、计算、等慢卡和通信，沿统一时间轴定位瓶颈。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解一次训练迭代的基本过程 · 知道多张卡需要交换结果</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>GPU 等得更久，是计算变慢还是有人迟到了？</h2><p>四个人合搬一张桌子，最快的人也要等最慢的人准备好。分布式训练中，一张卡记录到长时间通信，可能其实在等其他卡进入同一个操作。排查时先把取数据、计算、等待和实际通信放到同一时间轴，再比较不同进程的进入时刻。这样能区分数据慢、计算慢、负载不均和通信本身慢，减少凭利用率盲目调参。</p>
+      <div class="everyday-example"><p>一次迭代取数 10ms，计算 100ms，等慢卡 50ms，真正通信 20ms，总计 180ms。把通信优化一半只省 10ms。若修复慢卡的数据读取，等待降到 0，可以省 50ms。两者对完整迭代的价值不同。</p></div>
+      <p class="takeaway">先定位等待来源再优化，阶段比例和硬件利用率需要分别测量。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>GPU 等得更久，是计算变慢还是有人迟到了？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>对齐同一段迭代</strong><span>固定输入长度、批量和精度，采集各卡的统一时间轴。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>分开等待与执行</strong><span>比较各进程进入通信的时间，找出最后到达者。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>做定向对照</strong><span>只改变怀疑的环节，比较完整迭代与有效吞吐。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>对齐同一段迭代</h3><p>先排除工作量变大的情况，例如这一批序列更长。采样应覆盖预热后稳定区间，并记录主机取数、GPU 算子、同步点与通信调用。</p></div><div class="step-detail" id="visual-detail-1"><h3>分开等待与执行</h3><p>rank 是分布式进程编号。collective 是多进程共同参与的通信。早到的进程可能把等待计入通信区间，因此要看所有参与者何时真正到齐。</p></div><div class="step-detail" id="visual-detail-2"><h3>做定向对照</h3><p>用固定输入验证 kernel 是否回归，用预加载数据验证取数瓶颈，再检查网络与通信。一次改多个配置会妨碍归因，改善后还要确认数值和收敛一致性。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>串行教学迭代</h3>
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=T_i+T_k+T_w+T_c,\qquad r_k=\frac{T_k}{T}">T=T_i+T_k+T_w+T_c,\qquad r_k=\frac{T_k}{T}</div></div>
+          <dl class="symbol-list"><div><dt>T_i</dt><dd>输入准备耗时</dd></div><div><dt>T_k</dt><dd>GPU 计算算子耗时</dd></div><div><dt>T_w</dt><dd>等待其他进程耗时</dd></div><div><dt>T_c</dt><dd>到齐后的通信耗时</dd></div><div><dt>T</dt><dd>总迭代耗时</dd></div><div><dt>r_k</dt><dd>本示例的计算阶段时间占比</dd></div></dl><p>四个阶段在本页按串行相加，得到墙钟迭代时间。计算阶段时间占比不能等同于硬件利用率。真实运行可能有 stream 与通信重叠，需要按关键路径和时间区间计算。</p></section></section>
+    <section class="reading-block worked-example"><h2>180ms 迭代先优化哪段？</h2><ol><li>输入 10ms、计算 100ms、等待 50ms、通信 20ms，相加为 180ms。</li><li>通信减半节约 10ms，总时间为 170ms。</li><li>消除等待节约 50ms，总时间为 130ms。</li></ol><p class="worked-conclusion">先定位等待来源再优化，阶段比例和硬件利用率需要分别测量。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>四类状态按顺序执行。调整一个变量复现现象，再从结果中判断需要补采哪条 trace。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四类阶段在教学模型中依次执行。分别拖动输入、计算、等慢卡和通信，观察总迭代与计算阶段占比，练习决定下一条该补采的证据。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">准备数据</label><output for="control-0" data-unit="ms" aria-hidden="true">10 ms</output></div>
             <input id="control-0" name="input" type="range" min="0" max="220" step="5" value="10">
@@ -53,44 +73,30 @@
           <div class="lab-control">
             <div><label for="control-3">所有 rank 到齐后通信</label><output for="control-3" data-unit="ms" aria-hidden="true">20 ms</output></div>
             <input id="control-3" name="collective" type="range" min="5" max="220" step="5" value="20">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把慢 rank 等待降至 0，看通信段时长是否改变。</li><li>分别提高输入等待和 kernel 时间，比较计算占比会如何变化。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持通信 20ms，把等慢卡从 50ms 降到 0，观察总时间。</li><li>分别提高输入和 kernel 时间，说出计算占比与完整吞吐如何变化。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>看统一时间轴</h3><p>把 GPU kernel、通信、CPU 取数据步骤和同步点放入同一 trace。并行时段用区间并集与关键路径，避免把重叠阶段的耗时直接相加。</p></div><div><h3>区分通信与等待</h3><p>长 collective 可能来自某个 rank 晚到。对齐各 rank 的进入与退出时刻，分别看 rank skew 和实际 collective 持续时间。</p></div><div><h3>验证</h3><p>用固定可复现样本、预热后稳定区间和相同模型精度做前后对比。看 step P50/P95、有效 tokens/s 及收敛一致性。</p></div></div><pre class="formula" aria-label="计算公式">简化串行迭代：T_step = T_input + T_kernel + T_wait + T_collective
-活跃计算占比 = T_kernel / T_step</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>统一口径</h3><p>比较前后必须对齐模型、批次 token、序列长度和精度。不同工作量的迭代耗时自然不同，不能直接归为 kernel 退化。保留分布而非只看单步平均。</p></section><section><h3>慢进程传播</h3><p>一个进程晚到会让其他进程等待，长通信记录可能只是症状。对齐各进程进入与退出时刻，定位最后到达者，再看它的输入和计算阶段。</p></section><section><h3>重叠与关键路径</h3><p>真实数据传输、计算和通信可能并行。把每段独立耗时相加会高估墙钟。用统一 trace 看时间并集与依赖，再判断某段加速能否缩短最终完成。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只看一张卡上的长 collective 就断定网络慢，可能忽略其他 rank 晚到。</li><li>实验严格串行，真实硬件利用率和重叠收益要从实际 trace 与 GPU 指标核实。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>计算占比高就代表 GPU 用得好吗？</summary><p>占比高说明这段教学时间多花在计算，具体硬件执行效率还要看算子形状、带宽、占用率和张量核心活动。慢 kernel 也可能让计算占比很高。</p></details><details><summary>产品或项目负责人该追问什么？</summary><p>追问相同工作量下的有效 token/s、迭代 P50/P95、峰值显存与故障恢复。要求性能变化对应具体瓶颈证据，避免用一个 GPU 利用率数字概括全部。</p></details><details><summary>长 collective 怎样区分网络慢与晚到？</summary><p>对齐所有 rank 的进入时刻。先看进入时间差，再看最后一位进入后的实际通信持续时间。若只有晚到扩大，排查最慢 rank 的取数、计算和同步。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>某张卡记录到长 collective，第一步怎样判断是否网络慢？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 对齐各 rank 调用的进入时刻</label><label><input type="radio" name="quiz-1" value="1"> 立即改用另一种并行</label><label><input type="radio" name="quiz-1" value="2"> 单看 GPU 峰值 TFLOPS</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>区分晚到的 rank 和所有 rank 到齐后真实通信性能。</p>
+        <p class="explanation" hidden>区分晚到的 rank 和所有 rank 到齐后真实通信性能。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset>
       <fieldset class="quiz-question" data-answer="1">
         <legend>重叠的两个 50 ms 操作各自都出现在 trace，墙钟必然是 100 ms 吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 必然</label><label><input type="radio" name="quiz-2" value="1"> 取决于重叠与关键路径</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>并行重叠可减少时间并集，关键路径才决定结束时间。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何区分 GPU kernel 回归和输入 shape 漂移？</summary><p>对齐 batch token、长度分布和 kernel shape，先在固定输入查重现，再分解实际请求或训练数据的分布变化。</p></details><details><summary>低利用率应该立即优化 kernel 吗？</summary><p>先定位 GPU 空洞由 host launch、取数、同步、通信还是 kernel 本身造成，再用最窄的对照实验验证瓶颈。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../training/gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://docs.nvidia.com/nsight-systems/UserGuide/" target="_blank" rel="noopener noreferrer">NVIDIA · Nsight Systems User Guide</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-quality-regression.html">诊断题 · 模型升级的切片回归</a></div></nav>
-    </div>
+        <p class="explanation" hidden>并行重叠可减少时间并集，关键路径才决定结束时间。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>长 collective 怎样区分网络慢与晚到？</summary><p>对齐所有 rank 的进入时刻。先看进入时间差，再看最后一位进入后的实际通信持续时间。若只有晚到扩大，排查最慢 rank 的取数、计算和同步。</p></details><details><summary>如何区分 GPU kernel 回归和输入 shape 漂移？</summary><p>对齐 batch token、长度分布和 kernel shape，先在固定输入查重现，再分解实际请求或训练数据的分布变化。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../training/gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/nsight-systems/UserGuide/" target="_blank" rel="noopener noreferrer">NVIDIA · Nsight Systems User Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-quality-regression.html">诊断题 · 模型升级的切片回归</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const items = [["输入等待", p.input], ["计算 kernel", p.kernel], ["等慢 rank", p.wait], ["通信执行", p.collective]];
 const step = items.reduce((total, [, time]) => total + time, 0);
 const action = p.input >= p.wait && p.input >= p.collective ? "先比取数与 H2D" :
@@ -100,8 +106,6 @@ return {
   bars: {title: "阶段时长（串行示例）", items, unit: "ms"},
   note: "这里统计串行阶段的比例。硬件利用率需用 GPU 指标实测，并考虑 stream、NVLink 与网络上的重叠。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

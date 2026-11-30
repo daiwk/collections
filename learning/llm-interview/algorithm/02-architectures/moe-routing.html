@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="观察 token 路由偏斜、容量上限与被处理的 token。">
-  <title>MoE 路由与专家容量 · 大模型面试实验室</title>
+  <meta name="description" content="每个词都要请所有专家一起处理吗？ MoE 让参数容量与每 token 激活计算部分解耦。">
+  <title>MoE 路由与专家容量 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-02-architectures">模型架构与扩展规律</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>MoE 路由与专家容量</h1>
-      <p>观察 token 路由偏斜、容量上限与被处理的 token。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>MoE 路由与专家容量</h1><p class="lead">每个词都要请所有专家一起处理吗？ MoE 让参数容量与每 token 激活计算部分解耦。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>每个词都要请所有专家一起处理吗？</h2><p>医院里有许多科室，但每位患者只去相关科室。混合专家 MoE 让模型保留多组前馈网络，再由路由器为每个 token 选择少量专家处理。总参数可以很多，而一次 token 只激活其中一部分。调度也随之复杂，热门专家可能排队，跨设备发送 token 还会产生通信成本。</p>
+      <div class="everyday-example"><p>教学模型有 8 个专家，每 token 选择 2 个。8 个 token 一共需要 16 次专家分配。若每位专家最多收 3 次，均匀分配容易容纳，若多数都挤向专家 0，则会超过局部容量。下面观察偏斜和容量的关系。</p></div>
+      <p class="takeaway">MoE 让参数容量与每 token 激活计算部分解耦。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>每个词都要请所有专家一起处理吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>路由器选科室</strong><span>每个 token 先得到专家分数，再按 top-k 选出参与计算的专家。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>专家分头加工</strong><span>选中专家执行前馈计算，分布在不同设备时需要把 token 送过去。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>汇总专家回答</strong><span>按权重合并专家输出，并统计负载是否集中在少数专家。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>路由器选科室</h3><p>路由器给每个 token 的专家打分并选 top-k。总参数包含全部专家，单 token 激活参数包含选中专家及共享部分。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></div><div class="step-detail" id="visual-detail-1"><h3>专家分头加工</h3><p>热门专家决定局部计算与通信长尾。负载均衡可能依赖辅助损失、路由偏置或其他策略，容量、dropless 与重路由也取决于实现。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></div><div class="step-detail" id="visual-detail-2"><h3>汇总专家回答</h3><p>专家常跨设备放置，分发与归并创建额外通信。量化 MoE 需要同时报告 token 很小的专家 GEMM、通信字节以及每层活跃专家分布。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="moe">
+              <figcaption><h3>一个 token 经过哪些专家</h3></figcaption>
+              <canvas role="img" aria-label="一个 token 经过哪些专家" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>本轮选择的专家数 <output>2</output><input type="range" min="1" max="4" step="1" value="2"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="y=\sum_{i\in\operatorname{TopK}(s,k)}g_iE_i(x),\qquad C_e=\left\lceil\frac{Tk}{E}\gamma\right\rceil">y=\sum_{i\in\operatorname{TopK}(s,k)}g_iE_i(x),\qquad C_e=\left\lceil\frac{Tk}{E}\gamma\right\rceil</div></div>
+          <dl class="symbol-list"><div><dt>x</dt><dd>一个 token 的输入表示</dd></div><div><dt>s</dt><dd>路由分数</dd></div><div><dt>k</dt><dd>每 token 选择的专家数</dd></div><div><dt>gᵢ</dt><dd>选中专家的组合权重</dd></div><div><dt>Eᵢ</dt><dd>第 i 个专家网络</dd></div><div><dt>T</dt><dd>一批 token 数</dd></div><div><dt>E</dt><dd>专家总数</dd></div><div><dt>γ</dt><dd>容量系数</dd></div><div><dt>C_e</dt><dd>示例中每个专家的容量</dd></div></dl><p>MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>T=8，k=2，总分配数为 16。</li><li>E=8，理想平均每位专家收到 2 次。</li><li>容量系数为 1.5，示例容量为 ceil(2×1.5)=3。</li></ol><p class="worked-conclusion">MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>把指定数量 token 路由到专家 0，其余均匀分给其他专家。用固定容量 top-1 模型观察溢出。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学模型有 8 个专家，每 token 选择 2 个。8 个 token 一共需要 16 次专家分配。若每位专家最多收 3 次，均匀分配容易容纳，若多数都挤向专家 0，则会超过局部容量。下面观察偏斜和容量的关系。 把指定数量 token 路由到专家 0，其余均匀分给其他专家。用固定容量 top-1 模型观察溢出。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">本批 token</label><output for="control-0" data-unit="" aria-hidden="true">128</output></div>
             <input id="control-0" name="tokens" type="range" min="32" max="256" step="16" value="128">
@@ -53,21 +77,12 @@
           <div class="lab-control">
             <div><label for="control-3">容量系数</label><output for="control-3" data-unit="" aria-hidden="true">1.25</output></div>
             <input id="control-3" name="capacity" type="range" min="0.75" max="2.5" step="0.05" value="1.25">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>增大专家数量，保持热门占比，观察每专家容量与热门溢出。</li><li>将容量逐步增大，确认哪些专家的空闲槽一起增加。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>增大专家数量，保持热门占比，观察每专家容量与热门溢出。</li><li>将容量逐步增大，确认哪些专家的空闲槽一起增加。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>稀疏激活</h3><p>路由器给每个 token 的专家打分并选 top-k。总参数包含全部专家，单 token 激活参数包含选中专家及共享部分。</p></div><div><h3>负载不均</h3><p>热门专家决定局部计算与通信长尾。负载均衡可能依赖辅助损失、路由偏置或其他策略，容量、dropless 与重路由也取决于实现。</p></div><div><h3>分布式代价</h3><p>专家常跨设备放置，分发与归并创建额外通信。量化 MoE 需要同时报告 token 很小的专家 GEMM、通信字节以及每层活跃专家分布。</p></div></div><pre class="formula" aria-label="计算公式">MoE FFN 总参数 ≈ E × 每专家参数    单 token 激活 ≈ k × 每专家参数
-固定容量 top-1 示意 cap = ceil(capacity_factor × tokens / E)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>路由器选科室</h3><p>每个 token 先得到专家分数，再按 top-k 选出参与计算的专家。 路由器给每个 token 的专家打分并选 top-k。总参数包含全部专家，单 token 激活参数包含选中专家及共享部分。</p></section><section><h3>专家分头加工</h3><p>选中专家执行前馈计算，分布在不同设备时需要把 token 送过去。 热门专家决定局部计算与通信长尾。负载均衡可能依赖辅助损失、路由偏置或其他策略，容量、dropless 与重路由也取决于实现。</p></section><section><h3>汇总专家回答</h3><p>按权重合并专家输出，并统计负载是否集中在少数专家。 专家常跨设备放置，分发与归并创建额外通信。量化 MoE 需要同时报告 token 很小的专家 GEMM、通信字节以及每层活跃专家分布。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>用激活参数估算全部权重显存会严重低估资源。</li><li>专家平均负载相同，并不能保证每卡负载或处理时长相同。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>专家是人工定义的数学家或程序员吗？</summary><p>多数 MoE 的专家只是不同参数的前馈网络。分工在训练中形成，通常没有预先指定“医学专家”之类标签，不能把名称当作可解释的专业资格。</p></details><details><summary>模型激活参数小，部署显存就小吗？</summary><p>显存仍需要存放全部专家权重，或通过分片和卸载访问它们。激活参数主要描述每 token 的计算路径，部署还要考虑全量权重、KV 和通信。</p></details><details><summary>怎样发现路由不均衡？</summary><p>记录每个专家收到的 token 数、处理时间、容量溢出与丢弃比例，并与层、rank 和请求类型对齐。只看全局平均吞吐会隐藏最热门专家的等待。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>MoE 的总参数与单 token 激活参数分别由什么决定？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 激活固定等于稠密模型</label><label><input type="radio" name="quiz-1" value="1"> 都由专家总数决定</label><label><input type="radio" name="quiz-1" value="2"> 总参数看所有专家，激活看路由和共享参数</label></div>
@@ -79,18 +94,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 路由统计和跨卡布局</label><label><input type="radio" name="quiz-2" value="1"> 把所有样本长度除以 2</label><label><input type="radio" name="quiz-2" value="2"> 词表是否为偶数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>热点专家容易决定该层耗时，先核对真实分发和通信/计算时间。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>dropless 会带来哪些额外代价？</summary><p>它避免容量导致的 token 丢弃，但不均匀分发仍带来长尾和更复杂的 grouped GEMM、调度或工作区需求。</p></details><details><summary>增加 top-k 的质量和成本如何解释？</summary><p>每 token 被更多专家处理，表达能力可能提高，同时增加专家计算、token dispatch/归并及负载压力。需观察测得收益与系统代价。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../01-transformer/swiglu-ffn.html">SwiGLU 与 FFN 宽度</a></li><li><a href="scaling-law.html">Scaling Law 与计算预算</a></li><li><a href="../../training/distributed-training/expert-parallel-routing.html">Expert Parallel 与 AllToAll</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener noreferrer">Switch Transformers</a></li><li><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 的稀疏专家与路由</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="scaling-law.html">Scaling Law 与计算预算</a></div><div><span>下一篇</span><a href="linear-attention.html">线性注意力与状态递推</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>dropless 会带来哪些额外代价？</summary><p>它避免容量导致的 token 丢弃，但不均匀分发仍带来长尾和更复杂的 grouped GEMM、调度或工作区需求。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></details><details><summary>增加 top-k 的质量和成本如何解释？</summary><p>每 token 被更多专家处理，表达能力可能提高，同时增加专家计算、token dispatch/归并及负载压力。需观察测得收益与系统代价。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/swiglu-ffn.html">SwiGLU 与 FFN 宽度</a></li><li><a href="scaling-law.html">Scaling Law 与计算预算</a></li><li><a href="../../training/distributed-training/expert-parallel-routing.html">Expert Parallel 与 AllToAll</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener noreferrer">Switch Transformers</a></li><li><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 的稀疏专家与路由</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="scaling-law.html">Scaling Law 与计算预算</a></div><div><span>下一篇</span><a href="linear-attention.html">线性注意力与状态递推</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const e=Number(p.experts), cap=Math.ceil(p.capacity*p.tokens/e);
 const counts=Array(e).fill(0);
 counts[0]=Math.round(p.hot/100*p.tokens);
@@ -99,8 +109,6 @@ const drops=counts.reduce((sum,n)=>sum+Math.max(0,n-cap),0);
 return {metrics:[["每专家容量",cap],["最大 / 平均负载",fmt(Math.max(...counts)/(p.tokens/e))+"×"],["溢出 token 比例",fmt(100*drops/p.tokens,1)+"%"]],
   table:{headers:["专家","路由数","执行数","溢出"], rows:counts.map((n,i)=>["E"+i,n,Math.min(n,cap),Math.max(0,n-cap)])},
   bars:{title:"路由前的专家负载", unit:"token", items:counts.map((n,i)=>["E"+i,n])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

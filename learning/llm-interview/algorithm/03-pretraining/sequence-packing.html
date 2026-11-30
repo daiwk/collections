@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="对比 padding、装箱与分块因果掩码。">
-  <title>Sequence Packing 与文档边界 · 大模型面试实验室</title>
+  <meta name="description" content="短作业能拼在一张纸上，少浪费空白吗？ Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。">
+  <title>Sequence Packing 与文档边界 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>Sequence Packing 与文档边界</h1>
-      <p>对比 padding、装箱与分块因果掩码。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>Sequence Packing 与文档边界</h1><p class="lead">短作业能拼在一张纸上，少浪费空白吗？ Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>短作业能拼在一张纸上，少浪费空白吗？</h2><p>若训练要求每张纸长 1,024 个位置，一条 200 token 的样本会留下大片空白。Packing 把几条短样本装进同一段固定长度输入，提高有效位置比例。拼装时还要画清边界，让各文档只读自己的历史，并正确重置或安排位置编号。数据整理节省了空白，也增加了掩码和标签的复杂性。</p>
+      <div class="everyday-example"><p>两条样本分别长 300 和 500。各自补到 1,024 时总共占 2,048 个位置，有效比例约 39%。拼在一个 1,024 容器里，有效比例约 78%。下面观察不同装箱策略和文档边界怎样影响有效利用率。</p></div>
+      <p class="takeaway">Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>短作业能拼在一张纸上，少浪费空白吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>先量每条样本</strong><span>统计有效长度，选择顺序装箱或更紧凑的长度分组策略。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>拼装并画边界</strong><span>将样本接到容器中，保存文档编号、位置和损失掩码。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>隔离上下文</strong><span>用分块因果掩码防止后一个样本偷看前一个样本的无关内容。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先量每条样本</h3><p>把短序列放进固定长度 pack 降低填充。按长度分桶、顺序装箱与 first-fit decreasing 会改变利用率和样本顺序。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></div><div class="step-detail" id="visual-detail-1"><h3>拼装并画边界</h3><p>保持独立样本语义时，用 block-diagonal causal mask 限制跨样本注意力，准确处理各样本的起始和位置编码，并屏蔽跨样本 next-token 标签。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></div><div class="step-detail" id="visual-detail-2"><h3>隔离上下文</h3><p>有效 token / 分配 slot 衡量填充利用率。逻辑合法的注意力配对数可单独计算，实际计算量依 kernel 是否跳过掩码区域而变化。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{utilization}=\frac{\sum_i l_i}{n_{mathrm{packs}}S},\qquad M_{ij}=\begin{cases}0&amp;\operatorname{doc}(i)=\operatorname{doc}(j),\ j\le i\\-\infty&amp;\text{otherwise}\end{cases}">\operatorname{utilization}=\frac{\sum_i l_i}{n_{mathrm{packs}}S},\qquad M_{ij}=\begin{cases}0&amp;\operatorname{doc}(i)=\operatorname{doc}(j),\ j\le i\\-\infty&amp;\text{otherwise}\end{cases}</div></div>
+          <dl class="symbol-list"><div><dt>lᵢ</dt><dd>第 i 条样本的有效长度</dd></div><div><dt>S</dt><dd>每个容器的固定长度</dd></div><div><dt>n_packs</dt><dd>使用的容器数量</dd></div><div><dt>Mᵢⱼ</dt><dd>独立文档因果注意力掩码</dd></div></dl><p>Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>两条样本总有效长度为 800 token。</li><li>独立补齐占 2,048 个位置，利用率约 39.1%。</li><li>拼到一张 1,024 容器，利用率约 78.1%。</li></ol><p class="worked-conclusion">Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 8 个不同长度样本。选择编码长度、装箱策略和独立样本掩码，观察利用率和跨样本配对。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>两条样本分别长 300 和 500。各自补到 1,024 时总共占 2,048 个位置，有效比例约 39%。拼在一个 1,024 容器里，有效比例约 78%。下面观察不同装箱策略和文档边界怎样影响有效利用率。 固定 8 个不同长度样本。选择编码长度、装箱策略和独立样本掩码，观察利用率和跨样本配对。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">pack 长度</label><output for="control-0" data-unit="" aria-hidden="true">20</output></div>
             <input id="control-0" name="capacity" type="range" min="16" max="32" step="2" value="20">
@@ -49,21 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">相邻样本的注意力</label></div>
             <select id="control-2" name="mask"><option value="block" selected>隔离</option><option value="open">允许跨样本</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>用相同长度限制比较三种策略，算出填充减少量。</li><li>允许跨样本注意力，看看装箱如何改变非法配对计数。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>用相同长度限制比较三种策略，算出填充减少量。</li><li>允许跨样本注意力，看看装箱如何改变非法配对计数。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>装箱</h3><p>把短序列放进固定长度 pack 降低填充。按长度分桶、顺序装箱与 first-fit decreasing 会改变利用率和样本顺序。</p></div><div><h3>等价条件</h3><p>保持独立样本语义时，用 block-diagonal causal mask 限制跨样本注意力，准确处理各样本的起始和位置编码，并屏蔽跨样本 next-token 标签。</p></div><div><h3>计算口径</h3><p>有效 token / 分配 slot 衡量填充利用率。逻辑合法的注意力配对数可单独计算，实际计算量依 kernel 是否跳过掩码区域而变化。</p></div></div><pre class="formula" aria-label="计算公式">slot 利用率 = Σᵢ lenᵢ / (num_packs × pack_len)
-独立因果配对数 = Σᵢ lenᵢ(lenᵢ+1)/2</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>先量每条样本</h3><p>统计有效长度，选择顺序装箱或更紧凑的长度分组策略。 把短序列放进固定长度 pack 降低填充。按长度分桶、顺序装箱与 first-fit decreasing 会改变利用率和样本顺序。</p></section><section><h3>拼装并画边界</h3><p>将样本接到容器中，保存文档编号、位置和损失掩码。 保持独立样本语义时，用 block-diagonal causal mask 限制跨样本注意力，准确处理各样本的起始和位置编码，并屏蔽跨样本 next-token 标签。</p></section><section><h3>隔离上下文</h3><p>用分块因果掩码防止后一个样本偷看前一个样本的无关内容。 有效 token / 分配 slot 衡量填充利用率。逻辑合法的注意力配对数可单独计算，实际计算量依 kernel 是否跳过掩码区域而变化。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>拼接后忘记阻断跨文档注意力，会改变监督任务。</li><li>跨边界的 next-token 标签若未处理，可能训练出非预期续接关系。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>把句子拼起来会让模型以为是一篇文章吗？</summary><p>若只做普通拼接和全局因果掩码，后面文档确实能看到前面文档。独立样本训练通常要用明确边界与相应 mask，具体策略须与训练目标一致。</p></details><details><summary>所有项目都应立即开启 packing 吗？</summary><p>短样本很多时收益通常更明显。应先检查真实有效比例、支持的注意力内核和标签语义，再对比吞吐与训练结果，避免节约 padding 却改变任务。</p></details><details><summary>位置编号需要每篇从零开始吗？</summary><p>可以按具体模型训练方案处理，常见独立样本 packing 会重置位置。必须保持 RoPE、文档掩码与标签边界一致，并用小样本对照未拼接计算结果。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>独立样本 pack 中，能否让样本 A 的尾部预测样本 B 的首个词？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 应该屏蔽跨样本目标</label><label><input type="radio" name="quiz-1" value="1"> 仅最长 pack 允许</label><label><input type="radio" name="quiz-1" value="2"> 应该允许</label></div>
@@ -75,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 一定降低</label><label><input type="radio" name="quiz-2" value="1"> 也翻倍</label><label><input type="radio" name="quiz-2" value="2"> 还要测实际 kernel 和 batch 行为</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>逻辑填充改善了，实际 kernel 的算量和访存取决于实现。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>Packed 与未 packed 如何做等价验收？</summary><p>关闭 dropout 或控制随机源，检查对应位置的 logits 与 loss、位置编码、跨样本 mask 和归一分母，再比较吞吐。</p></details><details><summary>直接拼接文档再预测下一文档是否总是 bug？</summary><p>应根据数据策略判断。某些预训练使用带 EOS 的连续 token 流，独立 SFT 会话通常显式隔离。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2107.02027" target="_blank" rel="noopener noreferrer">Efficient Sequence Packing without Cross-contamination</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></div><div><span>下一篇</span><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>Packed 与未 packed 如何做等价验收？</summary><p>关闭 dropout 或控制随机源，检查对应位置的 logits 与 loss、位置编码、跨样本 mask 和归一分母，再比较吞吐。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></details><details><summary>直接拼接文档再预测下一文档是否总是 bug？</summary><p>应根据数据策略判断。某些预训练使用带 EOS 的连续 token 流，独立 SFT 会话通常显式隔离。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/causal-attention.html">因果注意力与 QKV</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2107.02027" target="_blank" rel="noopener noreferrer">Efficient Sequence Packing without Cross-contamination</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></div><div><span>下一篇</span><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const doc=[9,14,3,8,6,13,3,4].map((len,i)=>({len,id:String.fromCharCode(65+i)}));
 const order=p.policy==="ffd"?[...doc].sort((a,b)=>b.len-a.len):doc;
 const bins=[];
@@ -103,8 +109,6 @@ const cross=b=>p.mask==="open"?triangular(b.used)-b.docs.reduce((s,d)=>s+triangu
 return {metrics:[["slot 利用率",fmt(100*used/allocated,1)+"%"],["pad slot",allocated-used],["跨样本逻辑配对",bins.reduce((s,b)=>s+cross(b),0)]],
   table:{headers:["pack","样本（长度）","占用","padding","跨样本配对"],
   rows:bins.map((b,i)=>[i+1,b.docs.map(d=>d.id+" ("+d.len+")").join(" / "),b.used,p.capacity-b.used,cross(b)])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

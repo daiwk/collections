@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="运行 GPipe 或 1F1B 教学调度，比较气泡与待反向激活数。">
-  <title>Pipeline Parallel 与 1F1B · 大模型面试实验室</title>
+  <meta name="description" content="流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。">
+  <title>Pipeline Parallel 与 1F1B · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training">训练 Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#training-distributed-training">分布式训练</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#training">训练 Infra</a><span>/</span><a href="../../index.html#training-distributed-training">分布式训练</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Pipeline Parallel 与 1F1B</h1>
-      <p>运行 GPipe 或 1F1B 教学调度，比较气泡与待反向激活数。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>Pipeline Parallel 与 1F1B</h1><p class="lead">流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道模型有先后依赖的多层 · 理解前向预测和反向求梯度</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>把模型分到四张卡，为什么仍有卡闲着？</h2><p>工厂流水线里，第一站加工完，产品才能进入第二站。只生产一件时，后面的工人先等，前面的工人做完又等。流水线并行把模型的层分给不同设备，再把一个训练批拆成许多微批，让不同站同时处理不同产品。开始填满和最后排空的空闲叫气泡。1F1B 让前向和反向交替，主要帮助减少同时保留的激活。</p>
+      <div class="everyday-example"><p>有 4 个阶段、8 个微批且各阶段等速时，简单同步流水线的气泡比例约为 3÷11=27.3%。若只送 1 个微批，前后等待会占去大部分容量。</p></div>
+      <p class="takeaway">流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>从填满到排空一条训练流水</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>填入微批</strong><span>第一个微批依次经过四个阶段，后续微批从第一阶段继续进入。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>交替前反向</strong><span>1F1B 在预热后交替处理一个前向和一个反向，及时释放激活。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>排空再更新</strong><span>最后一个微批进入后，等剩余反向经过各阶段，完成一次更新。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>填入微批</h3><p>各阶段只持有本段层的权重，前向把激活交给下游。开始时下游还没拿到输入，因此有些设备空闲，这一部分是填充气泡。</p></div><div class="step-detail" id="visual-detail-1"><h3>交替前反向</h3><p>反向需要下游传回输入梯度，也需要此前保存的前向状态。早点反向可减少未释放状态，但同步更新仍要等待整个批的梯度完成。</p></div><div class="step-detail" id="visual-detail-2"><h3>排空再更新</h3><p>图中的简单模型假设各阶段等速。若某阶段特别慢，它会让上下游等待，实际布局需要按执行时间和显存重新平衡。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\rho_{\mathrm{bubble}}\approx\frac{P-1}{M+P-1}">\rho_{\mathrm{bubble}}\approx\frac{P-1}{M+P-1}</div></div>
+          <dl class="symbol-list"><div><dt>ρbubble</dt><dd>均衡同步流水线中理想气泡占比</dd></div><div><dt>P</dt><dd>流水线阶段数</dd></div><div><dt>M</dt><dd>一次更新中的微批数量</dd></div></dl><p>阶段多时需要更多微批才能摊薄填充和排空。这个近似要求各阶段前反向工作平衡，并使用简化同步调度。它描述时间利用率，GPipe 与 1F1B 即使气泡相近，激活峰值也可能明显不同。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>4 个阶段产生 3 份填充排空项。</li><li>8 个微批时，气泡比例为 3÷(8+3)=27.3%。</li><li>增至 32 个微批后，比例变为 3÷35≈8.6%。</li></ol><p class="worked-conclusion">更多微批可摊薄气泡，但总 batch、单微批大小和 kernel 效率也会变化，不能只优化这一项。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>每次 F/B 恰占一个时隙，通信和 optimizer 耗时取零。一个 stage 的结果在下一时隙对依赖可见。GPipe 反向按 microbatch 降序。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>每次 F/B 恰占一个时隙，通信和 optimizer 耗时取零。一个 stage 的结果在下一时隙对依赖可见。GPipe 反向按 microbatch 降序。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">Pipeline stage 数</label><output for="control-0" data-unit="" aria-hidden="true">4</output></div>
             <input id="control-0" name="stages" type="range" min="2" max="6" step="1" value="4">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">调度方式</label></div>
             <select id="control-2" name="schedule"><option value="1f1b" selected>同步 1F1B</option><option value="gpipe">GPipe</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定默认 stage 和 microbatch，在两种调度之间切换，比较峰值激活数。</li><li>将 microbatch 降到 1，查看什么时候只有一个 stage 在工作。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>固定默认 stage 和 microbatch，在两种调度之间切换，比较峰值激活数。</li><li>将 microbatch 降到 1，查看什么时候只有一个 stage 在工作。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>层分片</h3><p>pipeline stage 各自持有连续或交错的层。前向把激活交给下游，反向把输入梯度交给上游。一批数据切成多个 microbatch 填充流水。</p></div><div><h3>GPipe</h3><p>全前向完成后再全反向，更新使用整个 batch 的梯度。未启用重计算时，最早 stage 需要保留多个 microbatch 的前向状态。</p></div><div><h3>同步 1F1B</h3><p>每个 stage 经过 warm-up 后交替做一次前向、一次反向，最后 flush outstanding 反向。同一次更新内微批使用同一权重版本，待反向激活数可下降。</p></div></div><pre class="formula" aria-label="计算公式">均衡 stage 与等长 F/B 的理想气泡率 = (P−1)/(M+P−1)，其中 P 为 stage 数，M 为 microbatch 数</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>层分片</h3><p>先理解一份数据为何必须按层前进。 pipeline stage 各自持有连续或交错的层。前向把激活交给下游，反向把输入梯度交给上游。一批数据切成多个 microbatch 填充流水。</p></section><section><h3>GPipe</h3><p>调度会改变同时保留多少份前向状态。 全前向完成后再全反向，更新使用整个 batch 的梯度。未启用重计算时，最早 stage 需要保留多个 microbatch 的前向状态。</p></section><section><h3>同步 1F1B</h3><p>理想气泡公式还需要均衡与同步条件。 每个 stage 经过 warm-up 后交替做一次前向、一次反向，最后 flush outstanding 反向。同一次更新内微批使用同一权重版本，待反向激活数可下降。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>阶段按层数平均却不按耗时平衡，会形成慢阶段。</li><li>微批变多但单微批变小，可能让矩阵乘效率下降。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>微批是什么？</summary><p>把一次更新需要的样本进一步切成小份，每份独立完成前后向，再累加梯度。多份小数据在不同阶段穿行，给流水线提供同时工作的机会。</p></details><details><summary>为什么训练预算要看流水线？</summary><p>同样的卡数，气泡和慢阶段会减少有效吞吐。估工期时应使用真实并行计划下的 token/s，特别关注长序列、微批限制与显存峰值。</p></details><details><summary>1F1B 会使用旧权重吗？</summary><p>这里讲同步 1F1B，同一次更新的所有微批使用一致权重，等反向收齐再更新。异步流水线可能使用不同权重版本，其收敛与一致性需要另行分析。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>均衡的四个 stage、四个 microbatch，理想气泡占总时隙比例约多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 25%</label><label><input type="radio" name="quiz-1" value="1"> 43%</label><label><input type="radio" name="quiz-1" value="2"> 75%</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 减少等待反向的激活数量</label><label><input type="radio" name="quiz-2" value="1"> 各 stage 不再通信</label><label><input type="radio" name="quiz-2" value="2"> 参数总量减少一半</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>已经完成的前向更早进入反向，其保存的状态可更早释放。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么多加 microbatch 有时无法再提速？</summary><p>在全局 batch 固定时，每次 microbatch 的样本数可能变小，GEMM 效率下降，P2P 与启动次数增加。也要满足全局 batch 和训练语义。</p></details><details><summary>Layer 数每 stage 都相同，为什么还是不平衡？</summary><p>Embedding、LM head、输入输出传输和 MoE 路由可让各 stage FLOPs 与显存明显不同。按耗时、显存和链路测量结果再切分。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1811.06965" target="_blank" rel="noopener noreferrer">GPipe 原论文</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></div><div><span>下一篇</span><a href="fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么多加 microbatch 有时无法再提速？</summary><p>在全局 batch 固定时，每次 microbatch 的样本数可能变小，GEMM 效率下降，P2P 与启动次数增加。也要满足全局 batch 和训练语义。</p></details><details><summary>Layer 数每 stage 都相同，为什么还是不平衡？</summary><p>Embedding、LM head、输入输出传输和 MoE 路由可让各 stage FLOPs 与显存明显不同。按耗时、显存和链路测量结果再切分。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1811.06965" target="_blank" rel="noopener noreferrer">GPipe 原论文</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></div><div><span>下一篇</span><a href="fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const stages = p.stages, micro = p.micro;
 const queues = Array.from({length:stages}, (_, stage) => {
   const forward = Array.from({length:micro}, (_, i) => ["F", i]);
@@ -124,8 +131,6 @@ return {
     rows:timeline.slice(0, 18).map((row,i) => [i+1,...row])},
   note: timeline.length > 18 ? "表格显示前 18 个时隙，指标使用完整时间线。F 为前向，B 为反向。" : "F 为前向，B 为反向。编号表示 microbatch。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

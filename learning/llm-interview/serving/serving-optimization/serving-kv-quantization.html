@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="计算低比特 KV 的元数据与未量化近期缓存，分辨收益对上下文长度的依赖。">
-  <title>KV Cache 量化与长上下文 · 大模型面试实验室</title>
+  <meta name="description" content="KV 量化压缩请求历史，残差保留段、分组元数据和量化轴共同决定容量与质量。">
+  <title>KV Cache 量化与长上下文 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-optimization">量化、推测解码与模型部署</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-optimization">量化、推测解码与模型部署</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>KV Cache 量化与长上下文</h1>
-      <p>计算低比特 KV 的元数据与未量化近期缓存，分辨收益对上下文长度的依赖。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">深入 · 约 12 分钟</p>
+      <h1>KV Cache 量化与长上下文</h1><p class="lead">KV 量化压缩请求历史，残差保留段、分组元数据和量化轴共同决定容量与质量。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解 KV Cache 的容量来源 · 了解分组量化需要 scale</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>权重已经压缩，长对话为什么仍然很占显存？</h2><p>权重是一份共享模型，KV 是每条请求随历史增加的工作笔记。长上下文或高并发下，笔记可能比权重更占空间。KV 量化把历史 K/V 也写成低位值，减少驻留和读取流量。最近一段可以先留较高精度，再批量转成低位。Key 与 Value 的分布和敏感方向不同，选择量化轴、分组和保留段要有数据依据。</p>
+      <div class="everyday-example"><p>4096 token 的缓存中，最近 128 token 保留 BF16，其余用 4 位。忽略 scale 时，相对全 BF16 的容量比例为 (3968×0.5+128×2)÷(4096×2)≈27.3%，并非正好四分之一。</p></div>
+      <p class="takeaway">KV 量化压缩请求历史，残差保留段、分组元数据和量化轴共同决定容量与质量。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>旧历史压缩，最近状态保留高精度</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>新增高精度段</strong><span>新 token 的 KV 先进入较高精度的近期缓冲，避免每次都处理小量量化。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>分组写低位</strong><span>旧段按选定的轴与组大小计算 scale，再存低位编号。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>查询时还原</strong><span>注意力读取历史，在支持的内核里反量化或以融合方式参与计算。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>新增高精度段</h3><p>保留段提高近期状态精度，也给批量量化提供粒度。它占用额外空间，长度应结合方案要求与真实任务验证。</p></div><div class="step-detail" id="visual-detail-1"><h3>分组写低位</h3><p>例如 KIVI 的方案根据观测分布分别选择 Key 和 Value 的量化方向。其他格式和模型未必沿用同一轴，不能只看位数。</p></div><div class="step-detail" id="visual-detail-2"><h3>查询时还原</h3><p>节省读带宽的同时增加量化、反量化与元数据访问。长文检索、数值与远距离依赖任务应专门评估误差。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M\approx E\left[(T-R)\left(\frac{b_q}{8}+\frac{s}{G}\right)+Rb_h\right]">M\approx E\left[(T-R)\left(\frac{b_q}{8}+\frac{s}{G}\right)+Rb_h\right]</div></div>
+          <dl class="symbol-list"><div><dt>M</dt><dd>简化 KV 总字节数</dd></div><div><dt>E</dt><dd>每 token 的 KV 元素总数</dd></div><div><dt>T</dt><dd>历史 token 数</dd></div><div><dt>R</dt><dd>保留高精度的近期 token 数</dd></div><div><dt>bq</dt><dd>低位编号位数</dd></div><div><dt>s</dt><dd>每组 scale 等元数据字节数</dd></div><div><dt>G</dt><dd>每组元素数</dd></div><div><dt>bh</dt><dd>高精度元素字节数</dd></div></dl><p>旧历史按低位编号加每组元数据计费，最近 R 个 token 按高精度计费。假定 T 不小于 R，且各组均匀。实际应考虑 Key/Value 不同分组轴、块尾与头布局，速度还取决于读写路径是否高效融合。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>T=4096、R=128，低位 4 bit 即每元素 0.5 字节，高精度每元素 2 字节。</li><li>每元素跨历史总字节为 3968×0.5+128×2=2240。</li><li>全 BF16 为 8192，比例约 27.3%，加 scale 后还会略高。</li></ol><p class="worked-conclusion">压缩能提高长历史容量，输出速度和质量要按实际长度与并发共同验收。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>使用 BF16 基线每 token 128 KiB、简化为每 64 元素一个 16-bit scale。最近 R 个 token 仍用 BF16，其余做统一位宽量化。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>使用 BF16 基线每 token 128 KiB、简化为每 64 元素一个 16-bit scale。最近 R 个 token 仍用 BF16，其余做统一位宽量化。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">已保留历史</label><output for="control-0" data-unit="token" aria-hidden="true">8192 token</output></div>
             <input id="control-0" name="history" type="range" min="256" max="65536" step="256" value="8192">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">较旧 KV 位宽</label></div>
             <select id="control-2" name="bits"><option value="8">8 bit</option><option value="4" selected>4 bit</option><option value="2">2 bit</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把 BF16 残差长度提高到超过历史，检查低位量化的节省。</li><li>保持近期残差不变，拉长历史，观察压缩比的极限。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把 BF16 残差长度提高到超过历史，检查低位量化的节省。</li><li>保持近期残差不变，拉长历史，观察压缩比的极限。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>压缩的是状态</h3><p>Decode 每步读取历史 KV。量化可节省驻留空间与读带宽，实际速度取决于读写路径、反量化和量化内核的融合。</p></div><div><h3>轴与残差段</h3><p>KIVI 在其方案中按通道量化 Key，按 token 量化 Value，并保留近期半精度残差段。它们是根据所观察分布选择的轴。</p></div><div><h3>质量与兼容性</h3><p>要核对 FP8/int8 量化 scale 和 kernel 支持，按输入长度、上下文信息位置、长文本检索与生成质量分别评估。</p></div></div><pre class="formula" aria-label="计算公式">cache ≈ elements × [(T−R) × (b/8 + scale_bytes/group) + R × 2]</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>压缩的是状态</h3><p>缓存量化压缩的是每请求历史。 Decode 每步读取历史 KV。量化可节省驻留空间与读带宽，实际速度取决于读写路径、反量化和量化内核的融合。</p></section><section><h3>轴与残差段</h3><p>分组轴与近期保留共同影响误差。 KIVI 在其方案中按通道量化 Key，按 token 量化 Value，并保留近期半精度残差段。它们是根据所观察分布选择的轴。</p></section><section><h3>质量与兼容性</h3><p>读取节省需扣除量化路径额外开销。 要核对 FP8/int8 量化 scale 和 kernel 支持，按输入长度、上下文信息位置、长文本检索与生成质量分别评估。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>忘记保留段和元数据，会高估压缩率。</li><li>只测短输入质量，会漏掉长距离状态误差。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>权重量化和 KV 量化可一起用吗？</summary><p>两者处理不同张量，原则上可组合，但具体模型和引擎需要支持对应内核。误差也可能叠加，应在完整部署配置上测质量，而非只拼单项结果。</p></details><details><summary>是否能把上下文上限直接扩大四倍？</summary><p>缓存只占总显存的一部分，元数据、近期高精度段和其他工作区还在。长历史也增加读取和注意力计算，容量允许不代表延迟仍达标。</p></details><details><summary>为什么要分别评估 Key 和 Value？</summary><p>它们参与计算的角色不同，分布、异常值方向和误差传播也不同。量化轴选择不当会使某些通道或位置误差更大，长距离任务可能比平均指标更敏感。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="2">
         <legend>近期窗口用 BF16 时短请求能否必然得到低比特方案的最大压缩比？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 能</label><label><input type="radio" name="quiz-1" value="1"> 只有 prompt 与输出等长时可以</label><label><input type="radio" name="quiz-1" value="2"> 不能，可能全部历史都在 BF16 残差内</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 查阅 K/V 时仍有元数据与反量化开销</label><label><input type="radio" name="quiz-2" value="1"> 较低位宽一定会加速</label><label><input type="radio" name="quiz-2" value="2"> 它只影响训练数据顺序</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>只有带宽收益超过转换和 kernel 开销时延迟才会下降。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>权重量化后显存仍爆，为什么先看 KV？</summary><p>权重近似固定，活跃请求、上下文长度和保留策略决定增长的 KV。拆分各类占用并观测内存高水位。</p></details><details><summary>怎样确认 cache dtype 的更改不会引入静默问题？</summary><p>验证量化 scale 加载与 schema、缓存传输/重用的 dtype 一致性，再以同样数据、种子、采样配置对比质量与 GPU trace。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2402.02750" target="_blank" rel="noopener noreferrer">KIVI 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/features/quantization/quantized_kvcache/" target="_blank" rel="noopener noreferrer">vLLM 量化 KV Cache 文档</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a></div><div><span>下一篇</span><a href="serving-speculative-decoding.html">Speculative Decoding 与接受率</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>权重量化后显存仍爆，为什么先看 KV？</summary><p>权重近似固定，活跃请求、上下文长度和保留策略决定增长的 KV。拆分各类占用并观测内存高水位。</p></details><details><summary>怎样确认 cache dtype 的更改不会引入静默问题？</summary><p>验证量化 scale 加载与 schema、缓存传输/重用的 dtype 一致性，再以同样数据、种子、采样配置对比质量与 GPU trace。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2402.02750" target="_blank" rel="noopener noreferrer">KIVI 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/features/quantization/quantized_kvcache/" target="_blank" rel="noopener noreferrer">vLLM 量化 KV Cache 文档</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-weight-quantization.html">权重量化、激活量化与 Kernel 支持</a></div><div><span>下一篇</span><a href="serving-speculative-decoding.html">Speculative Decoding 与接受率</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const recent = Math.min(p.residual,p.history);
 const elements = 64*1024;
 const quantPath = (p.history-recent)*elements*(Number(p.bits)/8 + 2/64)/1024**2;
@@ -94,8 +101,6 @@ const orig = p.history*elements*2/1024**2;
 return {metrics:[['量化 + BF16 合计',fmt(quantPath+recentPath)+' MiB'],['较 BF16 压缩',fmt(orig/(quantPath+recentPath))+'×'],['量化 token 占比',fmt((p.history-recent)/p.history*100)+'%']],
   bars:{title:'单个请求的 KV 驻留',unit:'MiB',items:[['全 BF16',orig],['较老的 KV（含 scale）',quantPath],['近期 BF16',recentPath],['混合总量',quantPath+recentPath]]},
   note:'轴、分组、对齐和处理方式因具体格式而异。该教学模型没有模拟质量和反量化开销。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

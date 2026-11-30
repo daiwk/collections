@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用块表解释非连续 KV、动态分配和尾块碎片。">
-  <title>PagedAttention 与块式 KV 分配 · 大模型面试实验室</title>
+  <meta name="description" content="块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。">
+  <title>PagedAttention 与块式 KV 分配 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>PagedAttention 与块式 KV 分配</h1>
-      <p>用块表解释非连续 KV、动态分配和尾块碎片。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>PagedAttention 与块式 KV 分配</h1><p class="lead">块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解数组可分成固定大小块 · 知道历史长度会逐步增长</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>每条对话都在变长，显存怎样避免留下许多无法利用的空洞？</h2><p>可以把显存想成一本可借出的活页本。若为每条对话预留一整段连续页面，实际长度较短时会空置很多页，后续变长还可能找不到相邻空间。PagedAttention 把 KV 分成固定大小块，请求通过块表记住“逻辑第几块放在哪里”，用完再借新块。物理块可以分散，空闲块也能被其他请求立即使用。</p>
+      <div class="everyday-example"><p>一块能放 16 个 token。长度 17 的请求要两块，最后空 15 个位置。若按最大长度 4096 一次预留，浪费会大得多。多个请求也能引用相同完整前缀块，修改共享尾块时则要保护其他读者。</p></div>
+      <p class="takeaway">块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>逻辑历史怎样找到物理 KV 块</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>按块编号</strong><span>请求把 token 0 到 15 记为逻辑块 0，16 到 31 记为逻辑块 1。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>查块表</strong><span>块表可以把逻辑块 0 映射到物理块 7，把逻辑块 1 映射到物理块 2。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>增量借还</strong><span>生成到新块时再申请，结束或取消后归还无引用块。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>按块编号</h3><p>逻辑编号描述文本顺序，与实际显存位置无关。分块大小决定尾部最坏会留下多少无效位置，也影响块表与内核访问开销。</p></div><div class="step-detail" id="visual-detail-1"><h3>查块表</h3><p>注意力 kernel 按映射读到正确 KV，物理块无需相邻。表项、布局和访存间接寻址都需要实现支持，不能只更换分配器。</p></div><div class="step-detail" id="visual-detail-2"><h3>增量借还</h3><p>共享前缀块通常带引用计数。若要改写已共享内容，需先复制或采用正确写时策略，避免一条请求破坏另一条历史。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="pages">
+              <figcaption><h3>逻辑序列与物理显存块</h3></figcaption>
+              <canvas role="img" aria-label="逻辑序列与物理显存块" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>当前保存的 token 数 <output>7</output><input type="range" min="1" max="12" step="1" value="7"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="n_i=\left\lceil\frac{T_i}{K}\right\rceil,\qquad U=\sum_i(n_iK-T_i)">n_i=\left\lceil\frac{T_i}{K}\right\rceil,\qquad U=\sum_i(n_iK-T_i)</div></div>
+          <dl class="symbol-list"><div><dt>ni</dt><dd>第 i 条请求需要的物理块数</dd></div><div><dt>Ti</dt><dd>该请求已占 token 数</dd></div><div><dt>K</dt><dd>每块 token 容量</dd></div><div><dt>U</dt><dd>全部请求块尾闲置 token 位置数</dd></div></dl><p>每条请求把长度除以块容量并向上取整，最后一块剩余位置就是内部碎片。对各请求求和得到总尾部浪费。该式不包含共享块节省，也未计块表字节，小块节省尾部但可能增加间接访问和管理成本。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>长度分别为 17 和 31，块容量 16。</li><li>两条请求都需 2 块，共分配 64 个位置。</li><li>实际 48 token，尾部共空 16 个位置。</li></ol><p class="worked-conclusion">块大小应结合真实长度分布和 kernel 效率选择，不能只最小化尾部浪费。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>让 4 个不同长度的请求共享物理块池，对比为每个请求预留最大长度的朴素连续布局。固定其余 3 条请求长度为 91、249、511 token。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>让 4 个不同长度的请求共享物理块池，对比为每个请求预留最大长度的朴素连续布局。固定其余 3 条请求长度为 91、249、511 token。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">请求 A 当前长度</label><output for="control-0" data-unit="token" aria-hidden="true">129 token</output></div>
             <input id="control-0" name="current" type="range" min="1" max="512" step="1" value="129">
@@ -49,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-2">连续布局预留上限</label><output for="control-2" data-unit="token / 请求" aria-hidden="true">1024 token / 请求</output></div>
             <input id="control-2" name="limit" type="range" min="512" max="2048" step="128" value="1024">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把请求 A 设为块大小的整数倍，再加一个 token，观察尾块。</li><li>保持长度不变，比较 8 和 64 token 块的表项数和尾部浪费。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把请求 A 设为块大小的整数倍，再加一个 token，观察尾块。</li><li>保持长度不变，比较 8 和 64 token 块的表项数和尾部浪费。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>逻辑到物理</h3><p>每个请求有逻辑 token 位置。逻辑块经块表映射到物理块，kernel 按映射访问 KV，使序列增量可从任意空闲块扩展。</p></div><div><h3>内部碎片和共享</h3><p>单个普通序列的未填尾块最多浪费 block_size − 1 个 slot。空闲块可供其他请求使用。共享前缀的块需要引用计数，写入共享尾块前可做 copy-on-write。</p></div><div><h3>块大小影响</h3><p>小块减少尾部浪费，提高共享粒度。大块可能减少表项和访存间接开销。最优点取决于长度分布和 kernel 布局。</p></div></div><pre class="formula" aria-label="计算公式">blocks_i = ceil(tokens_i / block_size)；tail_waste = Σ(blocks_i × block_size − tokens_i)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>逻辑到物理</h3><p>区分逻辑顺序与物理存放位置。 每个请求有逻辑 token 位置。逻辑块经块表映射到物理块，kernel 按映射访问 KV，使序列增量可从任意空闲块扩展。</p></section><section><h3>内部碎片和共享</h3><p>共享与尾块修改需要明确生命周期。 单个普通序列的未填尾块最多浪费 block_size − 1 个 slot。空闲块可供其他请求使用。共享前缀的块需要引用计数，写入共享尾块前可做 copy-on-write。</p></section><section><h3>块大小影响</h3><p>块大小同时影响容量和执行效率。 小块减少尾部浪费，提高共享粒度。大块可能减少表项和访存间接开销。最优点取决于长度分布和 kernel 布局。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>共享块释放时不看引用计数，会使仍在使用的请求读到无效数据。</li><li>只算 token 容量不计表项与工作区，会低估物理开销。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>PagedAttention 会改变模型答案吗？</summary><p>正确实现中，它按块表读取与连续存储相同的逻辑 KV，改变的是内存组织。数值差异可能来自具体 kernel 的归约顺序，仍需按容差与任务测试。</p></details><details><summary>它主要帮产品解决什么？</summary><p>同样显存可以更灵活承接长短混合请求，减少过度预留，并支持一定粒度的前缀共享。真实并发提升取决于请求分布和其他资源约束。</p></details><details><summary>块越小越好吗？</summary><p>小块减少尾部闲置并提高共享粒度，但块表更大、间接访问更频繁，内核可能更难高效加载。需要按长度分布与硬件测端到端表现。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>块大小 16，单请求已有 17 token，占几个块？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 1</label><label><input type="radio" name="quiz-1" value="1"> 2</label><label><input type="radio" name="quiz-1" value="2"> 17</label></div>
@@ -74,26 +90,19 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 把逻辑 KV 块映射到物理显存块</label><label><input type="radio" name="quiz-2" value="1"> 改变注意力的因果关系</label><label><input type="radio" name="quiz-2" value="2"> 对激活权重做 int4 量化</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>attention kernel 通过映射访问非连续的物理块。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>PagedAttention 和 FlashAttention 各解决什么问题？</summary><p>块式分配和访问解决 KV 地址和容量利用，FlashAttention tiling 解决注意力中间矩阵的 HBM IO。一套 engine 可以兼用。</p></details><details><summary>beam 的两个分支共享块，什么时候复制？</summary><p>共享完整只读前缀。若多个分支对同一共享尾块继续写入，先隔离可写副本，再各自追加，引用归零后回收块。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></li><li><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></li><li><a href="../serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/design/prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM 前缀缓存设计</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></div><div><span>下一篇</span><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>PagedAttention 和 FlashAttention 各解决什么问题？</summary><p>块式分配和访问解决 KV 地址和容量利用，FlashAttention tiling 解决注意力中间矩阵的 HBM IO。一套 engine 可以兼用。</p></details><details><summary>beam 的两个分支共享块，什么时候复制？</summary><p>共享完整只读前缀。若多个分支对同一共享尾块继续写入，先隔离可写副本，再各自追加，引用归零后回收块。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></li><li><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></li><li><a href="../serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/design/prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM 前缀缓存设计</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></div><div><span>下一篇</span><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const block = Number(p.block);
 const requests = [p.current,91,249,511];
 const rows = requests.map((n, i) => [String.fromCharCode(65 + i),n,Math.ceil(n/block),Math.ceil(n/block)*block-n]);
 const occupied = requests.reduce((sum, n) => sum + Math.ceil(n / block) * block, 0);
 return {metrics:[['有效 token',requests.reduce((a,b)=>a+b,0)],['分页分配 slot',occupied],['朴素连续预留 slot',4*p.limit]],table:{headers:['请求','逻辑 token','已分配块','尾块空 slot'],rows},
   note:'这里只展示无共享的块分配。旧块可以释放和复用，实际预留方案也可以采取更灵活的增长策略。'};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

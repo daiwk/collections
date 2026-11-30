@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从图像尺寸、patch 和空间合并估算语言模型上下文占用。">
-  <title>视觉 Token、投影与多模态预算 · 大模型面试实验室</title>
+  <meta name="description" content="一张图片怎样变成模型能读的数字？ 视觉预算与分辨率、切块和后续压缩共同相关。">
+  <title>视觉 Token、投影与多模态预算 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-05-evaluation">评测、检索与多模态</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-05-evaluation">评测、检索与多模态</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>视觉 Token、投影与多模态预算</h1>
-      <p>从图像尺寸、patch 和空间合并估算语言模型上下文占用。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 12 分钟</p>
+      <h1>视觉 Token、投影与多模态预算</h1><p class="lead">一张图片怎样变成模型能读的数字？ 视觉预算与分辨率、切块和后续压缩共同相关。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>一张图片怎样变成模型能读的数字？</h2><p>读一张报表时，我们先看局部字块，再理解它们的空间关系。视觉模型常把图片拆成小块 patch，把每块编码成向量，再连接到语言模型。一张高分辨率图会产生更多视觉内容，有些模型还会裁成多张图或压缩合并 token。看清小字、处理更多图片与降低成本之间存在取舍。</p>
+      <div class="everyday-example"><p>一张 448×448 图片按 14×14 像素切块，得到 32×32=1,024 块。若模型再把每 4 块合并，传给语言模型的 token 数会更少。下面按明确的简化切块规则，观察分辨率、patch 与预算的关系。</p></div>
+      <p class="takeaway">视觉预算与分辨率、切块和后续压缩共同相关。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>一张图片怎样变成模型能读的数字的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>图片拆小块</strong><span>按 patch 或动态裁图切开图像，保留局部内容与位置线索。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>编码成视觉特征</strong><span>视觉编码器把像素块变成向量，投影或合并后接入语言模型。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>连同文本理解</strong><span>问题与视觉向量一起参与建模，输出描述、推理或结构化结果。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>图片拆小块</h3><p>ViT 将图像拆成 patch，再映射成特征序列。输入可能先 resize、pad、切高分辨率 tile 或按动态策略处理，需用实际预处理器核算。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></div><div class="step-detail" id="visual-detail-1"><h3>编码成视觉特征</h3><p>一种常见结构用视觉编码器、投影器与 LLM，把视觉表示对齐到语言模型隐藏宽度。重采样或空间合并减少送入 LLM 的 token。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></div><div class="step-detail" id="visual-detail-2"><h3>连同文本理解</h3><p>视觉 token 增加 prefill 序列长度。降低分辨率与合并能削减成本，但小字、表格和细粒度定位通常要重点验收。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="N_{\mathrm{patch}}=\left\lceil\frac HP\right\rceil\left\lceil\frac WP\right\rceil,\qquad N_{\mathrm{visual}}\approx\frac{N_{\mathrm{patch}}}{r}">N_{\mathrm{patch}}=\left\lceil\frac HP\right\rceil\left\lceil\frac WP\right\rceil,\qquad N_{\mathrm{visual}}\approx\frac{N_{\mathrm{patch}}}{r}</div></div>
+          <dl class="symbol-list"><div><dt>H、W</dt><dd>图像高宽，单位像素</dd></div><div><dt>P</dt><dd>方形 patch 边长</dd></div><div><dt>r</dt><dd>示例中的合并或压缩比例</dd></div><div><dt>N_visual</dt><dd>近似传给语言模型的视觉 token 数</dd></div></dl><p>视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>448/14=32，每边 32 块。</li><li>总 patch 为 32²=1,024。</li><li>若每 4 块合成 1 个视觉 token，约得 256 token。</li></ol><p class="worked-conclusion">视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>用规则 patch 网格，边缘 pad 到整 patch。固定额外文字 512 token，空间合并边缘同样 pad，排除特殊 token 与多 tile。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一张 448×448 图片按 14×14 像素切块，得到 32×32=1,024 块。若模型再把每 4 块合并，传给语言模型的 token 数会更少。下面按明确的简化切块规则，观察分辨率、patch 与预算的关系。 用规则 patch 网格，边缘 pad 到整 patch。固定额外文字 512 token，空间合并边缘同样 pad，排除特殊 token 与多 tile。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">图像宽度</label><output for="control-0" data-unit="px" aria-hidden="true">896 px</output></div>
             <input id="control-0" name="w" type="range" min="224" max="2240" step="112" value="896">
@@ -53,21 +73,12 @@
           <div class="lab-control">
             <div><label for="control-3">合并方格</label></div>
             <select id="control-3" name="merge"><option value="1">不合并</option><option value="2" selected>2 × 2</option><option value="4">4 × 4</option></select>
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>宽高同时翻倍，查看原始 patch 数量的变化。</li><li>保持大图，将合并方格调整为 4×4，算出额外文字所占的上下文比例。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>宽高同时翻倍，查看原始 patch 数量的变化。</li><li>保持大图，将合并方格调整为 4×4，算出额外文字所占的上下文比例。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>视觉输入</h3><p>ViT 将图像拆成 patch，再映射成特征序列。输入可能先 resize、pad、切高分辨率 tile 或按动态策略处理，需用实际预处理器核算。</p></div><div><h3>接入 LLM</h3><p>一种常见结构用视觉编码器、投影器与 LLM，把视觉表示对齐到语言模型隐藏宽度。重采样或空间合并减少送入 LLM 的 token。</p></div><div><h3>预算与质量</h3><p>视觉 token 增加 prefill 序列长度。降低分辨率与合并能削减成本，但小字、表格和细粒度定位通常要重点验收。</p></div></div><pre class="formula" aria-label="计算公式">N_raw = ceil(W / patch) × ceil(H / patch)
-N_merged = ceil(grid_W / merge) × ceil(grid_H / merge)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>图片拆小块</h3><p>按 patch 或动态裁图切开图像，保留局部内容与位置线索。 ViT 将图像拆成 patch，再映射成特征序列。输入可能先 resize、pad、切高分辨率 tile 或按动态策略处理，需用实际预处理器核算。</p></section><section><h3>编码成视觉特征</h3><p>视觉编码器把像素块变成向量，投影或合并后接入语言模型。 一种常见结构用视觉编码器、投影器与 LLM，把视觉表示对齐到语言模型隐藏宽度。重采样或空间合并减少送入 LLM 的 token。</p></section><section><h3>连同文本理解</h3><p>问题与视觉向量一起参与建模，输出描述、推理或结构化结果。 视觉 token 增加 prefill 序列长度。降低分辨率与合并能削减成本，但小字、表格和细粒度定位通常要重点验收。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只按原图像素估 token，遗漏动态裁图和特殊标记。</li><li>视觉编码器看不清的小字，语言模型可能流畅地补出错误内容。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>视觉 token 是图片的文字描述吗？</summary><p>通常是视觉编码器产生的数字向量，可以包含纹理、位置和语义信息。它未必先生成文字，也不会自动等同于 OCR 识别结果。</p></details><details><summary>把图片压小，回答一定更便宜更好吗？</summary><p>压小可能减少视觉 token 和延迟，也可能让表格小字、坐标和细线不可辨认。产品应按识字、空间定位和整体语义等场景测试分辨率预算。</p></details><details><summary>为什么不同模型同一图片 token 数不同？</summary><p>它们可能采用不同 patch、动态分辨率、裁图数量和 token 合并方式。先读取对应模型的处理器规则，再用真实预处理输出核对实际序列长度。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>同一 patch 大小，图像高宽各翻倍，patch 网格规模约变多少？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 4 倍</label><label><input type="radio" name="quiz-1" value="1"> 2 倍</label><label><input type="radio" name="quiz-1" value="2"> 8 倍</label></div>
@@ -79,26 +90,19 @@ N_merged = ceil(grid_W / merge) × ceil(grid_H / merge)</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 浮点格式命名</label><label><input type="radio" name="quiz-2" value="1"> 小字 OCR 与局部定位</label><label><input type="radio" name="quiz-2" value="2"> 纯文本词表完整性</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>空间细节可能被压缩或丢失，要评估依赖细粒度视觉信息的任务。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>为什么实际图像 token 不等于固定的 patch 公式？</summary><p>模型可能做动态 resize、分块、多级编码、合并、重采样和控制 token 插入。真实计算用 processor 输出 shape 与最终 token 数核实。</p></details><details><summary>怎样定位视觉能力下降是在编码侧还是 LLM？</summary><p>按小字、图表、定位和常识多切片，先核对视觉预处理，再固定 LLM 做分辨率/投影器消融，并对照视觉特征或 OCR 的独立测量。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a></li><li><a href="../01-transformer/causal-attention.html">因果注意力与 QKV</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener noreferrer">Vision Transformer</a></li><li><a href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener noreferrer">LLaVA: Visual Instruction Tuning</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></div><div><span>下一篇</span><a href="retrieval-rag.html">检索增强与 RRF 排名融合</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么实际图像 token 不等于固定的 patch 公式？</summary><p>模型可能做动态 resize、分块、多级编码、合并、重采样和控制 token 插入。真实计算用 processor 输出 shape 与最终 token 数核实。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></details><details><summary>怎样定位视觉能力下降是在编码侧还是 LLM？</summary><p>按小字、图表、定位和常识多切片，先核对视觉预处理，再固定 LLM 做分辨率/投影器消融，并对照视觉特征或 OCR 的独立测量。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a></li><li><a href="../01-transformer/causal-attention.html">因果注意力与 QKV</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener noreferrer">Vision Transformer</a></li><li><a href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener noreferrer">LLaVA: Visual Instruction Tuning</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></div><div><span>下一篇</span><a href="retrieval-rag.html">检索增强与 RRF 排名融合</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const px=Number(p.patch), m=Number(p.merge);
 const w=Math.ceil(p.w/px), h=Math.ceil(p.h/px), raw=w*h;
 const mw=Math.ceil(w/m), mh=Math.ceil(h/m), merged=mw*mh;
 return {metrics:[["原始视觉 patch",raw],["送入 LLM 的视觉 token",merged],["加 512 文本后的输入 token",merged+512]],
   table:{headers:["处理阶段","网格宽","网格高","网格 token"],rows:[["patch 网格",w,h,raw],["空间合并后",mw,mh,merged]]},
   note:"这里只估算序列长度。视觉编码器计算、模型的 header/tile 标记和输入长度上限需另计。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

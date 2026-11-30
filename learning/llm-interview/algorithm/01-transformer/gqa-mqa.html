@@ -4,40 +4,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="改变 KV 头数，算出分组共享与每 token 的缓存变化。">
-  <title>MHA、GQA 与 MQA · 大模型面试实验室</title>
+  <meta name="description" content="许多查询头能共用一本历史笔记吗？ GQA 用查询头共享 KV 降低历史缓存。">
+  <title>MHA、GQA 与 MQA · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-01-transformer">Transformer 基础</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-01-transformer">Transformer 基础</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>MHA、GQA 与 MQA</h1>
-      <p>改变 KV 头数，算出分组共享与每 token 的缓存变化。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>MHA、GQA 与 MQA</h1><p class="lead">许多查询头能共用一本历史笔记吗？ GQA 用查询头共享 KV 降低历史缓存。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>许多查询头能共用一本历史笔记吗？</h2><p>多头注意力让不同查询从多个角度读上下文，但每套历史键和值都要占显存。GQA 让一组查询头共享一套键和值，就像多位读者共用一本索引笔记。MQA 将共享推到所有查询头，MHA 则每个查询头都有自己的一套。查询头数可保持较多，历史缓存却随 KV 头数明显改变。</p>
+      <div class="everyday-example"><p>假设一层有 32 个查询头，每头维度 128，键和值各用 2 字节。MHA 每 token 需要 2×32×128×2=16,384 字节。若只保留 8 个 KV 头，GQA 降为 4,096 字节。下面观察序列长度放大后的累计差异。</p></div>
+      <p class="takeaway">GQA 用查询头共享 KV 降低历史缓存。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>许多查询头能共用一本历史笔记吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>多角度提问</strong><span>保留多个查询头，每个头都产生自己当前时刻的 Q。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>分组共用笔记</strong><span>将查询头分成若干组，每组查询使用同一套历史 K、V。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>缓存按组增长</strong><span>历史越长，每个 KV 头累积的键和值越多，显存节省越明显。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>多角度提问</h3><p>共享 KV 并没有把查询数量直接缩成一个。多个查询头仍有不同的 Q 投影，可以对同一套 K、V 形成不同的注意力分布。</p></div><div class="step-detail" id="visual-detail-1"><h3>分组共用笔记</h3><p>32 个查询头和 8 个 KV 头意味着每 4 个查询头共享一套 KV。头数常要求整除，缓存布局还要与张量并行策略相匹配。</p></div><div class="step-detail" id="visual-detail-2"><h3>缓存按组增长</h3><p>减少 KV 头会改变模型结构和质量取舍。每卡节省还取决于实际分片和复制方式，逻辑缓存缩减不能直接当作端到端加速比。</p></div></div>
+    </figure><figure class="concept-sketch" data-sketch="heads">
+              <figcaption><h3>查询头怎样共享 KV 头</h3></figcaption>
+              <canvas role="img" aria-label="查询头怎样共享 KV 头" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
+              <label>KV 头数量 <output>2</output><input type="range" min="0" max="3" step="1" value="2"></label>
+              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{KV}}=2LTH_{\mathrm{KV}}d_hb,\qquad g=\frac{H_Q}{H_{\mathrm{KV}}}">B_{\mathrm{KV}}=2LTH_{\mathrm{KV}}d_hb,\qquad g=\frac{H_Q}{H_{\mathrm{KV}}}</div></div>
+          <dl class="symbol-list"><div><dt>L</dt><dd>层数</dd></div><div><dt>T</dt><dd>已缓存 token 数</dd></div><div><dt>H_KV</dt><dd>每层 KV 头数</dd></div><div><dt>dₕ</dt><dd>每头维度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>H_Q</dt><dd>查询头数</dd></div><div><dt>g</dt><dd>每组共用 KV 的查询头数</dd></div></dl><p>GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>32 层、8 个 KV 头、每头 128 维、每元素 2 字节。</li><li>每 token 的 KV 为 2×32×8×128×2=131,072 字节。</li><li>4,096 token 共约 512 MiB。</li><li>KV 头增到 32 时，其余条件相同，缓存约 2 GiB。</li></ol><p class="worked-conclusion">GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 32 个 Q head，选择可整除的 KV head 数。缓存采用 BF16 与 128 头维，忽略分片、对齐和元数据。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设一层有 32 个查询头，每头维度 128，键和值各用 2 字节。MHA 每 token 需要 2×32×128×2=16,384 字节。若只保留 8 个 KV 头，GQA 降为 4,096 字节。下面观察序列长度放大后的累计差异。 固定 32 个 Q head，选择可整除的 KV head 数。缓存采用 BF16 与 128 头维，忽略分片、对齐和元数据。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">KV 头数</label></div>
             <select id="control-0" name="heads"><option value="32">32 · MHA</option><option value="16">16</option><option value="8" selected>8</option><option value="4">4</option><option value="2">2</option><option value="1">1 · MQA</option></select>
@@ -49,20 +73,12 @@
           <div class="lab-control">
             <div><label for="control-2">上下文长度</label><output for="control-2" data-unit="" aria-hidden="true">8192</output></div>
             <input id="control-2" name="tokens" type="range" min="1024" max="32768" step="1024" value="8192">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>对比 32 与 8 个 KV 头的缓存数字，检查压缩倍数。</li><li>保持 KV 头数，翻倍上下文，推算预计增加的显存。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>对比 32 与 8 个 KV 头的缓存数字，检查压缩倍数。</li><li>保持 KV 头数，翻倍上下文，推算预计增加的显存。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>分组语义</h3><p>MHA 每个 Q head 有独立 K/V head。GQA 让一组 query head 共享一对 K/V head。MQA 是共享一对 K/V head 的情况。Q 投影仍允许组内 query 有不同权重。</p></div><div><h3>算量与缓存</h3><p>固定 Q head 数后，K/V 投影与缓存随 KV head 数下降，QK/AV 的逻辑计算仍按每个 Q head 计算。高效 kernel 争取复用共享 head 的读取。</p></div><div><h3>模型与部署</h3><p>已有 MHA 权重转换成 GQA 可对组内 K/V 投影做均值池化并继续训练。多卡缓存估算还需要说明 KV head 是否均分或复制。</p></div></div><pre class="formula" aria-label="计算公式">同一维度口径下，KV bytes/token = 2 × L × H_KV × dₕ × dtype_bytes</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>多角度提问</h3><p>保留多个查询头，每个头都产生自己当前时刻的 Q。 共享 KV 并没有把查询数量直接缩成一个。多个查询头仍有不同的 Q 投影，可以对同一套 K、V 形成不同的注意力分布。</p></section><section><h3>分组共用笔记</h3><p>将查询头分成若干组，每组查询使用同一套历史 K、V。 32 个查询头和 8 个 KV 头意味着每 4 个查询头共享一套 KV。头数常要求整除，缓存布局还要与张量并行策略相匹配。</p></section><section><h3>缓存按组增长</h3><p>历史越长，每个 KV 头累积的键和值越多，显存节省越明显。 减少 KV 头会改变模型结构和质量取舍。每卡节省还取决于实际分片和复制方式，逻辑缓存缩减不能直接当作端到端加速比。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只看查询头数会高估 GQA 的 KV 缓存。</li><li>逻辑缓存减少 4 倍，不代表整个模型推理速度提高 4 倍。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>共享 KV 会让所有头看到同一个答案吗？</summary><p>它们共享历史 K、V，但各查询头的 Q 不同，因此可产生不同权重和输出。共享减少的是历史表示的独立性，具体质量取舍需要训练与评测。</p></details><details><summary>选择长上下文模型时为什么要看 KV 头数？</summary><p>长输入和多并发会放大缓存成本。相同层数、头维度与精度下，KV 头少通常能容纳更多历史，但还要结合总参数、硬件内核和任务质量比较。</p></details><details><summary>张量并行翻倍，KV 一定减半吗？</summary><p>只有 KV 真正沿设备分片时才如此。KV 头数少于并行卡数时，部分实现会复制缓存。容量估算必须以每卡实际张量布局为准。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>32 个 Q head 和 8 个 KV head 时，每组有几个 Q head？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 24</label><label><input type="radio" name="quiz-1" value="1"> 4</label><label><input type="radio" name="quiz-1" value="2"> 8</label></div>
@@ -74,18 +90,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 缓存中每 token 的 K/V 字节</label><label><input type="radio" name="quiz-2" value="1"> 输出 token 数</label><label><input type="radio" name="quiz-2" value="2"> 逻辑 QK 配对数</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>KV 表示存一份后被多 Q 头共享，逻辑上仍需给每个 Q 头算各自注意力。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>GQA 为什么可能减少 decode 延迟？</summary><p>减少缓存容量和解码读流量，尤其对显存带宽成为瓶颈的负载。加速幅度取决于批量、上下文、并行和 kernel 复用。</p></details><details><summary>TP=16 但 KV head 只有 8，显存怎么估？</summary><p>要检查实现是否复制 KV head 或采用别的分片方式。全局理论大小可以按 H_KV 计算，单卡再按实际布局与副本数折算。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="causal-attention.html">因果注意力与 QKV</a></li><li><a href="../02-architectures/multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a></li><li><a href="../../serving/serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener noreferrer">GQA 与 MHA checkpoint 转换</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="swiglu-ffn.html">SwiGLU 与 FFN 宽度</a></div><div><span>下一篇</span><a href="../02-architectures/multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>GQA 为什么可能减少 decode 延迟？</summary><p>减少缓存容量和解码读流量，尤其对显存带宽成为瓶颈的负载。加速幅度取决于批量、上下文、并行和 kernel 复用。 GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></details><details><summary>TP=16 但 KV head 只有 8，显存怎么估？</summary><p>要检查实现是否复制 KV head 或采用别的分片方式。全局理论大小可以按 H_KV 计算，单卡再按实际布局与副本数折算。 GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="causal-attention.html">因果注意力与 QKV</a></li><li><a href="../02-architectures/multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a></li><li><a href="../../serving/serving-execution/serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener noreferrer">GQA 与 MHA checkpoint 转换</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="swiglu-ffn.html">SwiGLU 与 FFN 宽度</a></div><div><span>下一篇</span><a href="../02-architectures/multi-head-latent-attention.html">MLA 与低秩 KV 压缩</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const heads = Number(p.heads);
 const group = 32/heads;
 const bytes = 2*p.layers*heads*128*2;
@@ -94,8 +105,6 @@ return {metrics: [["每个 KV 对应的 Q head", group], ["KV / token", fmt(byte
   table: {headers: ["K/V head", "首个 Q head", "最后一个 Q head"],
     rows: Array.from({length:Math.min(heads, 8)},(_,i)=>[i, i*group, (i+1)*group-1])},
   note: heads > 8 ? "表格展示前 8 个 K/V 组，Q head 从 0 编号。" : "Q head 从 0 编号，每组共享 K 和 V 投影后的表示。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

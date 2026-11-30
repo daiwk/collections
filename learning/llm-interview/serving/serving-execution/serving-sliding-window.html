@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="按逐层注意力模式估算可保留窗口和全局 KV 的增长。">
-  <title>滑动窗口与混合长上下文 KV · 大模型面试实验室</title>
+  <meta name="description" content="滑窗层可回收过旧 KV，混合全局层则保留完整历史，节省量由两类层共同决定。">
+  <title>滑动窗口与混合长上下文 KV · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-execution">推理执行与 KV Cache</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p1">P1</span> 常见追问</div>
-      <h1>滑动窗口与混合长上下文 KV</h1>
-      <p>按逐层注意力模式估算可保留窗口和全局 KV 的增长。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 10 分钟</p>
+      <h1>滑动窗口与混合长上下文 KV</h1><p class="lead">滑窗层可回收过旧 KV，混合全局层则保留完整历史，节省量由两类层共同决定。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道注意力可以限制可见范围 · 理解物理存储位置与文本位置不同</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>只看最近一段对话，缓存能否像环形录像一样覆盖旧内容？</h2><p>监控录像只保留最近一小时，可以循环覆盖更早的片段。滑动窗口注意力也只让某些层看最近 W 个 token，这些层不再需要未来访问的旧 KV 就能回收。若模型还有全局注意力层，那些层仍需保存完整历史。窗口结构来自模型设计，不能随便删掉普通全注意力模型的前文，还期待答案完全不变。</p>
+      <div class="everyday-example"><p>假设 32 层中 8 层全局、24 层只看最近 1024 token，当前历史长 8192。局部层只保留窗口，缓存位置数与 8×8192+24×1024 成正比，显著小于 32×8192。</p></div>
+      <p class="takeaway">滑窗层可回收过旧 KV，混合全局层则保留完整历史，节省量由两类层共同决定。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>同一历史在不同层的保存范围</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>全局层</strong><span>8 个全局层保留全部 8192 个历史位置，后续 query 仍能直接访问。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>局部层</strong><span>24 个局部层各只保留最近 1024 个位置，更旧槽可循环覆盖。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>保持逻辑位置</strong><span>环形槽位重复使用，位置编码仍按文本中的真实位置计算。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>全局层</h3><p>全局层提供直接跨长距离连接。它的缓存不会因为局部层有窗口就自动缩短，应按层类型分别核算，避免只套一个窗口长度。</p></div><div class="step-detail" id="visual-detail-1"><h3>局部层</h3><p>多层局部注意力可以逐层传播远处信息，但路径与直接全局访问不同。模型质量依赖训练时的结构和信息传播，不应简单宣称窗口外完全没有影响。</p></div><div class="step-detail" id="visual-detail-2"><h3>保持逻辑位置</h3><p>物理槽 0 可能先后存放不同 token，RoPE 等处理需要逻辑位置 ID。把环形下标当真实位置会导致错误匹配和不可预期质量下降。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M=b_{\ell}\left(L_g T+L_w\min(T,W)\right)">M=b_{\ell}\left(L_g T+L_w\min(T,W)\right)</div></div>
+          <dl class="symbol-list"><div><dt>M</dt><dd>混合结构逻辑 KV 字节数</dd></div><div><dt>bℓ</dt><dd>单层单 token KV 字节数</dd></div><div><dt>Lg</dt><dd>全局注意力层数</dd></div><div><dt>Lw</dt><dd>窗口注意力层数</dd></div><div><dt>T</dt><dd>历史长度</dd></div><div><dt>W</dt><dd>窗口长度</dd></div></dl><p>全局层按全部历史计量，窗口层只按历史和窗口中较短者计量，最后乘单层单 token 字节。该式假定各层 KV 布局相同，未含块分配和复制，不同层头数不同时应逐层求和。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>全部全局时需要 32×8192=262144 份单层 token 状态。</li><li>混合结构需要 8×8192+24×1024=90112 份。</li><li>比例约 34.4%，再乘每份实际字节数换算容量。</li></ol><p class="worked-conclusion">节省来自模型允许的可见范围，质量与长距离任务表现应同时评测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 BF16、每层 8 个 KV 头和 128 维 head、总共 32 层。窗口包括当前 token，且每层 KV 的分配粒度一致。图中分别呈现同样上下文下的不同层配置。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 BF16、每层 8 个 KV 头和 128 维 head、总共 32 层。窗口包括当前 token，且每层 KV 的分配粒度一致。图中分别呈现同样上下文下的不同层配置。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">历史含当前 token</label><output for="control-0" data-unit="token" aria-hidden="true">32768 token</output></div>
             <input id="control-0" name="history" type="range" min="1024" max="65536" step="1024" value="32768">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">全局层数量</label><output for="control-2" data-unit="层" aria-hidden="true">8 层</output></div>
             <input id="control-2" name="global" type="range" min="0" max="32" step="1" value="8">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定 8 个全局层，把历史逐渐拉长，解释窗口之外的容量增长。</li><li>让历史进入局部窗口内，观察全局与局部布局。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>固定 8 个全局层，把历史逐渐拉长，解释窗口之外的容量增长。</li><li>让历史进入局部窗口内，观察全局与局部布局。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>局部与全局层</h3><p>局部注意力层只访问近期的窗口，已确定不会被后续 query 使用的旧 KV 槽可循环覆盖。全局层仍需保留完整历史。</p></div><div><h3>堆叠与可见性</h3><p>局部层叠加可以逐层传播更远的信息，但依赖路径和全注意力不同。缩短一个全注意力模型的历史会改变其语义，应通过质量评测验证。</p></div><div><h3>位置连续性</h3><p>循环缓冲槽位是物理地址。RoPE 等位置处理仍要使用模型定义的逻辑 token 位置，别把环形下标当位置 ID。</p></div></div><pre class="formula" aria-label="计算公式">bytes = bytes_per_layer_token × (L_global × T + L_local × min(T,W))</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>局部与全局层</h3><p>缓存回收由每层可见性决定。 局部注意力层只访问近期的窗口，已确定不会被后续 query 使用的旧 KV 槽可循环覆盖。全局层仍需保留完整历史。</p></section><section><h3>堆叠与可见性</h3><p>混合结构应按层分别记账。 局部层叠加可以逐层传播更远的信息，但依赖路径和全注意力不同。缩短一个全注意力模型的历史会改变其语义，应通过质量评测验证。</p></section><section><h3>位置连续性</h3><p>物理槽复用不能改变逻辑位置。 循环缓冲槽位是物理地址。RoPE 等位置处理仍要使用模型定义的逻辑 token 位置，别把环形下标当位置 ID。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把所有层都按窗口计量，会漏算全局层。</li><li>覆盖旧槽之前未确认后续不再可见，会破坏模型语义。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>窗口外的信息就彻底消失了吗？</summary><p>当前局部层无法直接查窗口外 KV，但信息可能已通过更早层或全局层传播进最近 token。具体能保留什么能力依赖模型结构与训练，需用长距离任务验证。</p></details><details><summary>能给所有模型强行开窗口降成本吗？</summary><p>截短可见历史会改变普通全注意力模型的推理条件。产品可以设上下文裁剪策略，但应明确质量影响，并与检索、摘要或原生滑窗模型比较。</p></details><details><summary>环形缓存最常见的实现错误是什么？</summary><p>混淆逻辑 token 位置与物理槽下标。还要注意跨块边界、不同层窗口、批内请求长度不一和取消后槽位复用，确保读写与位置语义一致。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>混合模型里缓存多长的 KV，首先要按什么划分？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 不同层的可见窗口</label><label><input type="radio" name="quiz-1" value="1"> tokenizer 的词表行号</label><label><input type="radio" name="quiz-1" value="2"> 前端 API URL</label></div>
@@ -74,26 +86,19 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 一定会</label><label><input type="radio" name="quiz-2" value="1"> 只有固定局部窗口的层可以有界，全局层仍增长</label><label><input type="radio" name="quiz-2" value="2"> 仅多 GQA 头时增长</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>全局注意力层需要可见的整个历史。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>窗口缩短可能牺牲哪些能力？</summary><p>长距精确检索、跨段引用和多步相关性会受影响，程度由层布局和训练过程决定。用长度分桶的任务验证。</p></details><details><summary>插入 attention sink 会怎么改变预算？</summary><p>除了最近 W 个位置，还要保留指定的早期 token 或其他全局位置集合。容量预算按两集合并集计算。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="../serving-optimization/serving-kv-quantization.html">KV Cache 量化与长上下文</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener noreferrer">Mistral 7B 论文</a></li><li><a href="https://arxiv.org/abs/2309.17453" target="_blank" rel="noopener noreferrer">StreamingLLM 论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></div><div><span>下一篇</span><a href="../serving-scheduler/serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>窗口缩短可能牺牲哪些能力？</summary><p>长距精确检索、跨段引用和多步相关性会受影响，程度由层布局和训练过程决定。用长度分桶的任务验证。</p></details><details><summary>插入 attention sink 会怎么改变预算？</summary><p>除了最近 W 个位置，还要保留指定的早期 token 或其他全局位置集合。容量预算按两集合并集计算。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="../serving-optimization/serving-kv-quantization.html">KV Cache 量化与长上下文</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2310.06825" target="_blank" rel="noopener noreferrer">Mistral 7B 论文</a></li><li><a href="https://arxiv.org/abs/2309.17453" target="_blank" rel="noopener noreferrer">StreamingLLM 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></div><div><span>下一篇</span><a href="../serving-scheduler/serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const gib = 2 * 8 * 128 * 2 / 1024**3;
 const retained = Math.min(p.history,p.window);
 const full = 32*p.history*gib;
 const mixed = (p.global*p.history + (32-p.global)*retained)*gib;
 return {metrics:[['全局层保留',p.history + ' token / 层'],['局部层最多保留',retained + ' token / 层'],['混合配置节省空间',fmt((1-mixed/full)*100)+'%']],
   bars:{title:'当前单请求逻辑 KV',unit:'GiB',items:[['全局层 32 个',full],['当前混合配置',mixed],['全局层 0 个',32*retained*gib]]}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

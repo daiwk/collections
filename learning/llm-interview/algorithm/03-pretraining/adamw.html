@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用一维训练轨迹对照 AdamW 与把 L2 项加进梯度的 Adam。">
-  <title>AdamW、动量与梯度裁剪 · 大模型面试实验室</title>
+  <meta name="description" content="模型每次改参数，为什么要记住之前的梯度？ AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。">
+  <title>AdamW、动量与梯度裁剪 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm">大模型算法</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#algorithm">大模型算法</a><span>/</span><a href="../../index.html#algorithm-03-pretraining">预训练数据与优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>AdamW、动量与梯度裁剪</h1>
-      <p>用一维训练轨迹对照 AdamW 与把 L2 项加进梯度的 Adam。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 12 分钟</p>
+      <h1>AdamW、动量与梯度裁剪</h1><p class="lead">模型每次改参数，为什么要记住之前的梯度？ AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>模型每次改参数，为什么要记住之前的梯度？</h2><p>下山时只盯脚下坡度，容易左右摇摆。动量像记住最近几步的大致方向，让更新更稳定。Adam 还会估计每个参数的梯度平方尺度，用它调整步幅。AdamW 把权重衰减单独放进更新式，使参数收缩与自适应梯度缩放分开控制。遇到异常大梯度时，可先按整体范数裁剪再交给优化器。</p>
+      <div class="everyday-example"><p>某次梯度向量是 [3,4]，范数为 5。若最大允许范数为 1，就把整个向量乘以 1/5，变为 [0.6,0.8]。方向保持，幅度减小。下面观察动量、权重衰减与裁剪怎样共同影响一个参数的更新轨迹。</p></div>
+      <p class="takeaway">AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>模型每次改参数，为什么要记住之前的梯度的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>汇总这次梯度</strong><span>先完成梯度累积与必要的归约，按约定进行反缩放和全局范数裁剪。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>更新历史统计</strong><span>分别维护一阶动量和平方梯度统计，帮助逐参数调节更新方向和尺度。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>执行参数更新</strong><span>做偏差校正后使用学习率更新，并独立施加权重衰减。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>汇总这次梯度</h3><p>Adam 对梯度与梯度平方做指数滑动平均，早期通过 1−βᵗ 做偏差修正，更新用一阶矩除以二阶矩的平方根。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></div><div class="step-detail" id="visual-detail-1"><h3>更新历史统计</h3><p>AdamW 将权重衰减作为独立参数更新。把 L2 梯度加到 loss 梯度则会进入动量与自适应归一化，产生不同的轨迹。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></div><div class="step-detail" id="visual-detail-2"><h3>执行参数更新</h3><p>全局梯度范数裁剪按单一比例缩放整个梯度向量。梯度累积或 AMP 时，先处理完整的有效梯度和 unscale，再按实现要求求全局范数并裁剪。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\quad \theta_t=(1-\eta\lambda)\theta_{t-1}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}">m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\quad \theta_t=(1-\eta\lambda)\theta_{t-1}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}</div></div>
+          <dl class="symbol-list"><div><dt>gₜ</dt><dd>当前梯度</dd></div><div><dt>mₜ、vₜ</dt><dd>梯度与梯度平方的滑动平均</dd></div><div><dt>β₁、β₂</dt><dd>滑动平均保留系数</dd></div><div><dt>帽号</dt><dd>对滑动平均做初始化偏差校正</dd></div><div><dt>η</dt><dd>学习率</dd></div><div><dt>λ</dt><dd>权重衰减系数</dd></div><div><dt>θ</dt><dd>待更新参数</dd></div><div><dt>ε</dt><dd>数值稳定项</dd></div></dl><p>AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></section></section>
+    <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>梯度 [3,4] 的范数为 5。</li><li>阈值设为 1，整体缩放系数为 0.2。</li><li>裁剪后为 [0.6,0.8]，范数等于 1。</li></ol><p class="worked-conclusion">AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>从 w=1 出发用固定任务梯度序列走 8 步，β₁=0.9、β₂=0.95。两条轨迹分别跟踪自己的优化状态。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>某次梯度向量是 [3,4]，范数为 5。若最大允许范数为 1，就把整个向量乘以 1/5，变为 [0.6,0.8]。方向保持，幅度减小。下面观察动量、权重衰减与裁剪怎样共同影响一个参数的更新轨迹。 从 w=1 出发用固定任务梯度序列走 8 步，β₁=0.9、β₂=0.95。两条轨迹分别跟踪自己的优化状态。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">学习率 η</label><output for="control-0" data-unit="" aria-hidden="true">0.1</output></div>
             <input id="control-0" name="lr" type="range" min="0.02" max="0.2" step="0.01" value="0.1">
@@ -49,21 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">裁剪阈值</label><output for="control-2" data-unit="" aria-hidden="true">0.7</output></div>
             <input id="control-2" name="clip" type="range" min="0.1" max="4" step="0.1" value="0.7">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>令 λ=0，确认两条轨迹重合。</li><li>减少 clip，观察第 3 步尖峰对后续动量的影响。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>先保持默认参数，读出实验结果，再对照手算例子确认这里的单位与简化条件。</li><li>令 λ=0，确认两条轨迹重合。</li><li>减少 clip，观察第 3 步尖峰对后续动量的影响。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>自适应更新</h3><p>Adam 对梯度与梯度平方做指数滑动平均，早期通过 1−βᵗ 做偏差修正，更新用一阶矩除以二阶矩的平方根。</p></div><div><h3>解耦衰减</h3><p>AdamW 将权重衰减作为独立参数更新。把 L2 梯度加到 loss 梯度则会进入动量与自适应归一化，产生不同的轨迹。</p></div><div><h3>裁剪位置</h3><p>全局梯度范数裁剪按单一比例缩放整个梯度向量。梯度累积或 AMP 时，先处理完整的有效梯度和 unscale，再按实现要求求全局范数并裁剪。</p></div></div><pre class="formula" aria-label="计算公式">mₜ=β₁mₜ₋₁+(1−β₁)gₜ    vₜ=β₂vₜ₋₁+(1−β₂)gₜ²
-AdamW: wₜ=(1−ηλ)wₜ₋₁ − η·m̂ₜ/(√v̂ₜ+ε)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>汇总这次梯度</h3><p>先完成梯度累积与必要的归约，按约定进行反缩放和全局范数裁剪。 Adam 对梯度与梯度平方做指数滑动平均，早期通过 1−βᵗ 做偏差修正，更新用一阶矩除以二阶矩的平方根。</p></section><section><h3>更新历史统计</h3><p>分别维护一阶动量和平方梯度统计，帮助逐参数调节更新方向和尺度。 AdamW 将权重衰减作为独立参数更新。把 L2 梯度加到 loss 梯度则会进入动量与自适应归一化，产生不同的轨迹。</p></section><section><h3>执行参数更新</h3><p>做偏差校正后使用学习率更新，并独立施加权重衰减。 全局梯度范数裁剪按单一比例缩放整个梯度向量。梯度累积或 AMP 时，先处理完整的有效梯度和 unscale，再按实现要求求全局范数并裁剪。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>混合精度梯度未反缩放就裁剪，会让阈值失去原单位。</li><li>按局部 shard 范数各自裁剪，可能偏离预期的全局范数裁剪。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>梯度裁剪会把所有大参数裁小吗？</summary><p>常见的全局范数裁剪操作的是梯度向量。它让总梯度长度不超过阈值，保留整体方向。参数本身的幅度由优化更新和正则等其他机制影响。</p></details><details><summary>训练突然出现大梯度，直接调低学习率就行吗？</summary><p>先检查数据异常、损失归一化、精度溢出和最近配置变更。学习率影响更新幅度，但定位根因需要结合梯度范数、样本与各 rank 的日志。</p></details><details><summary>AdamW 与在损失里加 L2 有何差别？</summary><p>自适应优化器会按参数梯度统计缩放梯度。把 L2 项加入梯度会一起经过缩放，而 AdamW 的权重衰减独立执行，因此两者通常不等价。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>AdamW 的 λw 是否参与 m、v 的更新？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 参与</label><label><input type="radio" name="quiz-1" value="1"> 单独更新参数</label><label><input type="radio" name="quiz-1" value="2"> 只参与 m</label></div>
@@ -75,18 +86,13 @@ AdamW: wₜ=(1−ηλ)wₜ₋₁ − η·m̂ₜ/(√v̂ₜ+ε)</pre>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 可以跳过 optimizer step</label><label><input type="radio" name="quiz-2" value="1"> 阈值应对应真实梯度范数</label><label><input type="radio" name="quiz-2" value="2"> 因为会改变序列长度</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>对放大梯度应用同一阈值会产生错误的有效裁剪强度。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>如何定位突然的 loss spike？</summary><p>核对梯度范数、学习率、数据 shard 的长度或异常输入、AMP overflow 和近期恢复点，按可复现窗口比较。</p></details><details><summary>为什么激活裁剪与梯度裁剪不等价？</summary><p>前者改变 forward 与 loss，后者直接约束反向累计梯度。要区分它们施加约束的位置和分布。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener noreferrer">Decoupled Weight Decay Regularization</a></li><li><a href="https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping" target="_blank" rel="noopener noreferrer">PyTorch AMP 下的梯度裁剪</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="data-mixture.html">预训练数据配比与去重</a></div><div><span>下一篇</span><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何定位突然的 loss spike？</summary><p>核对梯度范数、学习率、数据 shard 的长度或异常输入、AMP overflow 和近期恢复点，按可复现窗口比较。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></details><details><summary>为什么激活裁剪与梯度裁剪不等价？</summary><p>前者改变 forward 与 loss，后者直接约束反向累计梯度。要区分它们施加约束的位置和分布。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener noreferrer">Decoupled Weight Decay Regularization</a></li><li><a href="https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping" target="_blank" rel="noopener noreferrer">PyTorch AMP 下的梯度裁剪</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="data-mixture.html">预训练数据配比与去重</a></div><div><span>下一篇</span><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const state=()=>({w:1,m:0,v:0});
 const aw=state(), l2=state();
 const move=(s,g,step,decay)=>{
@@ -103,8 +109,6 @@ const rows=[0.25,0.3,3.8,-0.4,-0.15,0.18,-1.9,0.12].map((g,i)=>{
 return {metrics:[["AdamW 最终权重",fmt(aw.w,4)],["Adam + L2 最终权重",fmt(l2.w,4)]],
   table:{headers:["步","原梯度","裁剪任务梯度","AdamW 权重","Adam + L2 权重"],rows},
   note:"示例先裁剪任务梯度，再对 Adam + L2 加 λw。实验固定任务梯度，便于隔离两个更新规则。"};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

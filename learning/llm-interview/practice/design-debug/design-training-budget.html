@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从 token 预算反推 GPU 数量，再讨论并行、重启损失和验收指标。">
-  <title>系统设计题 · 训练预算与交付 · 大模型面试实验室</title>
+  <meta name="description" content="从“要读多少教材、每秒能学多少”估算训练工期，再用真实短跑校准。">
+  <title>系统设计题 · 训练预算与交付 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice">面试实战</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#practice-design-debug">系统设计与故障诊断</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>系统设计题 · 训练预算与交付</h1>
-      <p>从 token 预算反推 GPU 数量，再讨论并行、重启损失和验收指标。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">进阶 · 约 14 分钟</p>
+      <h1>系统设计题 · 训练预算与交付</h1><p class="lead">从“要读多少教材、每秒能学多少”估算训练工期，再用真实短跑校准。</p>
+      <p class="prerequisites">先了解这些会更顺手　理解总工作量除以每秒速度得到时间 · 知道参数和训练 token 的数量含义</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>申请几百张 GPU，怎样先判断三十天能不能训练完？</h2><p>学生读教材需要知道页数、每页工作量和每天有效学习时间。大模型训练也可以先估算总计算量，再除以 GPU 在实际效率下的速度。参数规模和训练 token 决定主要工作量，通信、重算、数据等待和故障让实际效率低于峰值。预算估算帮助发现数量级问题，正式开跑前还需要短跑测吞吐、显存与恢复能力。</p>
+      <div class="everyday-example"><p>训练一个 14B 参数的稠密模型，读 1T token，主要计算量近似为 6×14×10⁹×10¹² FLOP。256 张峰值各 300 TFLOP/s 的卡，若活跃训练效率 35%、作业可用率 92%，估算工期约 39 天，超过 30 天目标。</p></div>
+      <p class="takeaway">工期受有效吞吐与停机共同影响，增加卡数后的效率需重新测量。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>申请几百张 GPU，怎样先判断三十天能不能训练完？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
+      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>估算主要计算量</strong><span>参数数乘训练 token，再用每 token 约六倍参数 FLOP 的粗估。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>换成实际有效速度</strong><span>把 GPU 数、单卡峰值、活跃效率和可用率放在同一口径。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>短跑后更新预算</strong><span>用目标配置测实际 token/s、显存峰值、稳定性和恢复时间。</span>
+          </button></li></ol>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>估算主要计算量</h3><p>这里适用于稠密自回归模型的主要权重矩阵训练。长上下文注意力、重算、输出层与非矩阵算子需要补算，混合专家模型还要区分激活与总参数。</p></div><div class="step-detail" id="visual-detail-1"><h3>换成实际有效速度</h3><p>模型 FLOPs 利用率简称 MFU，表示有用模型计算相对峰值的比例。可用率计算停机等损失。若吞吐已按完整墙钟统计，就不能再重复扣停机。</p></div><div class="step-detail" id="visual-detail-2"><h3>短跑后更新预算</h3><p>增加卡数不一定线性提速，通信和局部 batch 会变化。短跑应覆盖足够稳定区间，检查不同 rank 的差异与数据供给，再给正式训练留出故障缓冲。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>计算量与墙钟工期</h3>
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F\approx6ND,\qquad t\approx\frac{F}{G P\eta a}">F\approx6ND,\qquad t\approx\frac{F}{G P\eta a}</div></div>
+          <dl class="symbol-list"><div><dt>F</dt><dd>主要模型训练 FLOP</dd></div><div><dt>N</dt><dd>模型参数数量</dd></div><div><dt>D</dt><dd>训练 token 数</dd></div><div><dt>G</dt><dd>GPU 数量</dd></div><div><dt>P</dt><dd>单卡峰值 FLOP/s</dd></div><div><dt>η</dt><dd>活跃期 MFU</dd></div><div><dt>a</dt><dd>作业可用率</dd></div><div><dt>t</dt><dd>墙钟秒数</dd></div></dl><p>总 FLOP 除以每秒有效 FLOP 得到秒数，再除以 86,400 换算为天。峰值需对应实际精度，MFU 与可用率的时间窗要说明清楚。公式是预算近似，无法代替扩展和收敛验证。</p></section></section>
+    <section class="reading-block worked-example"><h2>14B 读 1T token</h2><ol><li>主要计算量为 8.4×10²² FLOP。</li><li>256 卡的有效速度约为 256×300×10¹²×0.35×0.92，即 2.47×10¹⁶ FLOP/s。</li><li>相除约 339.7 万秒，约 39.3 天。</li></ol><p class="worked-conclusion">工期受有效吞吐与停机共同影响，增加卡数后的效率需重新测量。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>固定 300T FLOP/s 单卡峰值、92% 作业可用率与 30 天目标。先粗估 dense 训练预算，再讨论为什么真实结果会偏离。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>峰值固定每卡 300 TFLOP/s，作业可用率固定 92%，目标 30 天。改变模型、token、卡数和活跃 MFU，观察工期与最低卡数估算。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">模型参数量</label><output for="control-0" data-unit="B" aria-hidden="true">14 B</output></div>
             <input id="control-0" name="model" type="range" min="7" max="70" step="7" value="14">
@@ -53,44 +73,30 @@
           <div class="lab-control">
             <div><label for="control-3">活跃期 MFU</label><output for="control-3" data-unit="%" aria-hidden="true">35 %</output></div>
             <input id="control-3" name="mfu" type="range" min="15" max="65" step="5" value="35">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>把相同任务的 GPU 数翻倍，说明该模型中的工期变化和线上限制。</li><li>降低 MFU，比较提高单卡利用率和申请更多卡的作用。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持模型和 token 不变，将 GPU 数翻倍，说明此模型预测的变化。</li><li>把 MFU 从 35% 降到 20%，计算需要多留多少时间。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>先做量纲估算</h3><p>用 6ND 粗估 dense Transformer 的权重相关训练 FLOPs，N 为参与主要矩阵乘的参数，D 为训练 token。长上下文的注意力项、非矩阵算子和额外步骤要单独校正。</p></div><div><h3>可用率两层口径</h3><p>MFU 表示活跃训练区间的有效模型 FLOPs 占峰值比例。作业可用率再计算排除重启、排队和停机后的时间占比。实测时两个时间窗要对齐，避免重复扣减。</p></div><div><h3>预算落地</h3><p>先从含优化器、激活和临时缓冲的单卡用量反推分片。用短跑压测测有效 tokens/s、rank 间差异、优化器稳定性和 checkpoint 保存与恢复，更新工期。</p></div></div><pre class="formula" aria-label="计算公式">F_model ≈ 6ND
-墙钟时间 ≈ F_model / (GPU 数 × 单卡峰值 × MFU × 作业可用率)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>计算预算的用途</h3><p>6ND 能快速检查规模是否相差一个数量级，也便于比较参数与数据取舍。它没有直接预测目标任务能力，仍需要小规模学习曲线和评测决定训练方案。</p></section><section><h3>显存约束独立</h3><p>即使总 FLOP 预算够，单卡也可能放不下优化器状态和激活。先盘点状态、重算、临时缓冲和通信展开峰值，再选分片与并行策略。</p></section><section><h3>交付需要恢复</h3><p>正式训练前验证数据版本、随机状态、优化器与数据游标能否恢复。保存可加载检查点，并实测保存和恢复耗时，让计划包含真实故障损失。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>墙钟吞吐已经包含停机，再乘可用率会重复扣减并低估能力。</li><li>6ND 省略长上下文注意力与额外算子，最终计划需真实配置短跑校准。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>峰值算力为什么不能直接除？</summary><p>GPU 不能始终执行目标矩阵计算，通信、数据准备和算子形状会降低有用吞吐。实际效率应来自相同模型和配置的测量，并说明统计时间窗。</p></details><details><summary>项目预算固定时怎么做选择？</summary><p>比较模型规模、训练 token、已有模型继续训练和效率优化等方案。用小规模评测与学习曲线估计收益，给故障和重跑预留时间。</p></details><details><summary>如何验证线性扩容假设？</summary><p>在几组 GPU 数量下运行相同口径短跑，比较全局有效 token/s、局部 batch、通信和 MFU。若吞吐没有等比例增长，更新工期估算而非沿用旧效率。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>将 GPU 数增加一倍，观察到吞吐只提高 1.3 倍，应更新哪个假设？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 扩展后 MFU 保持不变</label><label><input type="radio" name="quiz-1" value="1"> 参数 N 的定义</label><label><input type="radio" name="quiz-1" value="2"> 每秒的时间单位</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>强扩展时通信、流水线空泡、局部 batch 和数据供给都可能变化。</p>
+        <p class="explanation" hidden>强扩展时通信、流水线空泡、局部 batch 和数据供给都可能变化。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset>
       <fieldset class="quiz-question" data-answer="1">
         <legend>如果 tokens/s 是包含停机的墙钟吞吐，还应乘一次作业可用率吗？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 应该</label><label><input type="radio" name="quiz-2" value="1"> 应根据口径避免重复扣减</label></div>
         <p class="feedback" role="status"></p>
-        <p class="explanation" hidden>停机损耗已经计入墙钟吞吐。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>主训练开始前怎样降低风险？</summary><p>跑数据审计、单机数值对齐、小规模 loss 曲线和扩展短跑，测试故障恢复到同一训练位置。给项目设 tokens/s、峰值显存和恢复时长验收线。</p></details><details><summary>如果 30 天预算固定会怎么取舍？</summary><p>给出训练 token、参数规模、并行配置与已有模型继续训练等可选方案。用小规模学习曲线和目标评估量化取舍，说明重跑和故障缓冲。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="../../training/training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Training Compute-Optimal Large Language Models</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-streaming-admission.html">系统设计题 · 多租户流式推理</a></div><div><span>下一篇</span><a href="design-quality-regression.html">诊断题 · 模型升级的切片回归</a></div></nav>
-    </div>
+        <p class="explanation" hidden>停机损耗已经计入墙钟吞吐。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何验证线性扩容假设？</summary><p>在几组 GPU 数量下运行相同口径短跑，比较全局有效 token/s、局部 batch、通信和 MFU。若吞吐没有等比例增长，更新工期估算而非沿用旧效率。</p></details><details><summary>主训练开始前怎样降低风险？</summary><p>跑数据审计、单机数值对齐、小规模 loss 曲线和扩展短跑，测试故障恢复到同一训练位置。给项目设 tokens/s、峰值显存和恢复时长验收线。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../training/training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Training Compute-Optimal Large Language Models</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-streaming-admission.html">系统设计题 · 多租户流式推理</a></div><div><span>下一篇</span><a href="design-quality-regression.html">诊断题 · 模型升级的切片回归</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const compute = 6 * p.model * p.tokens * 1e18;
 const gpuRate = 300e12 * p.mfu / 100 * 0.92;
 const days = compute / (gpuRate * p.gpus * 86400);
@@ -101,8 +107,6 @@ return {
   bars: {title: "工期与目标", unit: "天", items: [["估算工期", days], ["目标", 30]]},
   note: "假设增加卡数后 MFU 不变。线性外推适合快速验算，实际扩展需重测通信和数据管线。"
 };
-    };
-  </script>
-
+  };</script>
 </body>
 </html>

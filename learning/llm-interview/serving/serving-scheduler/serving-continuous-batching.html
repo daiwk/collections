@@ -4,40 +4,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="对比固定批与迭代级补位，观察短请求完成后的空槽是否有效利用。">
-  <title>Continuous Batching 与迭代级调度 · 大模型面试实验室</title>
+  <meta name="description" content="连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。">
+  <title>Continuous Batching 与迭代级调度 · 大模型交互学习</title>
   <link rel="stylesheet" href="../../_assets/learning.css">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
+  <script defer src="../../_assets/katex/katex.min.js"></script>
+  <script defer src="../../_assets/lesson.js"></script>
+  <script defer src="../../_assets/sketch.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
-      <a class="site-title" href="../../index.html">大模型面试实验室</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">复习路线</a></nav>
+      <a class="site-title" href="../../index.html">大模型交互学习</a>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径">
-      <a href="../../index.html">专题目录</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving">推理与 Serving Infra</a><span aria-hidden="true">/</span>
-      <a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a>
-    </nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-scheduler">批处理、调度与执行优化</a></nav>
     <header class="lesson-heading">
-      <div class="priority-label"><span class="priority p0">P0</span> 核心原理</div>
-      <h1>Continuous Batching 与迭代级调度</h1>
-      <p>对比固定批与迭代级补位，观察短请求完成后的空槽是否有效利用。</p>
-      <nav aria-label="本页导航"><a href="#lab">动手实验</a><a href="#principles">原理</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
+      <p class="eyebrow">入门 · 约 10 分钟</p>
+      <h1>Continuous Batching 与迭代级调度</h1><p class="lead">连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道多个请求可以一起运行 · 理解不同请求输出长度不同</p>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
     </header>
+    <section id="intuition" class="reading-block intro-block">
+      <h2>一桌人有人已经吃完，为什么新客还要等最慢的人离桌？</h2><p>固定批处理先凑一组请求，一起开始，等这组全部结束再开下一组。短请求完成后空出来的位置可能一直闲着。连续批处理把每一轮生成当作重新排座位的机会，移走结束的请求，再补入等待者。这样能把长短请求混合得更紧凑，但每轮能容纳多少请求，还受 token 预算、KV 空间和单步延迟目标限制。</p>
+      <div class="everyday-example"><p>三个位置上的请求分别要生成 2、4、8 个 token。固定成员时，2 轮后第一个位置空着，4 轮后第二个也空着。连续调度可把新请求补进这些位置，减少等待队列和空槽。</p></div>
+      <p class="takeaway">连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。</p>
+    </section>
+    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
+      <figcaption><h3>每轮结束就重排座位</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
+      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
+            <span class="step-index">1</span><strong>运行当前轮</strong><span>当前 batch 中每条活跃请求通常推进一个 token。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
+            <span class="step-index">2</span><strong>释放结束者</strong><span>完成或取消的请求退出，归还其 slot 和不再使用的 KV 块。</span>
+          </button></li><li class="diagram-item">
+          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
+            <span class="step-index">3</span><strong>补进等待者</strong><span>按剩余预算选新请求进入下一轮，并为它们安排 Prefill。</span>
+          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
+      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
+      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>运行当前轮</h3><p>一轮里各请求共享模型权重计算，但保留独立 KV 和采样状态。迭代结束时才知道哪些请求结束、取消或需要更多空间。</p></div><div class="step-detail" id="visual-detail-1"><h3>释放结束者</h3><p>请求生命周期要与输出发送、引用计数一致。释放过早可能影响还在发送或共享的状态，释放过晚又减少可用容量。</p></div><div class="step-detail" id="visual-detail-2"><h3>补进等待者</h3><p>更积极补位通常提高资源利用，但大量 Prefill 或过大 batch 可能拉长在途流的输出间隔，需要调度器同时照顾吞吐和延迟。</p></div></div>
+    </figure></section>
+    <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\eta_{\mathrm{slot}}=\frac{N_{\mathrm{completed\ tokens}}}{B_{\max}K}">\eta_{\mathrm{slot}}=\frac{N_{\mathrm{completed\ tokens}}}{B_{\max}K}</div></div>
+          <dl class="symbol-list"><div><dt>ηslot</dt><dd>简化等时迭代模型的槽位利用率</dd></div><div><dt>Ncompleted tokens</dt><dd>观测窗口内完成的输出 token 数</dd></div><div><dt>Bmax</dt><dd>每轮最多请求槽数</dd></div><div><dt>K</dt><dd>迭代轮数</dd></div></dl><p>把完成的 token 数除以所有轮次可提供的槽数，可看出有多少槽闲置。该指标假设每轮每槽一次推进且等时，真实 step 时间随 batch、历史和 Prefill 改变，因此高槽位利用率仍需对应实际 token/s 和延迟。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>3 个槽、8 轮最多提供 24 次 token 推进。</li><li>固定三条请求长度 2、4、8，共完成 14 token，槽位利用率 58.3%。</li><li>若空槽及时补入新请求，最多可接近 24 token，但真实每轮时间可能改变。</li></ol><p class="worked-conclusion">补位改善空闲，不能单靠槽位比例承诺吞吐，应一起测 TTFT 和输出间隔。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading">
-        <h2 id="lab-heading">动手实验</h2>
-        <p>请求 A、B 同时到达，各有一长一短。C 到 F 按间隔到达。每轮耗时固定，只模拟 Decode，一槽同一时刻容纳一条请求。开始轮从 0 计，完成轮为边界时刻。</p>
-      </div>
-      <noscript><p class="lab-error">启用 JavaScript 后可以运行本页实验和自测。</p></noscript>
-      <div class="lab-grid">
-        <form id="lab-controls" aria-label="实验参数">
+      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>请求 A、B 同时到达，各有一长一短。C 到 F 按间隔到达。每轮耗时固定，只模拟 Decode，一槽同一时刻容纳一条请求。开始轮从 0 计，完成轮为边界时刻。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">请求 A 输出长度</label><output for="control-0" data-unit="token" aria-hidden="true">12 token</output></div>
             <input id="control-0" name="long" type="range" min="4" max="24" step="1" value="12">
@@ -49,20 +69,12 @@
           <div class="lab-control">
             <div><label for="control-2">最大活跃请求数</label><output for="control-2" data-unit="个" aria-hidden="true">2 个</output></div>
             <input id="control-2" name="slots" type="range" min="1" max="4" step="1" value="2">
-          </div>
-          <button type="reset">恢复默认参数</button>
-        </form>
-        <div id="lab-results" class="lab-results" aria-label="实验结果"></div>
-      </div>
-      <details class="lab-tasks" open><summary>试着验证</summary><ul><li>固定 2 槽，延长请求 A，观察 C 到 F 的等待。</li><li>改为 1 槽，验证两种策略为什么合并成同一个结果。</li></ul></details>
+          </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>固定 2 槽，延长请求 A，观察 C 到 F 的等待。</li><li>改为 1 槽，验证两种策略为什么合并成同一个结果。</li></ul></details>
     </section>
-    <div class="lesson-reading">
-      <section id="principles" class="reading-block">
-        <h2>原理与边界</h2>
-        <div class="concepts"><div><h3>固定批</h3><p>整个 batch 的成员在启动时确定。已结束请求可返回结果，但如果下一批必须等同批长请求完成，结束后的空槽会空闲。</p></div><div><h3>逐轮重新选择</h3><p>一次 Decode 迭代给每条活跃请求推进一个 token。下一轮把结束或取消的请求移除，再按可用 token 和 KV 预算补进新请求。</p></div><div><h3>容量和延迟</h3><p>越主动补位通常越能提高利用率。真实迭代时间还依赖 token shape、显存和 prefill 占用，批太大时单请求 TPOT 可能上升。</p></div></div><pre class="formula" aria-label="计算公式">slot utilization = Σ completed output tokens / (B_max × elapsed iterations)</pre>
-      </section>
-      <section id="quiz" class="reading-block">
-        <h2>自测</h2>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>固定批</h3><p>请求成员在迭代边界可以变化。 整个 batch 的成员在启动时确定。已结束请求可返回结果，但如果下一批必须等同批长请求完成，结束后的空槽会空闲。</p></section><section><h3>逐轮重新选择</h3><p>空位回收需要和 KV 生命周期对齐。 一次 Decode 迭代给每条活跃请求推进一个 token。下一轮把结束或取消的请求移除，再按可用 token 和 KV 预算补进新请求。</p></section><section><h3>容量和延迟</h3><p>利用率指标应与真实墙钟吞吐区分。 越主动补位通常越能提高利用率。真实迭代时间还依赖 token shape、显存和 prefill 占用，批太大时单请求 TPOT 可能上升。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只追求满槽，可能让每轮延迟超过用户目标。</li><li>取消后未及时归还 KV，会造成看似有槽却无显存。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>连续批处理是不是每个请求都要等凑批？</summary><p>调度器在迭代边界选择活跃成员，可以按策略及时补入。是否等待更多请求、等待多久是可配置取舍，和传统等完整批结束的方式不同。</p></details><details><summary>产品收益主要是什么？</summary><p>长短混合流量下更少空槽，通常能提高服务容量并缩短队列。若为了满载不断加大 batch，也可能牺牲单用户输出速度，应把两种目标都写清。</p></details><details><summary>新请求的 Prefill 怎么不打断正在生成的人？</summary><p>需要 token 预算、Prefill 切块、优先级和 KV 准入共同配合。连续批处理提供重排机会，具体干扰控制取决于调度策略。</p></details></section>
+    <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>Continuous batching 重新选活跃请求的典型粒度？</legend>
         <div class="quiz-options"><label><input type="radio" name="quiz-1" value="0"> 模型训练 epoch</label><label><input type="radio" name="quiz-1" value="1"> 请求迭代</label><label><input type="radio" name="quiz-1" value="2"> 服务副本重启</label></div>
@@ -74,18 +86,13 @@
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 请求的生命周期和缓存增长彼此独立</label><label><input type="radio" name="quiz-2" value="1"> 要求所有请求长度相同</label><label><input type="radio" name="quiz-2" value="2"> 需要清空 GPU 权重才能换槽</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>动态增删请求时，独立的块表可以回收并重用 KV 槽。</p>
-      </fieldset>
-      </section>
-      <section id="interview" class="reading-block">
-        <h2>面试追问</h2><details><summary>固定批长请求拖住另一个已结束请求，是客户端一定拿不到结果吗？</summary><p>实现可以立即发完短请求的最后输出。关键是引擎能否在长请求结束前用腾出的 GPU 槽处理新请求。</p></details><details><summary>配置 max_num_seqs 后吞吐仍受限，下一步查什么？</summary><p>查看单轮 token budget、KV 可用块、prefill chunk、batch shape 分布、schedule 与 GPU trace，再区分 slot 上限与真实资源约束。</p></details>
-      </section>
-      <section class="reading-block"><h2>相关实验</h2><ul><li><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></li><li><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li></ul></section>
-      <section class="reading-block"><h2>参考资料</h2><ul><li><a href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener noreferrer">Orca 论文</a></li><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li></ul></section>
-      <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-execution/serving-sliding-window.html">滑动窗口与混合长上下文 KV</a></div><div><span>下一篇</span><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></div></nav>
-    </div>
+      </fieldset></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>固定批长请求拖住另一个已结束请求，是客户端一定拿不到结果吗？</summary><p>实现可以立即发完短请求的最后输出。关键是引擎能否在长请求结束前用腾出的 GPU 槽处理新请求。</p></details><details><summary>配置 max_num_seqs 后吞吐仍受限，下一步查什么？</summary><p>查看单轮 token budget、KV 可用块、prefill chunk、batch shape 分布、schedule 与 GPU trace，再区分 slot 上限与真实资源约束。</p></details></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></li><li><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener noreferrer">Orca 论文</a></li><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-execution/serving-sliding-window.html">滑动窗口与混合长上下文 KV</a></div><div><span>下一篇</span><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></div></nav>
   </main>
-  <script>
-    window.runLearningExperiment = function (p, fmt) {
+  <script>window.runLearningExperiment = function (p, fmt) {
 const jobs = [p.long,2,3,2,4,3].map((length,i)=>({name:String.fromCharCode(65+i), length, arrival: Math.max(0,i-1)*p.gap}));
 function simulate(continuous) {
   const pending = jobs.map(job=>({...job, left:job.length}));
@@ -113,8 +120,6 @@ const staticBatch = simulate(false);
 const continuous = simulate(true);
 const work = jobs.reduce((sum,job)=>sum+job.length,0);
 return {metrics:[['固定批总轮数',staticBatch.tick],['连续批总轮数',continuous.tick],['固定批 / 连续批槽位利用率',fmt(work/(staticBatch.tick*p.slots)*100,1)+'% / '+fmt(work/(continuous.tick*p.slots)*100,1)+'%']], table:{headers:['请求','到达轮','输出 token','固定等待轮','连续等待轮','固定完成轮','连续完成轮'],rows:jobs.map(({name,arrival,length})=>[name,arrival,length,staticBatch.done[name].start-arrival,continuous.done[name].start-arrival,staticBatch.done[name].end,continuous.done[name].end])}};
-    };
-  </script>
-
+  };</script>
 </body>
 </html>
