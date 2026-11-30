@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>假设简单题初始成功率 0.8，难题为 0.3，额外思考的边际收益逐渐减小。每生成 100 个思考 token 需要 2 秒的教学速率。下面调题目类型和思考预算，比较假设成功率、时间与增益。曲线不是 Qwen3 实测结果。</p></div>
       <p class="takeaway">预算可以作为质量、时间与费用之间的控制变量。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>Qwen3 · 把思考预算当作产品参数的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>识别任务需求</strong><span>先看题目是否需要多步推导，以及用户对等待和成本的接受程度。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>分配思考预算</strong><span>按接口和模型支持方式，为推理过程设置相应额度与模式。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>评估增量收益</strong><span>比较每增加一段预算带来的任务收益，观察是否进入边际收益很低的区间。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>识别任务需求</h3><p>路由难度也可能判断错。产品应在真实任务上测简单、复杂和异常输入，避免把所有问题都送进最高成本路径。</p></div><div class="step-detail" id="visual-detail-1"><h3>分配思考预算</h3><p>预算控制必须使用所选版本的真实机制。中途截断可能影响答案完整性，模式和聊天模板也需要与模型训练约定相符。</p></div><div class="step-detail" id="visual-detail-2"><h3>评估增量收益</h3><p>总响应还包含输入处理、排队和最终回答。本页仅用一条显式假设曲线隔离预算关系，实际应统计成功任务成本与尾延迟。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-qwen3">
+      <figcaption><h3>同一 Qwen3 模型在生成控制下选择思考路径</h3><p id="schematic-caption">依据 2025-05 Qwen3 报告聚焦 unified thinking / non-thinking 的生成结构。两种模式共享模型参数，图中路由表示模板与预算控制，不表示两个独立模型。Dense 与 MoE 主干的层内差异在本图省略。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener noreferrer">Qwen3 技术报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一 Qwen3 模型在生成控制下选择思考路径", "caption": "依据 2025-05 Qwen3 报告聚焦 unified thinking / non-thinking 的生成结构。两种模式共享模型参数，图中路由表示模板与预算控制，不表示两个独立模型。Dense 与 MoE 主干的层内差异在本图省略。", "width": 1000, "height": 850, "nodes": [{"id": "messages", "x": 35, "y": 60, "w": 235, "h": 85, "label": "用户消息与任务", "kind": "tensor", "tone": "plain", "sub": "统一聊天输入", "detail": "用户消息与任务。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "template", "x": 350, "y": 60, "w": 250, "h": 85, "label": "Chat template", "kind": "op", "tone": "plain", "sub": "模式标记与思考设置", "detail": "Chat template。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "weights", "x": 350, "y": 300, "w": 250, "h": 85, "label": "同一组参数 θ", "kind": "param", "tone": "amber", "sub": "Dense 或 MoE checkpoint", "detail": "同一组参数 θ。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "model", "x": 710, "y": 60, "w": 250, "h": 95, "label": "Qwen3 Decoder", "kind": "op", "tone": "teal", "sub": "GQA / FFN 主干前向", "detail": "Qwen3 Decoder。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "mode", "x": 710, "y": 290, "w": 250, "h": 95, "label": "模式与预算控制", "kind": "decision", "tone": "plain", "sub": "thinking / non-thinking", "detail": "模式与预算控制。此处依据节点标出的配置或条件选择后续路径。图中分支代表可区分的执行条件，查看每条箭头上的标签，可以确认哪些张量进入该次计算以及何时结束。"}, {"id": "think", "x": 350, "y": 490, "w": 250, "h": 85, "label": "思考 token 序列", "kind": "tensor", "tone": "plain", "sub": "占用生成时间与预算", "detail": "思考 token 序列。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "direct", "x": 710, "y": 490, "w": 250, "h": 85, "label": "直接回答路径", "kind": "tensor", "tone": "plain", "sub": "跳过显式长思考段", "detail": "直接回答路径。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "answer", "x": 710, "y": 710, "w": 250, "h": 80, "label": "最终回答 token", "kind": "output", "tone": "plain", "sub": "交付给用户的内容", "detail": "最终回答 token。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "budget", "x": 35, "y": 490, "w": 235, "h": 85, "label": "生成预算 b", "kind": "param", "tone": "plain", "sub": "token 上限与停止条件", "detail": "生成预算 b。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}], "edges": [{"to": "template", "fromPort": "right", "toPort": "left", "kind": "data", "from": "messages"}, {"to": "model", "fromPort": "right", "toPort": "left", "kind": "data", "from": "template"}, {"to": "model", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "weights", "points": [[608, 342.5], [608, 163], [835.0, 163]]}, {"to": "mode", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "model"}, {"to": "think", "fromPort": "left", "toPort": "top", "kind": "control", "from": "mode", "label": "思考模式", "points": [[702, 337.5], [702, 482], [475.0, 482]]}, {"to": "direct", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "mode", "label": "非思考模式"}, {"to": "think", "fromPort": "right", "toPort": "left", "kind": "control", "from": "budget"}, {"to": "answer", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "think"}, {"to": "answer", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "direct"}], "groups": [], "notes": [{"x": 30, "y": 832, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Qwen3 技术报告", "https://arxiv.org/abs/2505.09388"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q(b)=q_0+(q_{\max}-q_0)(1-e^{-b/\tau}),\qquad t_{\mathrm{think}}=b/v">Q(b)=q_0+(q_{\max}-q_0)(1-e^{-b/\tau}),\qquad t_{\mathrm{think}}=b/v</div></div>

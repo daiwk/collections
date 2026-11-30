@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>每千任务中 200 条被升级，便宜路径每条 0.01 元，强模型每条 0.2 元。若升级前也调用了便宜路径，成本为 10+40=50 元。还要测未升级的 800 条中有多少错误，不能用 20% 升级率直接推导质量。</p></div>
       <p class="takeaway">路由阈值必须同时优化费用与任务损失，低升级率不保证更好的业务结果。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>简单任务先走便宜路径的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先获得候选</strong><span>便宜模型输出答案及可检查的信号，或先做任务分类。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>决定是否升级</strong><span>不满足验收条件的任务进入强模型或人工路径。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>计入最终损失</strong><span>将调用费和错误返工加总，按任务类型比较。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先获得候选</h3><p>信号可来自规则校验、任务类型和外部验证器。模型自己说很有把握不一定经过校准。路由器的误接收与误升级应分别评测。</p></div><div class="step-detail" id="visual-detail-1"><h3>决定是否升级</h3><p>升级比例决定额外成本，漏掉的困难任务影响质量。阈值需要用代表性任务集标定，生产分布变化后重新检查。</p></div><div class="step-detail" id="visual-detail-2"><h3>计入最终损失</h3><p>高价值任务可以接受更高调用成本来降低错误。实验固定两条路径的错误率，用于说明路由比例与成本的关系，真实错误率可能随阈值改变。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-model-routing">
+      <figcaption><h3>小模型直达与升级大模型的两条执行路径</h3><p id="schematic-caption">路由器为简单请求选择成本较低的路径，为难题或低置信请求分配更强模型。两条路径在统一验收器汇合，并记录成本及漏判。框内成本为教学数据；是否升级应以真实任务质量和漏判损失校准。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "小模型直达与升级大模型的两条执行路径", "caption": "路由器为简单请求选择成本较低的路径，为难题或低置信请求分配更强模型。两条路径在统一验收器汇合，并记录成本及漏判。框内成本为教学数据；是否升级应以真实任务质量和漏判损失校准。", "width": 1000, "height": 700, "nodes": [{"id": "request", "x": 45, "y": 230, "w": 190, "h": 74, "label": "请求与任务特征", "sub": "长度 / 类型 / 风险", "kind": "tensor", "tone": "plain", "detail": "请求与任务特征 在这个例子中表示 长度 / 类型 / 风险。其结果沿图中所标的数据或控制关系到达路由判断。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "router", "x": 330, "y": 220, "w": 190, "h": 100, "label": "路由判断", "sub": "easy / hard / uncertain", "kind": "decision", "tone": "amber", "detail": "路由判断 在这个例子中表示 easy / hard / uncertain。它接收请求与任务特征的输入或状态。其结果沿图中所标的数据或控制关系到达小模型、大模型、路由抽检。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "small", "x": 640, "y": 80, "w": 190, "h": 74, "label": "小模型", "sub": "每次成本 1 单位", "kind": "op", "tone": "teal", "detail": "小模型 在这个例子中表示 每次成本 1 单位。它接收路由判断的输入或状态。其结果沿图中所标的数据或控制关系到达结果检查。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "large", "x": 640, "y": 385, "w": 190, "h": 74, "label": "大模型", "sub": "每次成本 8 单位", "kind": "op", "tone": "plain", "detail": "大模型 在这个例子中表示 每次成本 8 单位。它接收路由判断、结果检查的输入或状态。其结果沿图中所标的数据或控制关系到达统一验收。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "confidence", "x": 640, "y": 230, "w": 190, "h": 100, "label": "结果检查", "sub": "工具正确 / 证据充分", "kind": "decision", "tone": "plain", "detail": "结果检查 在这个例子中表示 工具正确 / 证据充分。它接收小模型的输入或状态。其结果沿图中所标的数据或控制关系到达大模型、统一验收。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "verify", "x": 330, "y": 510, "w": 190, "h": 74, "label": "统一验收", "sub": "相同目标任务门槛", "kind": "op", "tone": "plain", "detail": "统一验收 在这个例子中表示 相同目标任务门槛。它接收结果检查、大模型的输入或状态。其结果沿图中所标的数据或控制关系到达交付与计费记录。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "output", "x": 45, "y": 510, "w": 190, "h": 74, "label": "交付与计费记录", "sub": "model_id / tokens / result", "kind": "output", "tone": "plain", "detail": "交付与计费记录 在这个例子中表示 model_id / tokens / result。它接收统一验收的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "audit", "x": 640, "y": 570, "w": 190, "h": 74, "label": "路由抽检", "sub": "升级率 / 漏判率", "kind": "store", "tone": "plain", "detail": "路由抽检 在这个例子中表示 升级率 / 漏判率。它接收路由判断的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}], "edges": [{"from": "request", "to": "router", "fromPort": "right", "toPort": "left", "kind": "data", "label": "任务特征"}, {"from": "router", "to": "small", "fromPort": "top", "toPort": "left", "kind": "data", "label": "简单请求", "points": [[425, 117]]}, {"from": "router", "to": "large", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "困难请求", "points": [[425, 422]]}, {"from": "small", "to": "confidence", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "低成本初答"}, {"from": "confidence", "to": "large", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "检查失败"}, {"from": "confidence", "to": "verify", "fromPort": "left", "toPort": "right", "kind": "data", "label": "检查通过", "points": [[575, 280], [575, 547]]}, {"from": "large", "to": "verify", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "升级结果", "points": [[735, 547]]}, {"from": "verify", "to": "output", "fromPort": "left", "toPort": "right", "kind": "data", "label": "通过"}, {"from": "router", "to": "audit", "fromPort": "bottom", "toPort": "left", "kind": "control", "label": "路由日志", "points": [[425, 360], [600, 360], [600, 607]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C=Nc_s+Nf c_l+N\big((1-f)e_s+fe_l\big)L">C=Nc_s+Nf c_l+N\big((1-f)e_s+fe_l\big)L</div></div>

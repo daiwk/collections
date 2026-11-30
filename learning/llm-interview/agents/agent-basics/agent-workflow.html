@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>客服队列有 100 条请求，其中 80 条可以用固定规则处理，20 条需要模型判断。若模型路由出错会导致每条 10 元返工，调用费只有几分钱，真正重要的选择就是能否把错误率降下来，而非只计算省了多少调用。</p></div>
       <p class="takeaway">决定自动化范围时，把错误造成的返工一并计算。这里假设所有模型请求同等难度。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>哪些分支值得交给模型的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>识别稳定规则</strong><span>明确订单状态、退款期限等可以直接判断的条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>处理开放分支</strong><span>含糊描述交给模型判断，并记录所选路径和关键依据。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>核算整体结果</strong><span>比较调用费、返工损失与完成时长，再决定自动化比例。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>识别稳定规则</h3><p>输入结构清楚、规则稳定的环节适合普通代码。规则输出也要带原因，后续检查才能判断是规则配置错误，还是输入数据缺失。</p></div><div class="step-detail" id="visual-detail-1"><h3>处理开放分支</h3><p>动态分支能处理更丰富的输入，也会引入误判。为每条路径准备可验证的输出条件，对低把握或高影响事件提供人工接管。</p></div><div class="step-detail" id="visual-detail-2"><h3>核算整体结果</h3><p>实验将每次误分都折算为固定返工成本。线上应分别统计不同类型的损失，尤其关注误拒绝和错误执行的后果差异。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-workflow">
+      <figcaption><h3>固定工作流与模型可选动作的控制边界</h3><p id="schematic-caption">左右两条路径处理相同的文档任务。左侧由程序固定调用顺序，右侧由模型在允许的工具集合中选择后续动作。右侧工具执行后会反馈观察，交付条件仍由可检查的结果约束。省略两个系统共用的鉴权层。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "固定工作流与模型可选动作的控制边界", "caption": "左右两条路径处理相同的文档任务。左侧由程序固定调用顺序，右侧由模型在允许的工具集合中选择后续动作。右侧工具执行后会反馈观察，交付条件仍由可检查的结果约束。省略两个系统共用的鉴权层。", "width": 1000, "height": 660, "nodes": [{"id": "input", "x": 390, "y": 40, "w": 190, "h": 74, "label": "输入文档", "sub": "document_id", "kind": "tensor", "tone": "plain", "detail": "输入文档 在这个例子中表示 document_id。其结果沿图中所标的数据或控制关系到达提取字段、任务状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "extract", "x": 80, "y": 190, "w": 190, "h": 74, "label": "提取字段", "sub": "固定调用 extract()", "kind": "op", "tone": "plain", "detail": "提取字段 在这个例子中表示 固定调用 extract()。它接收输入文档的输入或状态。其结果沿图中所标的数据或控制关系到达字段规则。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "validate", "x": 80, "y": 340, "w": 190, "h": 74, "label": "字段规则", "sub": "required / type", "kind": "op", "tone": "plain", "detail": "字段规则 在这个例子中表示 required / type。它接收提取字段的输入或状态。其结果沿图中所标的数据或控制关系到达结构化记录。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "fixedout", "x": 80, "y": 500, "w": 190, "h": 74, "label": "结构化记录", "sub": "validated JSON", "kind": "output", "tone": "plain", "detail": "结构化记录 在这个例子中表示 validated JSON。它接收字段规则的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "context", "x": 690, "y": 190, "w": 190, "h": 74, "label": "任务状态", "sub": "文档 + 当前观察", "kind": "store", "tone": "plain", "detail": "任务状态 在这个例子中表示 文档 + 当前观察。它接收输入文档、允许工具集合的输入或状态。其结果沿图中所标的数据或控制关系到达模型选择。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "policy", "x": 690, "y": 340, "w": 190, "h": 95, "label": "模型选择", "sub": "read / search / finish", "kind": "decision", "tone": "teal", "detail": "模型选择 在这个例子中表示 read / search / finish。它接收任务状态的输入或状态。其结果沿图中所标的数据或控制关系到达允许工具集合、交付检查。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "tools", "x": 400, "y": 350, "w": 190, "h": 74, "label": "允许工具集合", "sub": "read · search · parse", "kind": "store", "tone": "plain", "detail": "允许工具集合 在这个例子中表示 read · search · parse。它接收模型选择的输入或状态。其结果沿图中所标的数据或控制关系到达任务状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "gate", "x": 690, "y": 525, "w": 190, "h": 74, "label": "交付检查", "sub": "schema + evidence", "kind": "op", "tone": "amber", "detail": "交付检查 在这个例子中表示 schema + evidence。它接收模型选择的输入或状态。其结果沿图中所标的数据或控制关系到达任务结果。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "agentout", "x": 400, "y": 525, "w": 190, "h": 74, "label": "任务结果", "sub": "JSON + source ids", "kind": "output", "tone": "plain", "detail": "任务结果 在这个例子中表示 JSON + source ids。它接收交付检查的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "input", "to": "extract", "fromPort": "left", "toPort": "top", "kind": "data", "label": "固定路径", "points": [[175, 77]]}, {"from": "input", "to": "context", "fromPort": "right", "toPort": "top", "kind": "data", "label": "可选路径", "points": [[785, 77]]}, {"from": "extract", "to": "validate", "fromPort": "bottom", "toPort": "top", "kind": "data"}, {"from": "validate", "to": "fixedout", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "规则通过"}, {"from": "context", "to": "policy", "fromPort": "bottom", "toPort": "top", "kind": "data"}, {"from": "policy", "to": "tools", "fromPort": "left", "toPort": "right", "kind": "data", "label": "工具动作"}, {"from": "tools", "to": "context", "fromPort": "top", "toPort": "left", "kind": "return", "label": "观察反馈", "points": [[495, 227]]}, {"from": "policy", "to": "gate", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "请求交付"}, {"from": "gate", "to": "agentout", "fromPort": "left", "toPort": "right", "kind": "data", "label": "检查通过"}], "groups": [{"x": 45, "y": 145, "w": 260, "h": 465, "label": "程序控制的固定工作流"}, {"x": 360, "y": 145, "w": 585, "h": 465, "label": "模型可选动作的运行时"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C=Nf c+Nf e L">C=Nf c+Nf e L</div></div>

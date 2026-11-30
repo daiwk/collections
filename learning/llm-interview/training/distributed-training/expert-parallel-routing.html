@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>1000 个 token 每个选择 2 位专家，就有 2000 次专家分配。如果一半分配跨卡，hidden 宽度为 4096、每元素 2 字节，仅单向发送输入约 8.2 MB，返回输出与反向梯度还需另算。</p></div>
       <p class="takeaway">专家并行按路由交换 token，实际速度受网络流量和最热专家共同影响。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一个 token 去专家再回家</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>路由选专家</strong><span>Router 计算各专家得分，为每个 token 选择 top-k 个目标。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>分发与计算</strong><span>按专家重排 token，把远端分配发送到专家所在卡，再执行本地矩阵计算。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>收回并合并</strong><span>把专家输出送回 token 原位置，按路由权重组合后继续模型计算。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>路由选专家</h3><p>选择数 k 决定该 token 参与多少条专家计算。多份分配可能位于本卡或远端，路由分布直接改变各设备的工作量。</p></div><div class="step-detail" id="visual-detail-1"><h3>分发与计算</h3><p>AllToAll 是一种常见交换语义。真实实现会针对可变消息、跨节点路径和重叠进行优化，热门专家可能先达到容量上限。</p></div><div class="step-detail" id="visual-detail-2"><h3>收回并合并</h3><p>多专家输出要按原 token ID 对齐。为了吞吐丢弃过载分配会影响模型行为，容量策略和无丢弃路径需要结合训练与质量目标选择。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="moe">
-              <figcaption><h3>一个 token 经过哪些专家</h3></figcaption>
-              <canvas role="img" aria-label="一个 token 经过哪些专家" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>本轮选择的专家数 <output>2</output><input type="range" min="1" max="4" step="1" value="2"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="expert-parallel-routing">
+      <figcaption><h3>token 按专家派发，专家输出再加权合并</h3><p id="schematic-caption">示例 top-2 路由到两张卡上的四个专家。Dispatch 搬运 token 特征，Combine 把输出按原 token 顺序还原并加权求和。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "token 按专家派发，专家输出再加权合并", "caption": "示例 top-2 路由到两张卡上的四个专家。Dispatch 搬运 token 特征，Combine 把输出按原 token 顺序还原并加权求和。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 650, "nodes": [{"id": "x", "x": 25, "y": 240, "w": 170, "h": 76, "label": "X [tokens,H]", "sub": "token 原顺序", "kind": "tensor", "tone": "plain", "detail": "本图中的“X [tokens,H]”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。token 原顺序。它的结果或状态供Router · top-2继续消费。"}, {"id": "router", "x": 250, "y": 240, "w": 190, "h": 76, "label": "Router · top-2", "sub": "专家索引 + 权重", "kind": "op", "tone": "amber", "detail": "本图中的“Router · top-2”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。专家索引 + 权重。输入来自X [tokens,H]。它的结果或状态供AllToAll Dispatch继续消费。"}, {"id": "dispatch", "x": 505, "y": 240, "w": 190, "h": 76, "label": "AllToAll Dispatch", "sub": "按专家重排 token", "kind": "op", "tone": "blue", "detail": "本图中的“AllToAll Dispatch”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。按专家重排 token。输入来自Router · top-2。它的结果或状态供Expert 0 / 1、Expert 2 / 3继续消费。"}, {"id": "e0", "x": 770, "y": 60, "w": 200, "h": 76, "label": "Expert 0 / 1", "sub": "GPU 0 · FFN", "kind": "op", "tone": "teal", "detail": "本图中的“Expert 0 / 1”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。GPU 0 · FFN。输入来自AllToAll Dispatch。它的结果或状态供AllToAll Combine继续消费。"}, {"id": "e1", "x": 770, "y": 395, "w": 200, "h": 76, "label": "Expert 2 / 3", "sub": "GPU 1 · FFN", "kind": "op", "tone": "teal", "detail": "本图中的“Expert 2 / 3”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。GPU 1 · FFN。输入来自AllToAll Dispatch。它的结果或状态供AllToAll Combine继续消费。"}, {"id": "combine", "x": 505, "y": 520, "w": 220, "h": 76, "label": "AllToAll Combine", "sub": "输出回到 token 所有者", "kind": "op", "tone": "blue", "detail": "本图中的“AllToAll Combine”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。输出回到 token 所有者。输入来自Expert 0 / 1、Expert 2 / 3。它的结果或状态供按权重 Σ继续消费。"}, {"id": "sum", "x": 250, "y": 520, "w": 190, "h": 76, "label": "按权重 Σ", "sub": "w₁y₁ + w₂y₂", "kind": "op", "tone": "amber", "detail": "本图中的“按权重 Σ”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。w₁y₁ + w₂y₂。输入来自AllToAll Combine。它的结果或状态供Y [tokens,H]继续消费。"}, {"id": "out", "x": 25, "y": 520, "w": 170, "h": 76, "label": "Y [tokens,H]", "sub": "恢复原 token 顺序", "kind": "output", "tone": "teal", "detail": "本图中的“Y [tokens,H]”表示token 按专家派发，专家输出再加权合并中的实际数据对象或计算模块。恢复原 token 顺序。输入来自按权重 Σ。"}], "edges": [{"to": "router", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "dispatch", "label": "indices + weights", "fromPort": "right", "toPort": "left", "kind": "data", "from": "router"}, {"to": "e0", "label": "特征分发", "fromPort": "right", "toPort": "left", "kind": "data", "from": "dispatch"}, {"to": "e1", "label": "特征分发", "fromPort": "right", "toPort": "left", "kind": "data", "from": "dispatch"}, {"to": "combine", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "e0", "points": [[870.0, 144], [733, 144], [733, 558.0]]}, {"to": "combine", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "e1"}, {"to": "sum", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "combine"}, {"to": "out", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "sum"}], "groups": [], "notes": []}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="A=Sk,\qquad C=\left\lceil\frac{fSk}{E}\right\rceil,\qquad Q_{\mathrm{remote}}\approx A_{\mathrm{remote}}Hb">A=Sk,\qquad C=\left\lceil\frac{fSk}{E}\right\rceil,\qquad Q_{\mathrm{remote}}\approx A_{\mathrm{remote}}Hb</div></div>
           <dl class="symbol-list"><div><dt>A</dt><dd>本步专家分配总数</dd></div><div><dt>S</dt><dd>token 数</dd></div><div><dt>k</dt><dd>每个 token 选择的专家数</dd></div><div><dt>C</dt><dd>采用容量限制时每位专家的分配上限</dd></div><div><dt>f</dt><dd>容量因子，给平均负载预留的倍数</dd></div><div><dt>E</dt><dd>专家数</dd></div><div><dt>Aremote</dt><dd>跨设备的已接收分配数</dd></div><div><dt>H</dt><dd>hidden 宽度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>Qremote</dt><dd>单向输入激活流量</dd></div></dl><p>总分配数等于 token 数乘每 token 专家数。均摊到各专家再乘容量因子，可估带容量限制的上限。单向远端激活流量则由真正跨设备的分配数决定，还未含输出回传、元数据、梯度及重复路由影响。</p></section></section>

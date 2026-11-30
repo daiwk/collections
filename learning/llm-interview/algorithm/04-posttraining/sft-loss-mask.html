@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一段对话含 8 个用户 token 和 12 个助手 token。若只监督助手，损失分母就是 12。用户部分仍参与上下文计算，但自己的标签被忽略。下面改变监督范围，观察样本权重和有效 token 数怎样变化。</p></div>
       <p class="takeaway">SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>给模型看聊天记录，怎样教它只学会回答的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>写成角色对话</strong><span>把用户和助手文本用训练模型认可的角色与结束标记连接起来。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>标出学习范围</strong><span>保留助手回答标签，忽略用户、padding 或其他不希望监督的位置。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>核对线上模板</strong><span>用相同角色结构发起生成，检查结束符、工具回复和多轮边界。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>写成角色对话</h3><p>角色标记、消息结束符、是否追加答复起始标记要与训练/部署约定一致。先处理序列拼接与边界，再对目标位置生成标签。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></div><div class="step-detail" id="visual-detail-1"><h3>标出学习范围</h3><p>assistant-only 常屏蔽 system 与 user 目标，assistant 内容及哪些控制符参与由模板策略决定。被屏蔽 token 通常仍可作为上下文，loss mask 决定监督范围，attention mask 决定可见范围。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></div><div class="step-detail" id="visual-detail-2"><h3>核对线上模板</h3><p>所有有效目标的 NLL 相加后除以有监督 token 数。跨 DP/累积时先确认框架的归约规则，防止不同长度样本或 rank 被赋予非预期权重。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="sft-loss-mask">
+      <figcaption><h3>同一序列参与前向，只有 assistant 位置贡献监督</h3><p id="schematic-caption">SFT 的 teacher-forcing 教学数据流。系统与用户位置依然提供上下文，loss mask 只筛选训练目标。标签需按下一 token 对齐，不能把输入直接当同位置答案。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 的监督微调流程</a> · <a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener noreferrer">Hugging Face TRL 的 SFTTrainer</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一序列参与前向，只有 assistant 位置贡献监督", "caption": "SFT 的 teacher-forcing 教学数据流。系统与用户位置依然提供上下文，loss mask 只筛选训练目标。标签需按下一 token 对齐，不能把输入直接当同位置答案。", "width": 1000, "height": 630, "nodes": [{"id": "messages", "x": 35, "y": 55, "w": 245, "h": 95, "label": "对话样本", "kind": "tensor", "tone": "plain", "sub": "system / user / assistant", "detail": "对话样本。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "template", "x": 365, "y": 55, "w": 240, "h": 85, "label": "Chat template", "kind": "op", "tone": "plain", "sub": "角色标记与结束符", "detail": "Chat template。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "tokens", "x": 700, "y": 55, "w": 260, "h": 85, "label": "Token IDs", "kind": "tensor", "tone": "plain", "sub": "T 个输入位置", "detail": "Token IDs。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "model", "x": 700, "y": 250, "w": 260, "h": 85, "label": "Decoder 前向", "kind": "op", "tone": "plain", "sub": "logits ∈ T×|V|", "detail": "Decoder 前向。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "labels", "x": 35, "y": 270, "w": 245, "h": 145, "label": "右移对齐标签", "kind": "matrix", "tone": "plain", "sub": "示例 mask 0=忽略，1=训练", "detail": "右移对齐标签。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [["sys", "usr", "usr", "asst", "asst", "eos"], [0, 0, 0, 1, 1, 1]]}, {"id": "ce", "x": 365, "y": 275, "w": 240, "h": 85, "label": "逐位置交叉熵 ℓₜ", "kind": "op", "tone": "plain", "sub": "对齐后的下一词目标", "detail": "逐位置交叉熵 ℓₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "mask", "x": 365, "y": 475, "w": 240, "h": 85, "label": "Σ mₜℓₜ / Σ mₜ", "kind": "op", "tone": "teal", "sub": "仅有效目标参与分母", "detail": "Σ mₜℓₜ / Σ mₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "update", "x": 700, "y": 475, "w": 260, "h": 85, "label": "反向更新模型 θ", "kind": "output", "tone": "amber", "sub": "梯度来自有效位置", "detail": "反向更新模型 θ。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "template", "fromPort": "right", "toPort": "left", "kind": "data", "from": "messages"}, {"to": "tokens", "fromPort": "right", "toPort": "left", "kind": "data", "from": "template"}, {"to": "model", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "tokens"}, {"to": "ce", "fromPort": "left", "toPort": "right", "kind": "data", "from": "model"}, {"to": "ce", "fromPort": "right", "toPort": "left", "kind": "data", "from": "labels"}, {"to": "mask", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "labels"}, {"to": "mask", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "ce"}, {"to": "update", "fromPort": "right", "toPort": "left", "kind": "gradient", "from": "mask"}], "groups": [], "notes": [{"x": 30, "y": 612, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["InstructGPT 的监督微调流程", "https://arxiv.org/abs/2203.02155"], ["Hugging Face TRL 的 SFTTrainer", "https://huggingface.co/docs/trl/sft_trainer"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathcal L_{\mathrm{SFT}}=-\frac{\sum_t m_t\log p_\theta(x_t\mid x_{&lt;t})}{\sum_t m_t}">\mathcal L_{\mathrm{SFT}}=-\frac{\sum_t m_t\log p_\theta(x_t\mid x_{&lt;t})}{\sum_t m_t}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>两张卡分别持有 [1,2] 和 [3,4]。AllReduce 求和后，两张卡都得到 [4,6]。ReduceScatter 后，一张卡只留 [4]，另一张只留 [6]。后者用更少的结果副本配合参数或优化器分片。</p></div>
       <p class="takeaway">集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>相同数据汇总后的三种布局</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>完整复制</strong><span>AllReduce 后每张卡拿到同样的完整归约结果。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>归约后分片</strong><span>ReduceScatter 求和后每张卡只拿结果的一段，减少重复驻留。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按目的地分发</strong><span>AllToAll 把每张卡的不同片段分别送到对应目标卡。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>完整复制</h3><p>例如两卡的 [1,2] 与 [3,4] 求和，两边都得到 [4,6]。数据并行梯度同步常需要这种语义，所有副本才能做相同更新。</p></div><div class="step-detail" id="visual-detail-1"><h3>归约后分片</h3><p>示例两边分别得到 [4] 和 [6]。再执行一次 AllGather 可把各段拼回完整结果。ring AllReduce 可以按这两部分理解，但实际实现有多种算法。</p></div><div class="step-detail" id="visual-detail-2"><h3>按目的地分发</h3><p>专家并行中，token 的目标专家可能位于不同 GPU。它需要分发和收回，消息大小还会随路由改变，平均带宽无法反映所有热点。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-collectives">
+      <figcaption><h3>Ring AllReduce = ReduceScatter + AllGather</h3><p id="schematic-caption">用 4 个 rank 和 4 片张量看通信语义。第一阶段每卡保留一个已求和分片，第二阶段把全部结果传播给每卡。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Ring AllReduce = ReduceScatter + AllGather", "caption": "用 4 个 rank 和 4 片张量看通信语义。第一阶段每卡保留一个已求和分片，第二阶段把全部结果传播给每卡。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 600, "nodes": [{"id": "r0", "x": 80, "y": 80, "w": 170, "h": 76, "label": "rank 0", "sub": "[a₀,b₀,c₀,d₀]", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 0”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。[a₀,b₀,c₀,d₀]。它的结果或状态供rank 1继续消费。"}, {"id": "r1", "x": 365, "y": 80, "w": 170, "h": 76, "label": "rank 1", "sub": "[a₁,b₁,c₁,d₁]", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 1”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。[a₁,b₁,c₁,d₁]。输入来自rank 0。它的结果或状态供rank 2、ReduceScatter继续消费。"}, {"id": "r2", "x": 650, "y": 80, "w": 170, "h": 76, "label": "rank 2", "sub": "[a₂,b₂,c₂,d₂]", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 2”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。[a₂,b₂,c₂,d₂]。输入来自rank 1。它的结果或状态供rank 3继续消费。"}, {"id": "r3", "x": 650, "y": 280, "w": 170, "h": 76, "label": "rank 3", "sub": "[a₃,b₃,c₃,d₃]", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 3”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。[a₃,b₃,c₃,d₃]。输入来自rank 2。它的结果或状态供ReduceScatter继续消费。"}, {"id": "scatter", "x": 365, "y": 280, "w": 220, "h": 76, "label": "ReduceScatter", "sub": "每卡一片已求和结果", "kind": "op", "tone": "amber", "detail": "本图中的“ReduceScatter”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。每卡一片已求和结果。输入来自rank 3、rank 1。它的结果或状态供分片所有权继续消费。"}, {"id": "shards", "x": 80, "y": 280, "w": 230, "h": 76, "label": "分片所有权", "sub": "r0:Σa，r1:Σb，r2:Σc，r3:Σd", "kind": "tensor", "tone": "teal", "detail": "本图中的“分片所有权”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。r0:Σa，r1:Σb，r2:Σc，r3:Σd。输入来自ReduceScatter。它的结果或状态供AllGather继续消费。"}, {"id": "gather", "x": 365, "y": 475, "w": 220, "h": 76, "label": "AllGather", "sub": "传播每张卡的结果分片", "kind": "op", "tone": "amber", "detail": "本图中的“AllGather”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。传播每张卡的结果分片。输入来自分片所有权。它的结果或状态供各 rank 均得到继续消费。"}, {"id": "out", "x": 690, "y": 475, "w": 250, "h": 76, "label": "各 rank 均得到", "sub": "[Σa,Σb,Σc,Σd]", "kind": "output", "tone": "teal", "detail": "本图中的“各 rank 均得到”表示Ring AllReduce = ReduceScatter + AllGather中的实际数据对象或计算模块。[Σa,Σb,Σc,Σd]。输入来自AllGather。"}], "edges": [{"to": "r1", "label": "分片转发", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r0"}, {"to": "r2", "label": "分片转发", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r1"}, {"to": "r3", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r2"}, {"to": "scatter", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "r3"}, {"to": "scatter", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r1"}, {"to": "shards", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "scatter"}, {"to": "gather", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "shards"}, {"to": "out", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "gather"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q_{\mathrm{ring}}=2\frac{P-1}{P}Q,\qquad T\approx2(P-1)\alpha+\frac{Q_{\mathrm{ring}}}{B}">Q_{\mathrm{ring}}=2\frac{P-1}{P}Q,\qquad T\approx2(P-1)\alpha+\frac{Q_{\mathrm{ring}}}{B}</div></div>

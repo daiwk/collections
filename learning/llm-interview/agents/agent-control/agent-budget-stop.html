@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>再查一次需要 0.2 元，估计有 10% 机会修复一个价值 5 元的错误，期望收益为 0.5 元，可能值得。但若下一轮只能重复同一来源，修复概率接近 0，即使前面已经花了很多，也不应机械继续。</p></div>
       <p class="takeaway">停止策略关注接下来还能增加的价值，并遵守硬性预算与质量要求。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>下一轮还值得做吗的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>设定任务预算</strong><span>开始前给出调用数、时长和金额上限，并明确完成条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>评估信息增量</strong><span>比较下一动作带来新证据或修复错误的可能性。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>选择可解释出口</strong><span>成功就交付，收益不足就说明缺口，遇到必要决策再求助。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>设定任务预算</h3><p>预算约束让系统在失败或外部条件不可用时能有序结束。对于异步任务，还应说明何时给用户进度、何时需要补充信息。</p></div><div class="step-detail" id="visual-detail-1"><h3>评估信息增量</h3><p>可以使用历史任务统计、工具覆盖范围或验证失败类型估计。模型的主观判断只是信号之一，不能假定它准确知道自己的成功概率。</p></div><div class="step-detail" id="visual-detail-2"><h3>选择可解释出口</h3><p>停止时保存当前产物、证据、未完成项和恢复入口。把“预算耗尽”与“确认不存在答案”区分开，用户才能决定增加预算还是调整目标。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-budget-stop">
+      <figcaption><h3>下一步调用的收益与预算共同决定动作</h3><p id="schematic-caption">当前错误风险、修复概率与调用成本共同进入期望净收益计算，余额与截止时间提供额外约束。只有净收益为正且预算允许时才执行下一步。数值只是决策教学例，真实收益估计要从历史任务和验证结果校准。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "下一步调用的收益与预算共同决定动作", "caption": "当前错误风险、修复概率与调用成本共同进入期望净收益计算，余额与截止时间提供额外约束。只有净收益为正且预算允许时才执行下一步。数值只是决策教学例，真实收益估计要从历史任务和验证结果校准。", "width": 1000, "height": 800, "nodes": [{"id": "loss", "x": 45, "y": 70, "w": 190, "h": 74, "label": "未修复损失 L", "sub": "100 单位", "kind": "tensor", "tone": "plain", "detail": "未修复损失 L 在这个例子中表示 100 单位。其结果沿图中所标的数据或控制关系到达期望净收益。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "prob", "x": 355, "y": 70, "w": 190, "h": 74, "label": "修复概率 p", "sub": "0.20", "kind": "tensor", "tone": "plain", "detail": "修复概率 p 在这个例子中表示 0.20。它接收新观察的输入或状态。其结果沿图中所标的数据或控制关系到达期望净收益。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "cost", "x": 685, "y": 70, "w": 190, "h": 74, "label": "本轮调用成本 c", "sub": "8 单位", "kind": "tensor", "tone": "plain", "detail": "本轮调用成本 c 在这个例子中表示 8 单位。其结果沿图中所标的数据或控制关系到达期望净收益。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "value", "x": 355, "y": 250, "w": 260, "h": 74, "label": "期望净收益", "sub": "pL − c = 12", "kind": "op", "tone": "teal", "detail": "期望净收益 在这个例子中表示 pL − c = 12。它接收未修复损失 L、修复概率 p、本轮调用成本 c的输入或状态。其结果沿图中所标的数据或控制关系到达继续条件。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "balance", "x": 45, "y": 435, "w": 190, "h": 74, "label": "剩余预算与时间", "sub": "budget ≥ 8 / deadline", "kind": "store", "tone": "plain", "detail": "剩余预算与时间 在这个例子中表示 budget ≥ 8 / deadline。其结果沿图中所标的数据或控制关系到达继续条件。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "decide", "x": 355, "y": 430, "w": 260, "h": 105, "label": "继续条件", "sub": "收益 > 0 ∧ 预算可用", "kind": "decision", "tone": "amber", "detail": "继续条件 在这个例子中表示 收益 > 0 ∧ 预算可用。它接收期望净收益、剩余预算与时间的输入或状态。其结果沿图中所标的数据或控制关系到达执行下一轮、停止或请求协助。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "call", "x": 725, "y": 380, "w": 190, "h": 74, "label": "执行下一轮", "sub": "查证 / 修复 / 测试", "kind": "op", "tone": "plain", "detail": "执行下一轮 在这个例子中表示 查证 / 修复 / 测试。它接收继续条件的输入或状态。其结果沿图中所标的数据或控制关系到达新观察。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "stop", "x": 725, "y": 565, "w": 190, "h": 74, "label": "停止或请求协助", "sub": "交付限制与未完成项", "kind": "output", "tone": "plain", "detail": "停止或请求协助 在这个例子中表示 交付限制与未完成项。它接收继续条件的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "feedback", "x": 45, "y": 625, "w": 190, "h": 74, "label": "新观察", "sub": "更新 p 与未解决风险", "kind": "tensor", "tone": "plain", "detail": "新观察 在这个例子中表示 更新 p 与未解决风险。它接收执行下一轮的输入或状态。其结果沿图中所标的数据或控制关系到达修复概率 p。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "loss", "to": "value", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "损失估计", "points": [[140, 287]]}, {"from": "prob", "to": "value", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "修复概率"}, {"from": "cost", "to": "value", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "成本估计", "points": [[780, 287]]}, {"from": "value", "to": "decide", "fromPort": "bottom", "toPort": "top", "kind": "data"}, {"from": "balance", "to": "decide", "fromPort": "right", "toPort": "left", "kind": "data", "label": "硬预算约束"}, {"from": "decide", "to": "call", "fromPort": "right", "toPort": "left", "kind": "data", "label": "允许继续", "points": [[665, 482.5], [665, 417]]}, {"from": "decide", "to": "stop", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "收益不足 / 超预算", "points": [[485, 602]]}, {"from": "call", "to": "feedback", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "实际结果", "points": [[970, 417], [970, 745], [140, 745]]}, {"from": "feedback", "to": "prob", "fromPort": "left", "toPort": "left", "kind": "return", "label": "下一轮估计", "points": [[20, 662], [20, 35], [315, 35], [315, 107]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="V_{\mathrm{next}}=p_{\mathrm{fix}}L-c">V_{\mathrm{next}}=p_{\mathrm{fix}}L-c</div></div>

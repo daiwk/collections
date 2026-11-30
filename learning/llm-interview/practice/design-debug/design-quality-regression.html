@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>常规任务占 90%，基线准确率 80%，新模型 86%。关键任务占 10%，基线 75%，新模型 69%。总体从 79.5% 升到 84.3%，提高 4.8 个百分点，关键任务却下降 6 个百分点，超过示例允许的 2 个百分点。</p></div>
       <p class="takeaway">升级决策应同时满足整体与关键切片要求，并检查样本量和配对误差。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>总准确率上升了，为什么一部分用户仍明显变差？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>固定可比条件</strong><span>用同一请求、提示模板、解码与评分代码比较两个版本。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>按关键切片计算</strong><span>分别看语言、领域、长度和重要任务的质量变化。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按门槛决定发布</strong><span>整体指标和关键切片都满足约定，再分阶段观察线上表现。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>固定可比条件</h3><p>同时更换模型和数据集会混入多个因素。保留版本与样本级输出，尽量做配对比较。随机生成任务需多次采样，避免一次偶然结果主导结论。</p></div><div class="step-detail" id="visual-detail-1"><h3>按关键切片计算</h3><p>切片在评测前根据业务定义，不能只在结果出来后选择好看的分组。报告每组样本量与变化不确定性，避免极小样本引起过度解读。</p></div><div class="step-detail" id="visual-detail-2"><h3>按门槛决定发布</h3><p>示例要求整体不退化，关键切片下降不超过 2 个百分点。真实门槛需结合损失与样本量，灰度期间再核对服务时延、错误和用户反馈。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="design-quality-regression">
+      <figcaption><h3>配对样本按切片比较，再同时检查总体和关键门槛</h3><p id="schematic-caption">同一套请求分别经过基线和新模型，评分器按相同口径生成每样本结果，再按切片聚合。总体平均与关键切片门槛在放行判断中共同起作用。图内权重与成绩为教学数据，置信区间和多重比较需在正式评测中补充。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "配对样本按切片比较，再同时检查总体和关键门槛", "caption": "同一套请求分别经过基线和新模型，评分器按相同口径生成每样本结果，再按切片聚合。总体平均与关键切片门槛在放行判断中共同起作用。图内权重与成绩为教学数据，置信区间和多重比较需在正式评测中补充。", "width": 1000, "height": 800, "nodes": [{"id": "dataset", "x": 40, "y": 65, "w": 260, "h": 74, "label": "配对请求集", "sub": "固定 prompt / rubric", "kind": "store", "tone": "plain", "detail": "配对请求集 在这个例子中表示 固定 prompt / rubric。其结果沿图中所标的数据或控制关系到达基线模型、新模型。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "base", "x": 380, "y": 65, "w": 190, "h": 74, "label": "基线模型", "sub": "相同采样与服务配置", "kind": "op", "tone": "plain", "detail": "基线模型 在这个例子中表示 相同采样与服务配置。它接收配对请求集的输入或状态。其结果沿图中所标的数据或控制关系到达统一评分器。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "new", "x": 710, "y": 65, "w": 190, "h": 74, "label": "新模型", "sub": "相同任务与评分口径", "kind": "op", "tone": "plain", "detail": "新模型 在这个例子中表示 相同任务与评分口径。它接收配对请求集的输入或状态。其结果沿图中所标的数据或控制关系到达统一评分器。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "score", "x": 380, "y": 270, "w": 250, "h": 74, "label": "统一评分器", "sub": "逐样本成败与错误类型", "kind": "op", "tone": "teal", "detail": "统一评分器 在这个例子中表示 逐样本成败与错误类型。它接收基线模型、新模型的输入或状态。其结果沿图中所标的数据或控制关系到达切片成绩。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "slices", "x": 710, "y": 265, "w": 260, "h": 175, "label": "切片成绩", "sub": "常规 / 关键", "kind": "matrix", "tone": "plain", "detail": "切片成绩 在这个例子中表示 常规 / 关键。它接收统一评分器的输入或状态。其结果沿图中所标的数据或控制关系到达流量加权总体、关键切片门槛。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [["常规", 80, 86], ["关键", 75, 69]]}, {"id": "weighted", "x": 40, "y": 480, "w": 260, "h": 74, "label": "流量加权总体", "sub": "90% 常规 + 10% 关键", "kind": "op", "tone": "plain", "detail": "流量加权总体 在这个例子中表示 90% 常规 + 10% 关键。它接收切片成绩的输入或状态。其结果沿图中所标的数据或控制关系到达放行条件。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "guard", "x": 380, "y": 480, "w": 250, "h": 74, "label": "关键切片门槛", "sub": "新成绩 ≥ 73%", "kind": "op", "tone": "amber", "detail": "关键切片门槛 在这个例子中表示 新成绩 ≥ 73%。它接收切片成绩的输入或状态。其结果沿图中所标的数据或控制关系到达放行条件。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "decision", "x": 710, "y": 500, "w": 260, "h": 110, "label": "放行条件", "sub": "总体通过 ∧ 切片通过", "kind": "decision", "tone": "plain", "detail": "放行条件 在这个例子中表示 总体通过 ∧ 切片通过。它接收流量加权总体、关键切片门槛的输入或状态。其结果沿图中所标的数据或控制关系到达暂缓并定位回归。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "report", "x": 380, "y": 665, "w": 300, "h": 74, "label": "暂缓并定位回归", "sub": "总分提升但关键下跌", "kind": "output", "tone": "plain", "detail": "暂缓并定位回归 在这个例子中表示 总分提升但关键下跌。它接收放行条件的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "dataset", "to": "base", "fromPort": "right", "toPort": "left", "kind": "data", "label": "同一请求"}, {"from": "dataset", "to": "new", "fromPort": "top", "toPort": "top", "kind": "data", "label": "同一请求", "points": [[170, 25], [805, 25]]}, {"from": "base", "to": "score", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "基线输出"}, {"from": "new", "to": "score", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "新模型输出", "points": [[805, 220], [675, 220], [675, 307]]}, {"from": "score", "to": "slices", "fromPort": "right", "toPort": "left", "kind": "data", "label": "按切片聚合"}, {"from": "slices", "to": "weighted", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "切片权重", "points": [[840, 450], [170, 450]]}, {"from": "slices", "to": "guard", "fromPort": "left", "toPort": "top", "kind": "data", "label": "关键质量", "points": [[665, 352.5], [665, 440], [505, 440]]}, {"from": "weighted", "to": "decision", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "总体成绩", "points": [[170, 630], [840, 630]]}, {"from": "guard", "to": "decision", "fromPort": "right", "toPort": "left", "kind": "data", "label": "guardrail"}, {"from": "decision", "to": "report", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "关键门槛失败", "points": [[840, 702]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>加权整体变化</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\Delta=\sum_s w_s(a_s^{\mathrm{new}}-a_s^{\mathrm{base}}),\qquad\sum_s w_s=1">\Delta=\sum_s w_s(a_s^{\mathrm{new}}-a_s^{\mathrm{base}}),\qquad\sum_s w_s=1</div></div>

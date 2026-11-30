@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>一个 32 层模型有 8 个 KV 头，每头 128 个数，BF16 每数 2 字节。每个历史 token 的 K 和 V 共占 128 KiB。4096 token 的一条历史约需 512 MiB，几十个并发就会占去很多显存。</p></div>
       <p class="takeaway">KV Cache 用显存换取历史计算复用，容量随层数、KV 头数、长度和并发增长。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>新 token 怎样使用已经读过的历史</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>历史留摘记</strong><span>每层把旧 token 的 K 与 V 留在显存，按逻辑位置保存。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>新 query 查历史</strong><span>当前 token 产生 Q，与已有 K 匹配，再用权重混合已有 V。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>追加与共享</strong><span>写入当前 K/V，下一轮继续。GQA 让多组 Q 头共用较少 KV 头。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>历史留摘记</h3><p>缓存保存的是模型内部张量，并非原始文本副本。它绑定模型版本、适配器、位置与前缀上下文，不能随意在不同条件之间复用。</p></div><div class="step-detail" id="visual-detail-1"><h3>新 query 查历史</h3><p>旧位置的 K/V 无需重新生成，但仍需要被读取。历史变长以后，缓存即使放得下，也会增加每轮访问量和注意力计算。</p></div><div class="step-detail" id="visual-detail-2"><h3>追加与共享</h3><p>MHA、GQA、MQA 对应不同共享程度。减少 KV 头直接改变缓存字节，但能否按 TP 均分还取决于真实头布局与复制策略。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="heads">
-              <figcaption><h3>查询头怎样共享 KV 头</h3></figcaption>
-              <canvas role="img" aria-label="查询头怎样共享 KV 头" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>KV 头数量 <output>2</output><input type="range" min="0" max="3" step="1" value="2"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-kv-cache">
+      <figcaption><h3>每层 K/V 缓存按 KV 头保存，Q 头分组共享</h3><p id="schematic-caption">用 4 个 Q 头、2 个 KV 头画 GQA 的读取关系。Q 立即生成，K/V 历史按层保留。数值格子只显示缓存的局部切片。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "每层 K/V 缓存按 KV 头保存，Q 头分组共享", "caption": "用 4 个 Q 头、2 个 KV 头画 GQA 的读取关系。Q 立即生成，K/V 历史按层保留。数值格子只显示缓存的局部切片。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 630, "nodes": [{"id": "x", "x": 25, "y": 255, "w": 180, "h": 76, "label": "当前隐藏状态 Xₜ", "sub": "[B,1,H]", "kind": "tensor", "tone": "plain", "detail": "本图中的“当前隐藏状态 Xₜ”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。[B,1,H]。它的结果或状态供Q 头 0、1、Q 头 2、3、追加 Kₜ、Vₜ继续消费。"}, {"id": "q01", "x": 275, "y": 60, "w": 205, "h": 76, "label": "Q 头 0、1", "sub": "本组共用 KV 头 0", "kind": "tensor", "tone": "blue", "detail": "本图中的“Q 头 0、1”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。本组共用 KV 头 0。输入来自当前隐藏状态 Xₜ。它的结果或状态供Attention 0/1继续消费。"}, {"id": "q23", "x": 275, "y": 440, "w": 205, "h": 76, "label": "Q 头 2、3", "sub": "本组共用 KV 头 1", "kind": "tensor", "tone": "blue", "detail": "本图中的“Q 头 2、3”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。本组共用 KV 头 1。输入来自当前隐藏状态 Xₜ。它的结果或状态供Attention 2/3继续消费。"}, {"id": "kv0", "x": 565, "y": 60, "w": 220, "h": 130, "label": "K₀ / V₀ 历史", "sub": "[T,dₕ] 各一份", "kind": "matrix", "tone": "amber", "detail": "本图中的“K₀ / V₀ 历史”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。[T,dₕ] 各一份。输入来自追加 Kₜ、Vₜ。它的结果或状态供Attention 0/1继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[0.1, 0.5], [0.8, -0.2]]}, {"id": "kv1", "x": 565, "y": 405, "w": 220, "h": 130, "label": "K₁ / V₁ 历史", "sub": "[T,dₕ] 各一份", "kind": "matrix", "tone": "amber", "detail": "本图中的“K₁ / V₁ 历史”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。[T,dₕ] 各一份。输入来自追加 Kₜ、Vₜ。它的结果或状态供Attention 2/3继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[0.3, 0.7], [-0.4, 0.6]]}, {"id": "a0", "x": 825, "y": 60, "w": 150, "h": 76, "label": "Attention 0/1", "sub": "各自 Q 读取同组 KV", "kind": "op", "tone": "teal", "detail": "本图中的“Attention 0/1”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。各自 Q 读取同组 KV。输入来自K₀ / V₀ 历史、Q 头 0、1。"}, {"id": "a1", "x": 825, "y": 440, "w": 150, "h": 76, "label": "Attention 2/3", "sub": "各自 Q 读取同组 KV", "kind": "op", "tone": "teal", "detail": "本图中的“Attention 2/3”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。各自 Q 读取同组 KV。输入来自K₁ / V₁ 历史、Q 头 2、3。"}, {"id": "append", "x": 565, "y": 255, "w": 220, "h": 76, "label": "追加 Kₜ、Vₜ", "sub": "每 token 每 KV 头一组", "kind": "op", "tone": "blue", "detail": "本图中的“追加 Kₜ、Vₜ”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。每 token 每 KV 头一组。输入来自当前隐藏状态 Xₜ。它的结果或状态供K₀ / V₀ 历史、K₁ / V₁ 历史继续消费。"}, {"id": "bytes", "x": 275, "y": 255, "w": 240, "h": 76, "label": "缓存字节数", "sub": "2×L×T×H_KV×dₕ×b", "kind": "tensor", "tone": "teal", "detail": "本图中的“缓存字节数”表示每层 K/V 缓存按 KV 头保存，Q 头分组共享中的实际数据对象或计算模块。2×L×T×H_KV×dₕ×b。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}], "edges": [{"to": "q01", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "q23", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "append", "label": "K/V 投影", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x", "points": [[213, 293.0], [213, 246], [557, 246], [557, 293.0]]}, {"to": "kv0", "label": "", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "append"}, {"to": "kv1", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "append"}, {"to": "a0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv0"}, {"to": "a1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv1"}, {"to": "a0", "label": "Q", "fromPort": "top", "toPort": "top", "kind": "data", "from": "q01", "points": [[377.5, 52], [900.0, 52]]}, {"to": "a1", "label": "Q", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "from": "q23", "points": [[377.5, 544], [900.0, 544]]}], "groups": [], "notes": []}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="b_{\mathrm{token}}=2LH_{kv}d_h b,\qquad M_{\mathrm{KV}}=BTb_{\mathrm{token}}">b_{\mathrm{token}}=2LH_{kv}d_h b,\qquad M_{\mathrm{KV}}=BTb_{\mathrm{token}}</div></div>
           <dl class="symbol-list"><div><dt>btoken</dt><dd>全模型每历史 token 的 KV 字节数</dd></div><div><dt>L</dt><dd>层数</dd></div><div><dt>Hkv</dt><dd>每层 KV 头数</dd></div><div><dt>dh</dt><dd>每头维数</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>B</dt><dd>相同长度请求的并发数</dd></div><div><dt>T</dt><dd>每请求历史长度</dd></div><div><dt>MKV</dt><dd>这些请求的逻辑 KV 总字节数</dd></div></dl><p>前面的 2 分别代表 K 和 V，再乘每层头数、头宽和元素字节得到每 token 容量。按请求长度与并发累加即可算总量。这里未含块尾浪费、元数据、复制和工作区，布局不同需按每卡实际持有张量核算。</p></section></section>

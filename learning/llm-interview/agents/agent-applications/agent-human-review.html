@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>每天 1,000 条任务，有 100 条属于高影响。人工可处理 150 条，可以先审高影响，再抽检 50 条普通任务。只看“审核比例 15%”无法判断价值，还要看审到了哪些错误、改正了多少，以及等候多久。</p></div>
       <p class="takeaway">人工参与的效果取决于错误覆盖与审核质量，不能只报告有多少请求弹过确认。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>在有意义的时刻交给人判断的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>定义复核触发</strong><span>按外部副作用、授权状态、金额和不确定性设触发条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>提供可判断信息</strong><span>展示对象、参数、影响与来源，并保留修改和拒绝路径。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>反馈与抽检</strong><span>记录复核修改与漏检，对自动通过任务持续抽样。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>定义复核触发</h3><p>把批准一项动作与核对事实区分开。用户批准支付并不自动证明金额提取正确，审核界面应提供原始证据与拟执行内容。</p></div><div class="step-detail" id="visual-detail-1"><h3>提供可判断信息</h3><p>一个只有“允许”按钮的弹窗难以支持有效决定。把将要变更的内容具体列出，避免用户必须重新阅读整个聊天才能理解影响。</p></div><div class="step-detail" id="visual-detail-2"><h3>反馈与抽检</h3><p>人工也会出错。需要测复核检出率、耗时、队列积压和人工一致性。通过抽检发现触发策略漏掉的类型，再更新规则与测试集。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-human-review">
+      <figcaption><h3>风险分流、审核队列与人工决策出口</h3><p id="schematic-caption">自动结果经过风险分流，只有满足低风险条件的路径直接交付，其余进入有容量限制的人工队列。审核员依据证据选择批准、修改或拒绝，决定会写入审计记录。图中优先级与容量为教学变量，应按任务损失和团队资源校准。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "风险分流、审核队列与人工决策出口", "caption": "自动结果经过风险分流，只有满足低风险条件的路径直接交付，其余进入有容量限制的人工队列。审核员依据证据选择批准、修改或拒绝，决定会写入审计记录。图中优先级与容量为教学变量，应按任务损失和团队资源校准。", "width": 1000, "height": 720, "nodes": [{"id": "candidate", "x": 45, "y": 95, "w": 190, "h": 74, "label": "候选执行结果", "sub": "变更内容 + 证据", "kind": "tensor", "tone": "plain", "detail": "候选执行结果 在这个例子中表示 变更内容 + 证据。其结果沿图中所标的数据或控制关系到达风险分流。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "risk", "x": 355, "y": 85, "w": 250, "h": 100, "label": "风险分流", "sub": "影响 / 可逆性 / 置信度", "kind": "decision", "tone": "amber", "detail": "风险分流 在这个例子中表示 影响 / 可逆性 / 置信度。它接收候选执行结果的输入或状态。其结果沿图中所标的数据或控制关系到达自动交付、人工审核队列。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "auto", "x": 735, "y": 80, "w": 190, "h": 74, "label": "自动交付", "sub": "符合预设低风险条件", "kind": "output", "tone": "teal", "detail": "自动交付 在这个例子中表示 符合预设低风险条件。它接收风险分流的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "queue", "x": 355, "y": 300, "w": 250, "h": 74, "label": "人工审核队列", "sub": "priority / deadline", "kind": "store", "tone": "plain", "detail": "人工审核队列 在这个例子中表示 priority / deadline。它接收风险分流、队列容量指标的输入或状态。其结果沿图中所标的数据或控制关系到达审核员。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "reviewer", "x": 735, "y": 300, "w": 190, "h": 74, "label": "审核员", "sub": "证据 + 待批准动作", "kind": "op", "tone": "plain", "detail": "审核员 在这个例子中表示 证据 + 待批准动作。它接收人工审核队列的输入或状态。其结果沿图中所标的数据或控制关系到达批准或修订、拒绝或补充信息。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "approve", "x": 735, "y": 490, "w": 190, "h": 74, "label": "批准或修订", "sub": "记录批准范围", "kind": "op", "tone": "plain", "detail": "批准或修订 在这个例子中表示 记录批准范围。它接收审核员的输入或状态。其结果沿图中所标的数据或控制关系到达审计记录。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "reject", "x": 355, "y": 490, "w": 250, "h": 74, "label": "拒绝或补充信息", "sub": "指出缺失证据", "kind": "output", "tone": "plain", "detail": "拒绝或补充信息 在这个例子中表示 指出缺失证据。它接收审核员的输入或状态。其结果沿图中所标的数据或控制关系到达审计记录。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "audit", "x": 45, "y": 490, "w": 190, "h": 74, "label": "审计记录", "sub": "actor / decision / time", "kind": "store", "tone": "plain", "detail": "审计记录 在这个例子中表示 actor / decision / time。它接收批准或修订、拒绝或补充信息的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "backlog", "x": 45, "y": 300, "w": 190, "h": 74, "label": "队列容量指标", "sub": "到达率 / 处理率", "kind": "tensor", "tone": "plain", "detail": "队列容量指标 在这个例子中表示 到达率 / 处理率。其结果沿图中所标的数据或控制关系到达人工审核队列。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "candidate", "to": "risk", "fromPort": "right", "toPort": "left", "kind": "data"}, {"from": "risk", "to": "auto", "fromPort": "right", "toPort": "left", "kind": "data", "label": "低风险"}, {"from": "risk", "to": "queue", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "需要人判断"}, {"from": "queue", "to": "reviewer", "fromPort": "right", "toPort": "left", "kind": "data", "label": "领取任务"}, {"from": "reviewer", "to": "approve", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "通过 / 改后通过"}, {"from": "reviewer", "to": "reject", "fromPort": "left", "toPort": "right", "kind": "data", "label": "拒绝 / 待输入", "points": [[665, 337], [665, 527]]}, {"from": "approve", "to": "audit", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "保留批准证据", "points": [[830, 650], [140, 650]]}, {"from": "reject", "to": "audit", "fromPort": "left", "toPort": "right", "kind": "data", "label": "保留拒绝理由"}, {"from": "backlog", "to": "queue", "fromPort": "right", "toPort": "left", "kind": "data", "label": "容量与等待"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="E_{\mathrm{residual}}=E_0(1-hd)">E_{\mathrm{residual}}=E_0(1-hd)</div></div>

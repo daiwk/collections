@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>问“今年政策的申请期限”。检索找到去年政策属于召回范围错误，找到今年文件却漏看附录属于阅读错误，看到附录却引用正文的旧日期属于引用错误。分别计数才能知道该改搜索、文档处理还是回答验收。</p></div>
       <p class="takeaway">给出引用后仍需验收事实支持关系，检索链路的每一段都可能丢失正确答案。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>找到资料还要找到证据的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>提出可检索问题</strong><span>将含糊需求转成实体、时间范围和具体待核对事实。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>定位支持片段</strong><span>读取候选原文，找出直接支持或反驳结论的段落。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>核对结论与引用</strong><span>逐条确认结论有没有来源，来源是否真正支持它。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>提出可检索问题</h3><p>检索式可以沿用户原话和领域术语各查一遍。访问控制必须先过滤，模型也需要知道资料覆盖时间，避免把历史政策当作当前规则。</p></div><div class="step-detail" id="visual-detail-1"><h3>定位支持片段</h3><p>分块过短可能丢失表头与适用条件，过长则增加噪声。要带回标题、日期和段落定位。证据不足时继续查，冲突时保留冲突。</p></div><div class="step-detail" id="visual-detail-2"><h3>核对结论与引用</h3><p>引用链接可访问只是最低要求。还要检查适用人群、地区、版本和日期。把引用粒度缩小到具体事实，人工抽检更高效。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-rag-evidence">
+      <figcaption><h3>从文档切块到可逐条核验的引用链</h3><p id="schematic-caption">箭头标出文档、向量索引、检索候选和回答之间的来源关系。重排后的片段同时携带 doc_id 与段落位置，生成器输出主张后，引用检查器再次回到原文核验。图中向量仅为教学值，不对应某个真实 embedding 模型。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "从文档切块到可逐条核验的引用链", "caption": "箭头标出文档、向量索引、检索候选和回答之间的来源关系。重排后的片段同时携带 doc_id 与段落位置，生成器输出主张后，引用检查器再次回到原文核验。图中向量仅为教学值，不对应某个真实 embedding 模型。", "width": 1000, "height": 700, "nodes": [{"id": "docs", "x": 40, "y": 60, "w": 190, "h": 74, "label": "原始文档", "sub": "doc-17 / policy.pdf", "kind": "store", "tone": "plain", "detail": "原始文档 在这个例子中表示 doc-17 / policy.pdf。其结果沿图中所标的数据或控制关系到达带位置的切块、引用核验。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "chunks", "x": 330, "y": 60, "w": 280, "h": 74, "label": "带位置的切块", "sub": "doc-17 : §3 : 220–480", "kind": "tensor", "tone": "plain", "detail": "带位置的切块 在这个例子中表示 doc-17 : §3 : 220–480。它接收原始文档的输入或状态。其结果沿图中所标的数据或控制关系到达向量索引。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "index", "x": 730, "y": 60, "w": 190, "h": 74, "label": "向量索引", "sub": "chunk_id → vector", "kind": "store", "tone": "plain", "detail": "向量索引 在这个例子中表示 chunk_id → vector。它接收带位置的切块的输入或状态。其结果沿图中所标的数据或控制关系到达召回 + 重排。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "question", "x": 40, "y": 285, "w": 190, "h": 74, "label": "用户问题", "sub": "退货期限是多久？", "kind": "tensor", "tone": "plain", "detail": "用户问题 在这个例子中表示 退货期限是多久？。其结果沿图中所标的数据或控制关系到达召回 + 重排。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "retrieval", "x": 350, "y": 270, "w": 190, "h": 74, "label": "召回 + 重排", "sub": "候选20 → 证据3", "kind": "op", "tone": "teal", "detail": "召回 + 重排 在这个例子中表示 候选20 → 证据3。它接收用户问题、向量索引的输入或状态。其结果沿图中所标的数据或控制关系到达证据包。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "evidence", "x": 730, "y": 280, "w": 190, "h": 74, "label": "证据包", "sub": ["chunk-42 / score=.91", "原文 + 位置 + URL"], "kind": "tensor", "tone": "plain", "detail": "证据包 在这个例子中表示 chunk-42 / score=.91 / 原文 + 位置 + URL。它接收召回 + 重排的输入或状态。其结果沿图中所标的数据或控制关系到达模型生成。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "generate", "x": 350, "y": 490, "w": 190, "h": 74, "label": "模型生成", "sub": "claim + citation_id", "kind": "op", "tone": "plain", "detail": "模型生成 在这个例子中表示 claim + citation_id。它接收证据包的输入或状态。其结果沿图中所标的数据或控制关系到达引用核验。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "claimcheck", "x": 730, "y": 480, "w": 190, "h": 100, "label": "引用核验", "sub": "原文是否支持主张", "kind": "decision", "tone": "amber", "detail": "引用核验 在这个例子中表示 原文是否支持主张。它接收模型生成、原始文档的输入或状态。其结果沿图中所标的数据或控制关系到达可追溯回答。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "answer", "x": 40, "y": 490, "w": 250, "h": 74, "label": "可追溯回答", "sub": "期限=30天 [doc-17 §3]", "kind": "output", "tone": "plain", "detail": "可追溯回答 在这个例子中表示 期限=30天 [doc-17 §3]。它接收引用核验的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "docs", "to": "chunks", "fromPort": "right", "toPort": "left", "kind": "data", "label": "分块与位置"}, {"from": "chunks", "to": "index", "fromPort": "right", "toPort": "left", "kind": "data", "label": "编码入库"}, {"from": "question", "to": "retrieval", "fromPort": "right", "toPort": "left", "kind": "data", "label": "问题向量"}, {"from": "index", "to": "retrieval", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "Top-K 候选", "points": [[825, 210], [445, 210]]}, {"from": "retrieval", "to": "evidence", "fromPort": "right", "toPort": "left", "kind": "data", "label": "排名 + 原文"}, {"from": "evidence", "to": "generate", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "带来源上下文", "points": [[825, 420], [630, 420], [630, 527]]}, {"from": "generate", "to": "claimcheck", "fromPort": "right", "toPort": "left", "kind": "data", "label": "主张与引用"}, {"from": "claimcheck", "to": "answer", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "支持成立", "points": [[825, 630], [165, 630]]}, {"from": "docs", "to": "claimcheck", "fromPort": "left", "toPort": "right", "kind": "control", "label": "原文对照", "points": [[15, 97], [15, 650], [965, 650], [965, 530]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{grounded}}=r e c">P_{\mathrm{grounded}}=r e c</div></div>

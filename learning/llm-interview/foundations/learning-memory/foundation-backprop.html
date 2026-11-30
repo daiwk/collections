@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>玩具模型先算 h=wx，再算 y=vh。令 x=2、w=3、v=4，输出为 24。目标是 20，用一半平方误差，损失为 8。下面分别看 w 与 v 的梯度，理解同一个输出误差为何会分配成不同更新量。</p></div>
       <p class="takeaway">反向传播用链式法则沿计算图累积梯度。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>反向传播 · 谁该为这次错误负责的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>向前算结果</strong><span>输入经过乘法和其他运算，生成输出并计算一个最终损失。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>从损失向回传</strong><span>先求损失对输出的变化率，再逐环节乘局部导数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>拿梯度更新参数</strong><span>每个可训练参数收到对应梯度，交给优化器按统一规则更新。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>向前算结果</h3><p>每个节点都记录自己需要的局部导数信息。训练时保存中间激活会占显存，重算策略则用额外计算换取更少保存。</p></div><div class="step-detail" id="visual-detail-1"><h3>从损失向回传</h3><p>一个变量若影响多条分支，其梯度贡献需要相加。自动微分框架根据运算图完成这类累积，开发者仍需保证损失和梯度路径正确。</p></div><div class="step-detail" id="visual-detail-2"><h3>拿梯度更新参数</h3><p>本页只求一次梯度，不执行复杂优化器。冻结参数、梯度截断或错误 detach 都可能改变训练范围，必须核对预期。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-backprop">
+      <figcaption><h3>局部导数沿计算图相乘，分支梯度在汇合处相加</h3><p id="schematic-caption">y=xw+b 的教学图同时画出 x、w、b 的依赖与梯度。带入 x=2、w=3、b=1、目标 5。</p><p class="schematic-sources"><a href="https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html" target="_blank" rel="noopener noreferrer">PyTorch · Automatic Differentiation</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "局部导数沿计算图相乘，分支梯度在汇合处相加", "caption": "y=xw+b 的教学图同时画出 x、w、b 的依赖与梯度。带入 x=2、w=3、b=1、目标 5。", "width": 1000, "height": 555, "nodes": [{"id": "x", "x": 45, "y": 70, "w": 145, "h": 70, "label": "x = 2", "kind": "tensor", "tone": "plain", "sub": "输入", "detail": "x = 2。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "w", "x": 45, "y": 245, "w": 145, "h": 70, "label": "w = 3", "kind": "param", "tone": "amber", "sub": "参数", "detail": "w = 3。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "b", "x": 320, "y": 420, "w": 145, "h": 70, "label": "b = 1", "kind": "param", "tone": "amber", "sub": "参数", "detail": "b = 1。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "mul", "x": 330, "y": 100, "w": 145, "h": 70, "label": "×", "kind": "op", "tone": "plain", "sub": "z = 6", "detail": "×。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "add", "x": 575, "y": 100, "w": 145, "h": 70, "label": "＋", "kind": "op", "tone": "plain", "sub": "ŷ = 7", "detail": "＋。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "loss", "x": 805, "y": 100, "w": 155, "h": 85, "label": "½(ŷ−5)²", "kind": "output", "tone": "teal", "sub": "L = 2", "detail": "½(ŷ−5)²。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "dy", "x": 770, "y": 300, "w": 200, "h": 75, "label": "∂L/∂ŷ = 2", "kind": "tensor", "tone": "plain", "sub": "来自损失的梯度", "detail": "∂L/∂ŷ = 2。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "dw", "x": 300, "y": 285, "w": 210, "h": 75, "label": "∂L/∂w = 4", "kind": "tensor", "tone": "plain", "sub": "2 × x", "detail": "∂L/∂w = 4。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "db", "x": 570, "y": 420, "w": 210, "h": 75, "label": "∂L/∂b = 2", "kind": "tensor", "tone": "plain", "sub": "2 × 1", "detail": "∂L/∂b = 2。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}], "edges": [{"to": "mul", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "mul", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "w"}, {"to": "add", "fromPort": "right", "toPort": "left", "kind": "data", "from": "mul"}, {"to": "add", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "b", "points": [[566, 455.0], [566, 178], [647.5, 178]]}, {"to": "loss", "fromPort": "right", "toPort": "left", "kind": "data", "from": "add"}, {"to": "dy", "fromPort": "bottom", "toPort": "top", "kind": "gradient", "from": "loss"}, {"to": "dw", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "dy"}, {"to": "db", "fromPort": "bottom", "toPort": "right", "kind": "gradient", "from": "dy"}, {"to": "w", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "dw"}, {"to": "b", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "db"}], "groups": [], "notes": [{"x": 30, "y": 537, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["PyTorch · Automatic Differentiation", "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="h=wx,\quad y=vh,\quad\mathcal L=\tfrac12(y-a)^2,\quad\frac{\partial\mathcal L}{\partial w}=(y-a)vx,\quad\frac{\partial\mathcal L}{\partial v}=(y-a)h">h=wx,\quad y=vh,\quad\mathcal L=\tfrac12(y-a)^2,\quad\frac{\partial\mathcal L}{\partial w}=(y-a)vx,\quad\frac{\partial\mathcal L}{\partial v}=(y-a)h</div></div>

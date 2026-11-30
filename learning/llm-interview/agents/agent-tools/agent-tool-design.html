@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>“查昨天订单”需要订单搜索，参数可以明确为起止时间和订单状态。库存搜索则接受商品编号与仓库。若两个工具都叫 search、都接受自由文本 query，模型需要猜测更多隐藏规则，错误更难归因。</p></div>
       <p class="takeaway">工具可用性需要联合衡量选择、参数和执行，单看 API 可用率会漏掉前两类错误。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>让模型选对并填对参数的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>给工具取清楚名字</strong><span>用 search_orders 和 get_inventory 区分订单与库存。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>定义输入契约</strong><span>日期、状态和商品编号分别使用明确字段与取值范围。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>返回决策所需结果</strong><span>返回订单 ID、状态、时间和分页游标，让下一步可继续。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>给工具取清楚名字</h3><p>名字是模型最早看到的线索，最好体现业务对象和动作。不要把本可由程序确定的租户或权限 ID 都交给模型自由生成，执行端应从会话身份获得这些值。</p></div><div class="step-detail" id="visual-detail-1"><h3>定义输入契约</h3><p>结构字段帮助检测漏填、类型错误和枚举错误。还需要说明日期所在时区、边界是否包含，以及空结果的含义。业务权限与金额限制在执行端继续校验。</p></div><div class="step-detail" id="visual-detail-2"><h3>返回决策所需结果</h3><p>错误信息应帮助修复，例如“日期格式需要 YYYY-MM-DD”，同时避免泄漏内部凭证。分页或结果截断必须显式标记，防止模型将前 20 条误当作全部结果。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-tool-design">
+      <figcaption><h3>从工具声明到有效调用的执行结构</h3><p id="schematic-caption">工具声明、模型生成的参数与工具执行是三个不同对象。图中把工具选择和 JSON 参数分别送入验证层，合法请求才能进入执行器。无效参数与工具错误通过有类型的反馈返回模型，避免将自然语言直接当作执行参数。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "从工具声明到有效调用的执行结构", "caption": "工具声明、模型生成的参数与工具执行是三个不同对象。图中把工具选择和 JSON 参数分别送入验证层，合法请求才能进入执行器。无效参数与工具错误通过有类型的反馈返回模型，避免将自然语言直接当作执行参数。", "width": 1000, "height": 665, "nodes": [{"id": "schema", "x": 60, "y": 70, "w": 190, "h": 74, "label": "工具注册表", "sub": "name · args schema", "kind": "store", "tone": "teal", "detail": "工具注册表 在这个例子中表示 name · args schema。其结果沿图中所标的数据或控制关系到达模型。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "task", "x": 60, "y": 260, "w": 190, "h": 74, "label": "当前请求", "sub": "查 SKU-42 的库存", "kind": "tensor", "tone": "plain", "detail": "当前请求 在这个例子中表示 查 SKU-42 的库存。其结果沿图中所标的数据或控制关系到达模型。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "llm", "x": 365, "y": 160, "w": 190, "h": 74, "label": "模型", "sub": "工具选择 + 参数", "kind": "op", "tone": "plain", "detail": "模型 在这个例子中表示 工具选择 + 参数。它接收工具注册表、当前请求、参数错误的输入或状态。其结果沿图中所标的数据或控制关系到达结构化调用。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "call", "x": 690, "y": 160, "w": 190, "h": 74, "label": "结构化调用", "sub": ["get_stock", "sku=\"SKU-42\""], "kind": "tensor", "tone": "plain", "detail": "结构化调用 在这个例子中表示 get_stock / sku=\"SKU-42\"。它接收模型的输入或状态。其结果沿图中所标的数据或控制关系到达调用验证。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "validate", "x": 690, "y": 325, "w": 190, "h": 100, "label": "调用验证", "sub": "已声明 ∧ schema 合法", "kind": "decision", "tone": "amber", "detail": "调用验证 在这个例子中表示 已声明 ∧ schema 合法。它接收结构化调用的输入或状态。其结果沿图中所标的数据或控制关系到达工具执行器、参数错误。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "execute", "x": 690, "y": 515, "w": 190, "h": 74, "label": "工具执行器", "sub": "库存服务 / 真实调用", "kind": "op", "tone": "plain", "detail": "工具执行器 在这个例子中表示 库存服务 / 真实调用。它接收调用验证的输入或状态。其结果沿图中所标的数据或控制关系到达工具结果。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "error", "x": 365, "y": 340, "w": 190, "h": 74, "label": "参数错误", "sub": "missing sku / unknown tool", "kind": "tensor", "tone": "amber", "detail": "参数错误 在这个例子中表示 missing sku / unknown tool。它接收调用验证的输入或状态。其结果沿图中所标的数据或控制关系到达模型。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "result", "x": 365, "y": 515, "w": 190, "h": 74, "label": "工具结果", "sub": "available=12", "kind": "output", "tone": "plain", "detail": "工具结果 在这个例子中表示 available=12。它接收工具执行器的输入或状态。其结果沿图中所标的数据或控制关系到达更新上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "context", "x": 60, "y": 500, "w": 190, "h": 74, "label": "更新上下文", "sub": "request_id + observation", "kind": "store", "tone": "plain", "detail": "更新上下文 在这个例子中表示 request_id + observation。它接收工具结果的输入或状态。其结果沿图中所标的数据或控制关系到达模型。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}], "edges": [{"from": "schema", "to": "llm", "fromPort": "right", "toPort": "top", "kind": "data", "label": "可用能力", "points": [[460, 107]]}, {"from": "task", "to": "llm", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "任务内容", "points": [[460, 297]]}, {"from": "llm", "to": "call", "fromPort": "right", "toPort": "left", "kind": "data", "label": "JSON"}, {"from": "call", "to": "validate", "fromPort": "bottom", "toPort": "top", "kind": "data"}, {"from": "validate", "to": "execute", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "合法"}, {"from": "validate", "to": "error", "fromPort": "left", "toPort": "right", "kind": "data", "label": "无效"}, {"from": "error", "to": "llm", "fromPort": "top", "toPort": "bottom", "kind": "return", "label": "参数反馈"}, {"from": "execute", "to": "result", "fromPort": "left", "toPort": "right", "kind": "data", "label": "执行返回"}, {"from": "result", "to": "context", "fromPort": "left", "toPort": "right", "kind": "data", "label": "记录观察"}, {"from": "context", "to": "llm", "fromPort": "left", "toPort": "left", "kind": "return", "label": "下一轮", "points": [[25, 537], [25, 197]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{call}}=p_s p_a p_e">P_{\mathrm{call}}=p_s p_a p_e</div></div>

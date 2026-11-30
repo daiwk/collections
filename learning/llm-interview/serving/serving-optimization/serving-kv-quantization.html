@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>4096 token 的缓存中，最近 128 token 保留 BF16，其余用 4 位。忽略 scale 时，相对全 BF16 的容量比例为 (3968×0.5+128×2)÷(4096×2)≈27.3%，并非正好四分之一。</p></div>
       <p class="takeaway">KV 量化压缩请求历史，残差保留段、分组元数据和量化轴共同决定容量与质量。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>旧历史压缩，最近状态保留高精度</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>新增高精度段</strong><span>新 token 的 KV 先进入较高精度的近期缓冲，避免每次都处理小量量化。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>分组写低位</strong><span>旧段按选定的轴与组大小计算 scale，再存低位编号。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>查询时还原</strong><span>注意力读取历史，在支持的内核里反量化或以融合方式参与计算。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>新增高精度段</h3><p>保留段提高近期状态精度，也给批量量化提供粒度。它占用额外空间，长度应结合方案要求与真实任务验证。</p></div><div class="step-detail" id="visual-detail-1"><h3>分组写低位</h3><p>例如 KIVI 的方案根据观测分布分别选择 Key 和 Value 的量化方向。其他格式和模型未必沿用同一轴，不能只看位数。</p></div><div class="step-detail" id="visual-detail-2"><h3>查询时还原</h3><p>节省读带宽的同时增加量化、反量化与元数据访问。长文检索、数值与远距离依赖任务应专门评估误差。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-kv-quantization">
+      <figcaption><h3>历史 KV 低比特存储，读回时带上量化元数据</h3><p id="schematic-caption">新产生的 K/V 经过分组量化写入缓存。注意力读取整数及 scale，转换到计算表示后与 Q 配合。保留高精度尾段是某些方法的选择。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "历史 KV 低比特存储，读回时带上量化元数据", "caption": "新产生的 K/V 经过分组量化写入缓存。注意力读取整数及 scale，转换到计算表示后与 Q 配合。保留高精度尾段是某些方法的选择。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 650, "nodes": [{"id": "kvnew", "x": 25, "y": 75, "w": 205, "h": 76, "label": "新 Kₜ / Vₜ", "sub": "浮点投影结果", "kind": "tensor", "tone": "plain", "detail": "本图中的“新 Kₜ / Vₜ”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。浮点投影结果。它的结果或状态供分组量化继续消费。"}, {"id": "encode", "x": 300, "y": 75, "w": 260, "h": 76, "label": "分组量化", "sub": "q、scale、zero-point", "kind": "op", "tone": "amber", "detail": "本图中的“分组量化”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。q、scale、zero-point。输入来自新 Kₜ / Vₜ。它的结果或状态供历史整数 KV、量化元数据继续消费。"}, {"id": "packed", "x": 650, "y": 65, "w": 270, "h": 76, "label": "历史整数 KV", "sub": "2/4/8 bit 按实现打包", "kind": "store", "tone": "teal", "detail": "本图中的“历史整数 KV”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。2/4/8 bit 按实现打包。输入来自分组量化。它的结果或状态供读回 / 反量化继续消费。"}, {"id": "meta", "x": 650, "y": 260, "w": 270, "h": 76, "label": "量化元数据", "sub": "scale、zero-point、group index", "kind": "store", "tone": "amber", "detail": "本图中的“量化元数据”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。scale、zero-point、group index。输入来自分组量化。它的结果或状态供读回 / 反量化继续消费。"}, {"id": "deq", "x": 300, "y": 430, "w": 260, "h": 76, "label": "读回 / 反量化", "sub": "q 与元数据联合解释", "kind": "op", "tone": "blue", "detail": "本图中的“读回 / 反量化”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。q 与元数据联合解释。输入来自历史整数 KV、量化元数据、可选高精度尾段。它的结果或状态供Attention Kernel继续消费。"}, {"id": "query", "x": 25, "y": 430, "w": 205, "h": 76, "label": "当前 Qₜ", "sub": "即时生成", "kind": "tensor", "tone": "blue", "detail": "本图中的“当前 Qₜ”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。即时生成。它的结果或状态供Attention Kernel继续消费。"}, {"id": "attn", "x": 650, "y": 460, "w": 270, "h": 76, "label": "Attention Kernel", "sub": "QₜKᵀ → Softmax → V", "kind": "output", "tone": "teal", "detail": "本图中的“Attention Kernel”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。QₜKᵀ → Softmax → V。输入来自读回 / 反量化、当前 Qₜ。"}, {"id": "tail", "x": 300, "y": 245, "w": 260, "h": 76, "label": "可选高精度尾段", "sub": "方法/实现相关的近期 token", "kind": "store", "tone": "blue", "detail": "本图中的“可选高精度尾段”表示历史 KV 低比特存储，读回时带上量化元数据中的实际数据对象或计算模块。方法/实现相关的近期 token。它的结果或状态供读回 / 反量化继续消费。"}], "edges": [{"to": "encode", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kvnew"}, {"to": "packed", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "encode"}, {"to": "meta", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "encode"}, {"to": "deq", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "packed", "points": [[785.0, 149], [568, 149], [568, 468.0]]}, {"to": "deq", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "meta", "points": [[785.0, 344], [568, 344], [568, 468.0]]}, {"to": "attn", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "deq"}, {"to": "attn", "label": "Q", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "from": "query", "points": [[127.5, 544], [785.0, 544]]}, {"to": "deq", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "tail"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M\approx E\left[(T-R)\left(\frac{b_q}{8}+\frac{s}{G}\right)+Rb_h\right]">M\approx E\left[(T-R)\left(\frac{b_q}{8}+\frac{s}{G}\right)+Rb_h\right]</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>输入只有 [2,1]，第一层有 4 个输出通道。两卡分别拿前两个和后两个输出通道，再经过本地激活。第二层各用自己的两通道算出同样形状的输出部分和，求和后得到与完整矩阵相同的结果。</p></div>
       <p class="takeaway">张量并行把同一层切到多卡，列切与行切相配可减少中间结果拼接。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>两层 MLP 怎样在两卡上合作</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>列切第一层</strong><span>两卡读同一输入 X，各持有 W₁ 的一部分输出列，得到局部中间通道。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>行切第二层</strong><span>每卡持有 W₂ 对应输入通道的行，用自己的局部激活算输出部分和。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>合并部分和</strong><span>对两个局部输出求和，得到与未分片计算相同的输出。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>列切第一层</h3><p>每个输出通道都可以独立做点积，所以这里不必先汇总。逐元素激活只依赖本通道数值，也能直接在本地完成。</p></div><div class="step-detail" id="visual-detail-1"><h3>行切第二层</h3><p>第二层输出的每个元素原本要跨全部中间通道求和。每卡只覆盖其中一些通道，因此本地结果形状相同，但只是一份贡献。</p></div><div class="step-detail" id="visual-detail-2"><h3>合并部分和</h3><p>在经典不含序列并行的布局中可用 AllReduce 合并。反向也有对应梯度通信，通信频次随层数增加，最好放在高速互联域。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="tensor-parallel-linear">
+      <figcaption><h3>两层 MLP 的列切、激活、行切与求和</h3><p id="schematic-caption">第一层 W₁ 按输出通道切列，第二层 W₂ 按对应输入通道切行。两卡的 Y 分量求和还原输出。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "两层 MLP 的列切、激活、行切与求和", "caption": "第一层 W₁ 按输出通道切列，第二层 W₂ 按对应输入通道切行。两卡的 Y 分量求和还原输出。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 560, "nodes": [{"id": "x", "x": 30, "y": 240, "w": 170, "h": 76, "label": "X [B,S,H]", "sub": "两卡相同输入", "kind": "tensor", "tone": "plain", "detail": "本图中的“X [B,S,H]”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。两卡相同输入。它的结果或状态供XW₁₀、XW₁₁继续消费。"}, {"id": "w10", "x": 255, "y": 70, "w": 170, "h": 76, "label": "XW₁₀", "sub": "W₁₀ [H,F/2]", "kind": "op", "tone": "blue", "detail": "本图中的“XW₁₀”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。W₁₀ [H,F/2]。输入来自X [B,S,H]。它的结果或状态供φ(XW₁₀)继续消费。"}, {"id": "w11", "x": 255, "y": 400, "w": 170, "h": 76, "label": "XW₁₁", "sub": "W₁₁ [H,F/2]", "kind": "op", "tone": "blue", "detail": "本图中的“XW₁₁”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。W₁₁ [H,F/2]。输入来自X [B,S,H]。它的结果或状态供φ(XW₁₁)继续消费。"}, {"id": "a0", "x": 490, "y": 70, "w": 170, "h": 76, "label": "φ(XW₁₀)", "sub": "[B,S,F/2]", "kind": "tensor", "tone": "teal", "detail": "本图中的“φ(XW₁₀)”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。[B,S,F/2]。输入来自XW₁₀。它的结果或状态供· W₂₀继续消费。"}, {"id": "a1", "x": 490, "y": 400, "w": 170, "h": 76, "label": "φ(XW₁₁)", "sub": "[B,S,F/2]", "kind": "tensor", "tone": "teal", "detail": "本图中的“φ(XW₁₁)”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。[B,S,F/2]。输入来自XW₁₁。它的结果或状态供· W₂₁继续消费。"}, {"id": "w20", "x": 725, "y": 70, "w": 170, "h": 76, "label": "· W₂₀", "sub": "W₂₀ [F/2,H]", "kind": "op", "tone": "blue", "detail": "本图中的“· W₂₀”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。W₂₀ [F/2,H]。输入来自φ(XW₁₀)。它的结果或状态供AllReduce Σ继续消费。"}, {"id": "w21", "x": 725, "y": 400, "w": 170, "h": 76, "label": "· W₂₁", "sub": "W₂₁ [F/2,H]", "kind": "op", "tone": "blue", "detail": "本图中的“· W₂₁”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。W₂₁ [F/2,H]。输入来自φ(XW₁₁)。它的结果或状态供AllReduce Σ继续消费。"}, {"id": "sum", "x": 725, "y": 245, "w": 230, "h": 76, "label": "AllReduce Σ", "sub": "Y₀ + Y₁ = Y [B,S,H]", "kind": "output", "tone": "amber", "detail": "本图中的“AllReduce Σ”表示两层 MLP 的列切、激活、行切与求和中的实际数据对象或计算模块。Y₀ + Y₁ = Y [B,S,H]。输入来自· W₂₀、· W₂₁。"}], "edges": [{"to": "w10", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "w11", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "a0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "w10"}, {"to": "a1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "w11"}, {"to": "w20", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a0"}, {"to": "w21", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a1"}, {"to": "sum", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "w20"}, {"to": "sum", "label": "", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "w21"}], "groups": [{"x": 230, "y": 25, "w": 720, "h": 155, "label": "TP rank 0"}, {"x": 230, "y": 355, "w": 720, "h": 155, "label": "TP rank 1"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="W_1=[W_{10}\mid W_{11}],\quad W_2=\begin{bmatrix}W_{20}\\W_{21}\end{bmatrix},\quad Y=\sum_{i=0}^{1}\phi(XW_{1i})W_{2i}">W_1=[W_{10}\mid W_{11}],\quad W_2=\begin{bmatrix}W_{20}\\W_{21}\end{bmatrix},\quad Y=\sum_{i=0}^{1}\phi(XW_{1i})W_{2i}</div></div>

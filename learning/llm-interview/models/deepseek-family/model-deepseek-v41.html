@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>报告给出全局常驻 HBM 的 KV 约 890 字节/token。按 100 万 token 计算，这一部分约 0.829 GiB。它不代表完整服务只需这些显存。下面改变历史长度与相同大小的并发请求数，观察这一限定缓存项的线性增长。</p></div>
       <p class="takeaway">890 字节/token 只对应报告中特定全局常驻缓存口径。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DeepSeek-V4.1-Flash · 按阶段与缓存类型算成本的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先分输入与生成</strong><span>长输入阶段与逐 token 生成阶段具有不同工作量和访问方式。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>复用并量化缓存</strong><span>跨层共享可避免重复保存某些表示，低比特表示进一步降低每元素成本。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>完整核对资源账</strong><span>按历史、并发与缓存类别汇总，再加全部权重和阶段峰值。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先分输入与生成</h3><p>报告中的 CED 让两个阶段有不同激活参数路径。本页不从参数数字直接预测延迟，因为批量、内存和实现都会改变阶段性能。</p></div><div class="step-detail" id="visual-detail-1"><h3>复用并量化缓存</h3><p>报告中的 890 字节/token 指特定全局 HBM 缓存。其他局部缓存、元数据、权重和临时工作区仍需单列，实际布局由实现决定。</p></div><div class="step-detail" id="visual-detail-2"><h3>完整核对资源账</h3><p>长期 Agent 任务可能同时受输入、缓存转移和工具延迟限制。压缩缓存帮助一部分瓶颈，端到端成本仍要在真实任务中测量。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-deepseek-v41">
+      <figcaption><h3>CED 的阶段路径与跨层共享的 FP4 全局缓存</h3><p id="schematic-caption">依据 2026-09 V4.1-Flash 报告画出阶段与缓存结构。890 B/token 只对应论文全局常驻 HBM 项，局部状态和持久化回放属于另外的账目。图中省略层内投影与专家调度，避免把 CED 当成普通双向 encoder-decoder。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2609.19969" target="_blank" rel="noopener noreferrer">DeepSeek-V4.1-Flash 技术报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "CED 的阶段路径与跨层共享的 FP4 全局缓存", "caption": "依据 2026-09 V4.1-Flash 报告画出阶段与缓存结构。890 B/token 只对应论文全局常驻 HBM 项，局部状态和持久化回放属于另外的账目。图中省略层内投影与专家调度，避免把 CED 当成普通双向 encoder-decoder。", "width": 1000, "height": 840, "nodes": [{"id": "prompt", "x": 35, "y": 65, "w": 215, "h": 80, "label": "长输入 prompt", "kind": "tensor", "tone": "plain", "sub": "已知前缀 token", "detail": "长输入 prompt。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "prefill", "x": 350, "y": 65, "w": 260, "h": 95, "label": "CED Prefill 路径", "kind": "op", "tone": "teal", "sub": "每 token 激活 8B 参数", "detail": "CED Prefill 路径。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "csa2", "x": 710, "y": 65, "w": 255, "h": 95, "label": "CSA2 状态构造", "kind": "op", "tone": "plain", "sub": "跨层 KV 复用", "detail": "CSA2 状态构造。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "fp4", "x": 710, "y": 280, "w": 255, "h": 85, "label": "FP4 全局 KV", "kind": "store", "tone": "amber", "sub": "共享、量化、常驻 HBM", "detail": "FP4 全局 KV。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "token", "x": 35, "y": 420, "w": 215, "h": 80, "label": "当前生成 token", "kind": "tensor", "tone": "plain", "sub": "自回归 query", "detail": "当前生成 token。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "decode", "x": 350, "y": 420, "w": 260, "h": 95, "label": "CED Decode 路径", "kind": "op", "tone": "teal", "sub": "每 token 激活 16B 参数", "detail": "CED Decode 路径。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "local", "x": 710, "y": 515, "w": 255, "h": 80, "label": "局部滑窗状态", "kind": "store", "tone": "plain", "sub": "单独核算与回放", "detail": "局部滑窗状态。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "ssd", "x": 710, "y": 705, "w": 255, "h": 80, "label": "Host / SSD 持久项", "kind": "store", "tone": "plain", "sub": "SWA Bounded Replay", "detail": "Host / SSD 持久项。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "out", "x": 350, "y": 705, "w": 260, "h": 80, "label": "下一 token 分布", "kind": "output", "tone": "plain", "sub": "采样后进入下一轮", "detail": "下一 token 分布。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "prefill", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prompt"}, {"to": "csa2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prefill"}, {"to": "fp4", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "csa2"}, {"to": "decode", "fromPort": "left", "toPort": "right", "kind": "data", "from": "fp4", "label": "历史读取"}, {"to": "decode", "fromPort": "right", "toPort": "left", "kind": "data", "from": "token"}, {"to": "local", "fromPort": "right", "toPort": "left", "kind": "data", "from": "decode"}, {"to": "ssd", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "local"}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "decode"}, {"to": "token", "fromPort": "left", "toPort": "bottom", "kind": "return", "from": "out", "label": "下一轮", "points": [[290, 745], [290, 570], [142.5, 570]]}], "groups": [], "notes": [{"x": 30, "y": 822, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DeepSeek-V4.1-Flash 技术报告", "https://arxiv.org/abs/2609.19969"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{global}}=890TC,\qquad \operatorname{GiB}=\frac{B_{\mathrm{global}}}{2^{30}}">B_{\mathrm{global}}=890TC,\qquad \operatorname{GiB}=\frac{B_{\mathrm{global}}}{2^{30}}</div></div>

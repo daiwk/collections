@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>Agent 截图里“删除”按钮在右上角，但随后页面加载出一条横幅，布局向下移动。按旧坐标点击可能点到另一项。即便工具报告点击成功，也要检查记录是否真的删除，或是否只是打开了确认弹窗。</p></div>
       <p class="takeaway">动作后验证与新鲜观察共同提高可靠性，固定坐标需要特别注意页面变化。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>点击之后再看发生了什么的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>获取当前观察</strong><span>读取截图或页面语义结构，确认目标和可交互元素。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>执行目标动作</strong><span>优先用稳定语义定位，在必要时使用受控坐标操作。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查实际状态</strong><span>等待明确的页面变化或后端状态，再判断成功与下一步。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>获取当前观察</h3><p>观察应带当前页面与时间身份。对于列表中的同名按钮，需要结合所属行、商品或任务 ID 定位，避免只按“删除”二字选择第一个元素。</p></div><div class="step-detail" id="visual-detail-1"><h3>执行目标动作</h3><p>动作前确认控件仍存在、可见且对应当前对象。若页面在操作中变化，重新观察。高影响动作还需核对用户授权与预期副作用。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查实际状态</h3><p>点击工具返回成功只说明动作被发出。页面可能显示校验错误、处理中或新弹窗。验证应检查目标状态，并在网络超时后避免盲目重复提交。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-browser">
+      <figcaption><h3>浏览器状态、页面观察与动作后验证</h3><p id="schematic-caption">动作发给浏览器执行，后续观察来自更新后的 DOM 和画面。定位器绑定可访问名称或稳定属性，验证器检查真实页面状态，再决定完成或重新定位。示例省略网站业务后端，展示页面变化为何会使旧定位失效。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "浏览器状态、页面观察与动作后验证", "caption": "动作发给浏览器执行，后续观察来自更新后的 DOM 和画面。定位器绑定可访问名称或稳定属性，验证器检查真实页面状态，再决定完成或重新定位。示例省略网站业务后端，展示页面变化为何会使旧定位失效。", "width": 1000, "height": 710, "nodes": [{"id": "goal", "x": 45, "y": 75, "w": 190, "h": 74, "label": "用户目标", "sub": "筛选日期并下载报告", "kind": "tensor", "tone": "plain", "detail": "用户目标 在这个例子中表示 筛选日期并下载报告。其结果沿图中所标的数据或控制关系到达交互动作。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "browser", "x": 725, "y": 75, "w": 190, "h": 74, "label": "浏览器页面状态", "sub": "URL / DOM / cookies", "kind": "store", "tone": "plain", "detail": "浏览器页面状态 在这个例子中表示 URL / DOM / cookies。它接收交互动作的输入或状态。其结果沿图中所标的数据或控制关系到达页面观察。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "observe", "x": 725, "y": 285, "w": 190, "h": 74, "label": "页面观察", "sub": "DOM 快照 + screenshot", "kind": "tensor", "tone": "plain", "detail": "页面观察 在这个例子中表示 DOM 快照 + screenshot。它接收浏览器页面状态、重新观察与定位的输入或状态。其结果沿图中所标的数据或控制关系到达定位目标元素、动作后条件。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "locate", "x": 355, "y": 285, "w": 190, "h": 74, "label": "定位目标元素", "sub": "role / name / data-testid", "kind": "op", "tone": "plain", "detail": "定位目标元素 在这个例子中表示 role / name / data-testid。它接收页面观察的输入或状态。其结果沿图中所标的数据或控制关系到达交互动作、动作后条件。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "action", "x": 355, "y": 75, "w": 190, "h": 74, "label": "交互动作", "sub": "click / fill / select", "kind": "op", "tone": "teal", "detail": "交互动作 在这个例子中表示 click / fill / select。它接收用户目标、定位目标元素的输入或状态。其结果沿图中所标的数据或控制关系到达浏览器页面状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "condition", "x": 355, "y": 490, "w": 190, "h": 100, "label": "动作后条件", "sub": "筛选生效 ∧ 文件存在", "kind": "decision", "tone": "amber", "detail": "动作后条件 在这个例子中表示 筛选生效 ∧ 文件存在。它接收定位目标元素、页面观察的输入或状态。其结果沿图中所标的数据或控制关系到达完成记录、重新观察与定位。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "success", "x": 725, "y": 500, "w": 190, "h": 74, "label": "完成记录", "sub": "下载路径 + 页面证据", "kind": "output", "tone": "plain", "detail": "完成记录 在这个例子中表示 下载路径 + 页面证据。它接收动作后条件的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "stale", "x": 45, "y": 290, "w": 190, "h": 74, "label": "旧定位失效", "sub": "元素重建 / 页面跳转", "kind": "tensor", "tone": "plain", "detail": "旧定位失效 在这个例子中表示 元素重建 / 页面跳转。其结果沿图中所标的数据或控制关系到达重新观察与定位。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "retry", "x": 45, "y": 490, "w": 190, "h": 74, "label": "重新观察与定位", "sub": "保留任务约束", "kind": "op", "tone": "plain", "detail": "重新观察与定位 在这个例子中表示 保留任务约束。它接收旧定位失效、动作后条件的输入或状态。其结果沿图中所标的数据或控制关系到达页面观察。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "goal", "to": "action", "fromPort": "right", "toPort": "left", "kind": "data", "label": "目标约束"}, {"from": "action", "to": "browser", "fromPort": "right", "toPort": "left", "kind": "data", "label": "执行动作"}, {"from": "browser", "to": "observe", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "新状态"}, {"from": "observe", "to": "locate", "fromPort": "left", "toPort": "right", "kind": "data", "label": "实际页面"}, {"from": "locate", "to": "action", "fromPort": "top", "toPort": "bottom", "kind": "data", "label": "当前定位"}, {"from": "locate", "to": "condition", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "动作计划与目标"}, {"from": "observe", "to": "condition", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "观察证据", "points": [[820, 430], [650, 430], [650, 540]]}, {"from": "condition", "to": "success", "fromPort": "right", "toPort": "left", "kind": "data", "label": "条件成立"}, {"from": "stale", "to": "retry", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "重新获取"}, {"from": "retry", "to": "observe", "fromPort": "bottom", "toPort": "bottom", "kind": "return", "label": "新观察请求", "points": [[140, 650], [950, 650], [950, 410], [820, 410]]}, {"from": "condition", "to": "retry", "fromPort": "left", "toPort": "right", "kind": "data", "label": "尚未成立"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{fresh}}=e^{-\lambda t}">P_{\mathrm{fresh}}=e^{-\lambda t}</div></div>

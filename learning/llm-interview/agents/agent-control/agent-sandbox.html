@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一个分析 CSV 的任务需要读取输入目录、写结果目录和运行 Python。它通常不需要读取浏览器登录信息，也不需要向任意地址发送网络请求。先给足这项任务的必要能力，再按明确需求增加权限，有助于把影响控制在范围内。</p></div>
       <p class="takeaway">先满足必要能力，再减少不必要暴露，并验证执行边界真实生效。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>给行动划出可执行范围的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>列出任务所需能力</strong><span>明确需要读哪些文件、写哪里、调用哪些外部服务。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>执行端落实限制</strong><span>通过文件、网络和进程隔离，把允许范围变成实际约束。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查覆盖与额外暴露</strong><span>确认任务能完成，并移除不必要的访问能力。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>列出任务所需能力</h3><p>能力清单来自实际交付任务。例如报表分析需要数据库只读访问，发送邮件则涉及外部副作用，需要与起草邮件区分。</p></div><div class="step-detail" id="visual-detail-1"><h3>执行端落实限制</h3><p>操作系统沙箱、容器和受限工具接口有不同边界。部署时检查哪些限制真正生效，哪些只是界面提示，避免把模型的自觉遵守当作唯一控制。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查覆盖与额外暴露</h3><p>最小权限不是一味收紧。缺少必要能力会使任务失败，过多能力则扩大误操作后果。用代表性任务与越界测试共同验收。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-sandbox">
+      <figcaption><h3>运行边界内的代码与受策略限制的资源出口</h3><p id="schematic-caption">实线是任务代码实际执行的数据路径，虚线是权限检查。沙箱进程只能通过允许的文件和网络出口访问资源，宿主密钥与未授权路径位于边界外。示例只展示能力限制，隔离强度仍依赖操作系统、容器和执行服务实现。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "运行边界内的代码与受策略限制的资源出口", "caption": "实线是任务代码实际执行的数据路径，虚线是权限检查。沙箱进程只能通过允许的文件和网络出口访问资源，宿主密钥与未授权路径位于边界外。示例只展示能力限制，隔离强度仍依赖操作系统、容器和执行服务实现。", "width": 1000, "height": 800, "nodes": [{"id": "task", "x": 45, "y": 100, "w": 190, "h": 74, "label": "待执行任务", "sub": "解析已上传 CSV", "kind": "tensor", "tone": "plain", "detail": "待执行任务 在这个例子中表示 解析已上传 CSV。其结果沿图中所标的数据或控制关系到达执行代理。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "policy", "x": 45, "y": 350, "w": 190, "h": 74, "label": "能力策略", "sub": "read:/workspace / no egress", "kind": "store", "tone": "amber", "detail": "能力策略 在这个例子中表示 read:/workspace / no egress。其结果沿图中所标的数据或控制关系到达沙箱内进程、网络出口检查。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "runner", "x": 380, "y": 100, "w": 190, "h": 74, "label": "执行代理", "sub": "准备工作目录与限制", "kind": "op", "tone": "plain", "detail": "执行代理 在这个例子中表示 准备工作目录与限制。它接收待执行任务的输入或状态。其结果沿图中所标的数据或控制关系到达沙箱内进程。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "process", "x": 380, "y": 330, "w": 190, "h": 74, "label": "沙箱内进程", "sub": "python parse.py", "kind": "op", "tone": "teal", "detail": "沙箱内进程 在这个例子中表示 python parse.py。它接收执行代理、能力策略的输入或状态。其结果沿图中所标的数据或控制关系到达允许的工作文件、网络出口检查、受检产物。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "files", "x": 735, "y": 210, "w": 190, "h": 74, "label": "允许的工作文件", "sub": "/workspace/data.csv", "kind": "store", "tone": "plain", "detail": "允许的工作文件 在这个例子中表示 /workspace/data.csv。它接收沙箱内进程的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "network", "x": 735, "y": 390, "w": 190, "h": 100, "label": "网络出口检查", "sub": "default deny", "kind": "decision", "tone": "plain", "detail": "网络出口检查 在这个例子中表示 default deny。它接收沙箱内进程、能力策略的输入或状态。其结果沿图中所标的数据或控制关系到达被拒绝的动作。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "secrets", "x": 735, "y": 580, "w": 190, "h": 74, "label": "宿主密钥区", "sub": "无挂载 / 无读取通道", "kind": "store", "tone": "amber", "detail": "宿主密钥区 在这个例子中表示 无挂载 / 无读取通道。其结果沿图中所标的数据或控制关系到达被拒绝的动作。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "result", "x": 380, "y": 600, "w": 190, "h": 74, "label": "受检产物", "sub": "summary.json", "kind": "output", "tone": "plain", "detail": "受检产物 在这个例子中表示 summary.json。它接收沙箱内进程的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "blocked", "x": 45, "y": 600, "w": 190, "h": 74, "label": "被拒绝的动作", "sub": "/home/.ssh / 外发请求", "kind": "tensor", "tone": "plain", "detail": "被拒绝的动作 在这个例子中表示 /home/.ssh / 外发请求。它接收网络出口检查、宿主密钥区的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "task", "to": "runner", "fromPort": "right", "toPort": "left", "kind": "data", "label": "任务数据"}, {"from": "runner", "to": "process", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "受限启动"}, {"from": "policy", "to": "process", "fromPort": "right", "toPort": "left", "kind": "data", "label": "授予能力"}, {"from": "process", "to": "files", "fromPort": "right", "toPort": "left", "kind": "data", "label": "允许读取", "points": [[665, 367], [665, 247]]}, {"from": "process", "to": "network", "fromPort": "right", "toPort": "left", "kind": "data", "label": "外发请求"}, {"from": "network", "to": "blocked", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "拒绝", "points": [[830, 535], [990, 535], [990, 760], [140, 760]]}, {"from": "process", "to": "result", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "产物"}, {"from": "policy", "to": "network", "fromPort": "bottom", "toPort": "left", "kind": "control", "label": "出站规则", "points": [[140, 500], [680, 500], [680, 440]]}, {"from": "secrets", "to": "blocked", "fromPort": "left", "toPort": "right", "kind": "control", "label": "未授权区域", "points": [[680, 617], [680, 700], [300, 700], [300, 637]]}], "groups": [{"x": 335, "y": 275, "w": 290, "h": 440, "label": "受限执行边界"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathrm{Coverage}=\frac{|G\cap R|}{|R|},\qquad \mathrm{Extra}=|G\setminus R|">\mathrm{Coverage}=\frac{|G\cap R|}{|R|},\qquad \mathrm{Extra}=|G\setminus R|</div></div>

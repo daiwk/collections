@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>计算一个 64×64 输出块，沿 K 方向每次加载 32 个元素。A 小块有 64×32 个数，B 小块有 32×64 个数，却能完成 2×64×64×32 次运算。许多乘法共享同一次读入的数据。</p></div>
       <p class="takeaway">矩阵分块通过重复使用片上数据减少显存搬运，块大小同时影响并行资源。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一个输出 tile 怎样长出来</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>搬两小块</strong><span>从 A 取 64×32，从 B 取 32×64，放入片上共享存储。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>累加局部结果</strong><span>计算 64×64 个局部点积，把部分和留在寄存器中等待下一段。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>流水拿下一块</strong><span>计算当前段时预取下一段，等全部 K 段完成再写一次结果。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>搬两小块</h3><p>这些数据只覆盖 K 维的一段。输出 tile 中每个元素都累计这一段的点积，A 行可被多个输出列重用，B 列可被多个输出行重用。</p></div><div class="step-detail" id="visual-detail-1"><h3>累加局部结果</h3><p>每次 K 分段产生相同形状的输出贡献。若中间结果不断写回 HBM，分块带来的优势会减少，所以通常尽可能保留累加值。</p></div><div class="step-detail" id="visual-detail-2"><h3>流水拿下一块</h3><p>双缓冲为当前块和下一块各留空间，帮助覆盖搬运延迟。增加缓冲会占更多共享内存，必须检查是否限制 SM 上可驻留的 block。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="gpu-gemm-tiling">
+      <figcaption><h3>矩阵分块在 HBM、共享内存与累加器之间流动</h3><p id="schematic-caption">计算 C=A×B 的一个输出 tile。示例 M=N=64、K块=32、BF16 元素 2 B，块内复用。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "矩阵分块在 HBM、共享内存与累加器之间流动", "caption": "计算 C=A×B 的一个输出 tile。示例 M=N=64、K块=32、BF16 元素 2 B，块内复用。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 570, "nodes": [{"id": "A", "x": 25, "y": 90, "w": 190, "h": 140, "label": "A tile [64,32]", "sub": "4 KiB", "kind": "matrix", "tone": "blue", "detail": "本图中的“A tile [64,32]”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。4 KiB。它的结果或状态供Shared A[64,32]继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}, {"id": "B", "x": 25, "y": 360, "w": 190, "h": 140, "label": "B tile [32,64]", "sub": "4 KiB", "kind": "matrix", "tone": "amber", "detail": "本图中的“B tile [32,64]”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。4 KiB。它的结果或状态供Shared B[32,64]继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 0, 2], [0, 1, 1], [2, 1, 0]]}, {"id": "sa", "x": 300, "y": 90, "w": 210, "h": 76, "label": "Shared A[64,32]", "sub": "从 HBM 搬入一次", "kind": "store", "tone": "blue", "detail": "本图中的“Shared A[64,32]”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。从 HBM 搬入一次。输入来自A tile [64,32]。它的结果或状态供MMA / Tensor Core继续消费。"}, {"id": "sb", "x": 300, "y": 360, "w": 210, "h": 76, "label": "Shared B[32,64]", "sub": "从 HBM 搬入一次", "kind": "store", "tone": "amber", "detail": "本图中的“Shared B[32,64]”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。从 HBM 搬入一次。输入来自B tile [32,64]。它的结果或状态供MMA / Tensor Core继续消费。"}, {"id": "mma", "x": 590, "y": 220, "w": 210, "h": 76, "label": "MMA / Tensor Core", "sub": "2×64×64×32 FLOPs", "kind": "op", "tone": "teal", "detail": "本图中的“MMA / Tensor Core”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。2×64×64×32 FLOPs。输入来自Shared A[64,32]、Shared B[32,64]、下一个 K tile。它的结果或状态供FP32 累加器继续消费。"}, {"id": "acc", "x": 590, "y": 390, "w": 210, "h": 76, "label": "FP32 累加器", "sub": "C tile [64,64]", "kind": "tensor", "tone": "teal", "detail": "本图中的“FP32 累加器”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。C tile [64,64]。输入来自MMA / Tensor Core。它的结果或状态供写回 C继续消费。"}, {"id": "out", "x": 820, "y": 390, "w": 150, "h": 76, "label": "写回 C", "sub": "只写最终 tile", "kind": "output", "tone": "plain", "detail": "本图中的“写回 C”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。只写最终 tile。输入来自FP32 累加器。"}, {"id": "next", "x": 590, "y": 55, "w": 210, "h": 76, "label": "下一个 K tile", "sub": "双缓冲可与当前计算交叠", "kind": "tensor", "tone": "plain", "detail": "本图中的“下一个 K tile”表示矩阵分块在 HBM、共享内存与累加器之间流动中的实际数据对象或计算模块。双缓冲可与当前计算交叠。它的结果或状态供MMA / Tensor Core继续消费。"}], "edges": [{"to": "sa", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "A"}, {"to": "sb", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "B"}, {"to": "mma", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sa"}, {"to": "mma", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sb"}, {"to": "acc", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "mma"}, {"to": "out", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "acc"}, {"to": "mma", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "next"}], "groups": [{"x": 275, "y": 20, "w": 540, "h": 480, "label": "片上 SRAM + 寄存器"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F=2MNK,\qquad S_{\mathrm{tile}}=b k(m+n),\qquad S_{\mathrm{double}}=2bk(m+n)">F=2MNK,\qquad S_{\mathrm{tile}}=b k(m+n),\qquad S_{\mathrm{double}}=2bk(m+n)</div></div>

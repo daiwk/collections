@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>A 机可复用 8000 token，却排队 300 毫秒。B 机无缓存，只排队 20 毫秒。若处理 8000 token 只需 80 毫秒，B 的首 token 估计约 100 毫秒，反而更快。</p></div>
       <p class="takeaway">缓存路由同时考虑历史复用和排队负载，避免高命中热点拖慢完成时间。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>两台候选机如何比较</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>命中很多的 A</strong><span>8000 token 可复用，但队列已经需要等待 300 毫秒。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>空闲的 B</strong><span>没有缓存，排队 20 毫秒，重读材料约需 80 毫秒。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>动态更新状态</strong><span>路由选预计更快的候选，worker 再核对实际命中与容量。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>命中很多的 A</h3><p>缓存命中节省工作量，却不能跳过所有排队。该机器还可能有大量活跃 Decode 占用资源，估算应使用可用而非标称 Prefill 速率。</p></div><div class="step-detail" id="visual-detail-1"><h3>空闲的 B</h3><p>从头计算可能仍更早给出首 token。缓存和负载是共同决策变量，强亲和只在它节省的时间大于新增等待时才有价值。</p></div><div class="step-detail" id="visual-detail-2"><h3>动态更新状态</h3><p>缓存事件会延迟，驱逐可能让路由器高估复用。热点可复制前缀、限制亲和或采样多个候选，避免所有请求追同一份缓存。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-cache-routing">
+      <figcaption><h3>缓存亲和与排队负载共同决定副本选择</h3><p id="schematic-caption">同一个请求可去两个副本。副本 A 命中较长前缀却排队更久，副本 B 命中少但空闲，路由需比较总完成预算而非只追命中率。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "缓存亲和与排队负载共同决定副本选择", "caption": "同一个请求可去两个副本。副本 A 命中较长前缀却排队更久，副本 B 命中少但空闲，路由需比较总完成预算而非只追命中率。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 695, "nodes": [{"id": "req", "x": 25, "y": 260, "w": 210, "h": 76, "label": "请求 r", "sub": "prefix hash + token 长度", "kind": "tensor", "tone": "plain", "detail": "本图中的“请求 r”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。prefix hash + token 长度。它的结果或状态供KV-aware Router继续消费。"}, {"id": "router", "x": 310, "y": 260, "w": 245, "h": 110, "label": "KV-aware Router", "sub": "比较计算、排队与容量", "kind": "decision", "tone": "amber", "detail": "本图中的“KV-aware Router”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。比较计算、排队与容量。输入来自请求 r、副本 A · KV 索引、副本 A · 队列。它的结果或状态供选择目标副本继续消费。"}, {"id": "cacheA", "x": 670, "y": 55, "w": 280, "h": 76, "label": "副本 A · KV 索引", "sub": "命中 3000 / 4000 token", "kind": "store", "tone": "teal", "detail": "本图中的“副本 A · KV 索引”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。命中 3000 / 4000 token。输入来自选择目标副本。它的结果或状态供KV-aware Router继续消费。"}, {"id": "queueA", "x": 670, "y": 225, "w": 280, "h": 76, "label": "副本 A · 队列", "sub": "预计等 180 ms", "kind": "tensor", "tone": "amber", "detail": "本图中的“副本 A · 队列”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。预计等 180 ms。它的结果或状态供KV-aware Router继续消费。"}, {"id": "cacheB", "x": 670, "y": 400, "w": 280, "h": 76, "label": "副本 B · KV 索引", "sub": "命中 1000 / 4000 token", "kind": "store", "tone": "blue", "detail": "本图中的“副本 B · KV 索引”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。命中 1000 / 4000 token。它的结果或状态供KV-aware Router继续消费。"}, {"id": "queueB", "x": 670, "y": 570, "w": 280, "h": 76, "label": "副本 B · 队列", "sub": "预计等 10 ms", "kind": "tensor", "tone": "teal", "detail": "本图中的“副本 B · 队列”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。预计等 10 ms。它的结果或状态供选择目标副本继续消费。"}, {"id": "choice", "x": 310, "y": 570, "w": 280, "h": 76, "label": "选择目标副本", "sub": "最小化预计延迟 / 满足 SLO", "kind": "output", "tone": "teal", "detail": "本图中的“选择目标副本”表示缓存亲和与排队负载共同决定副本选择中的实际数据对象或计算模块。最小化预计延迟 / 满足 SLO。输入来自副本 B · 队列、KV-aware Router。它的结果或状态供副本 A · KV 索引继续消费。"}], "edges": [{"to": "router", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "req"}, {"to": "router", "label": "cache metadata", "fromPort": "left", "toPort": "top", "kind": "control", "from": "cacheA"}, {"to": "router", "label": "load", "fromPort": "left", "toPort": "right", "kind": "control", "from": "queueA"}, {"to": "router", "label": "cache metadata", "fromPort": "left", "toPort": "bottom", "kind": "control", "from": "cacheB"}, {"to": "choice", "label": "load", "fromPort": "left", "toPort": "right", "kind": "control", "from": "queueB"}, {"to": "choice", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "router"}, {"to": "cacheA", "label": "被选请求", "fromPort": "right", "toPort": "right", "kind": "data", "from": "choice", "points": [[598, 608.0], [598, 140], [958, 140], [958, 93.0]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widehat t_i=q_i+\frac{T-H_i}{R_i}">\widehat t_i=q_i+\frac{T-H_i}{R_i}</div></div>

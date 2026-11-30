@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>某请求距离截止还有 200 毫秒，预计执行需 120 毫秒，只剩 80 毫秒可排队。若当前队列预计要等 150 毫秒，即使立刻接收也大概率无法达标，早反馈可减少无效工作和重试风暴。</p></div>
       <p class="takeaway">准入控制结合剩余时间、token 和 KV 预算，保护可兑现的延迟与公平性。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>接单之前先算剩余余量</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>明确承诺</strong><span>区分首 token 截止时间和整条生成完成时间，获取租户优先级。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>估算剩余空间</strong><span>截止时刻减当前时刻，再减预计服务时间，得到可排队余量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>执行公平策略</strong><span>选择接收、延后或快速反馈，用 aging 和租户份额避免长期饥饿。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>明确承诺</h3><p>不同目标需要不同服务时间估计。输出长度常不确定，估计应结合分布和保守预算，同时防止请求自报不合理优先级。</p></div><div class="step-detail" id="visual-detail-1"><h3>估算剩余空间</h3><p>负余量说明按当前估计已无法按时完成。还需检查物理 KV 与 token 预算，时间可行并不代表显存一定能接纳。</p></div><div class="step-detail" id="visual-detail-2"><h3>执行公平策略</h3><p>重试必须配合退避和幂等语义，否则拒绝后立刻重发会放大负载。在途 Decode 的输出预算也应受到保护。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-admission-control">
+      <figcaption><h3>请求先通过租户预算与容量检查，再进入有界等待队列</h3><p id="schematic-caption">决策菱形表示准入门槛，独立分支表示超时/限流反馈。每个请求携带 token 工作量与 deadline，已入队也要检查剩余预算。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "请求先通过租户预算与容量检查，再进入有界等待队列", "caption": "决策菱形表示准入门槛，独立分支表示超时/限流反馈。每个请求携带 token 工作量与 deadline，已入队也要检查剩余预算。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 700, "nodes": [{"id": "req", "x": 25, "y": 65, "w": 230, "h": 76, "label": "请求 r", "sub": "tenant、tokens、deadline", "kind": "tensor", "tone": "plain", "detail": "本图中的“请求 r”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。tenant、tokens、deadline。它的结果或状态供租户配额允许？继续消费。"}, {"id": "quota", "x": 330, "y": 65, "w": 240, "h": 105, "label": "租户配额允许？", "sub": "并发 + token 速率", "kind": "decision", "tone": "amber", "detail": "本图中的“租户配额允许？”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。并发 + token 速率。输入来自请求 r。它的结果或状态供KV / 工作量可容纳？、快速拒绝 / 稍后重试继续消费。"}, {"id": "capacity", "x": 650, "y": 65, "w": 280, "h": 105, "label": "KV / 工作量可容纳？", "sub": "按估算检查容量", "kind": "decision", "tone": "amber", "detail": "本图中的“KV / 工作量可容纳？”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。按估算检查容量。输入来自租户配额允许？。它的结果或状态供有界等待队列、快速拒绝 / 稍后重试继续消费。"}, {"id": "reject", "x": 330, "y": 300, "w": 240, "h": 76, "label": "快速拒绝 / 稍后重试", "sub": "返回明确状态", "kind": "output", "tone": "red", "detail": "本图中的“快速拒绝 / 稍后重试”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。返回明确状态。输入来自租户配额允许？、KV / 工作量可容纳？。"}, {"id": "queue", "x": 650, "y": 300, "w": 280, "h": 76, "label": "有界等待队列", "sub": "优先级 / deadline 顺序", "kind": "store", "tone": "blue", "detail": "本图中的“有界等待队列”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。优先级 / deadline 顺序。输入来自KV / 工作量可容纳？。它的结果或状态供剩余时间足够？继续消费。"}, {"id": "deadline", "x": 650, "y": 495, "w": 280, "h": 105, "label": "剩余时间足够？", "sub": "排队 + 服务估计", "kind": "decision", "tone": "amber", "detail": "本图中的“剩余时间足够？”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。排队 + 服务估计。输入来自有界等待队列。它的结果或状态供进入 GPU 调度、超时终止继续消费。"}, {"id": "gpu", "x": 330, "y": 520, "w": 240, "h": 76, "label": "进入 GPU 调度", "sub": "分配 KV 与 token budget", "kind": "output", "tone": "teal", "detail": "本图中的“进入 GPU 调度”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。分配 KV 与 token budget。输入来自剩余时间足够？。"}, {"id": "expired", "x": 25, "y": 520, "w": 230, "h": 76, "label": "超时终止", "sub": "释放预留资源", "kind": "output", "tone": "red", "detail": "本图中的“超时终止”表示请求先通过租户预算与容量检查，再进入有界等待队列中的实际数据对象或计算模块。释放预留资源。输入来自剩余时间足够？。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}], "edges": [{"to": "quota", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "req"}, {"to": "capacity", "label": "是", "fromPort": "right", "toPort": "left", "kind": "data", "from": "quota"}, {"to": "reject", "label": "否", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "quota"}, {"to": "queue", "label": "是", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "capacity"}, {"to": "reject", "label": "否", "fromPort": "bottom", "toPort": "right", "kind": "control", "from": "capacity", "points": [[790.0, 178], [578, 178], [578, 338.0]]}, {"to": "deadline", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "queue"}, {"to": "gpu", "label": "是", "fromPort": "left", "toPort": "right", "kind": "data", "from": "deadline"}, {"to": "expired", "label": "否", "fromPort": "bottom", "toPort": "bottom", "kind": "control", "from": "deadline", "points": [[790.0, 608], [140.0, 608]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="s_i=d_i-t-\widehat{v}_i">s_i=d_i-t-\widehat{v}_i</div></div>

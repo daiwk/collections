@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一段 32,768 token 的历史，若精细注意力只选 2,048 个位置，候选数约降到原来的 6.25%。但还要加上索引扫描成本。下面用每候选 1 单位、索引每历史位置 0.05 单位的教学账估算总工作量。</p></div>
       <p class="takeaway">稀疏读取把重计算集中到选中位置，索引成本也必须计入。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DeepSeek-V3.2 · 先索引，再稀疏读取的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>轻量索引扫描</strong><span>先用成本较低的索引表示，给可见历史位置计算相关候选分数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>选择历史子集</strong><span>从索引结果里挑少量位置，交给更重的内容注意力读取。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>评估质量与成本</strong><span>比较端到端延迟，并检查所需证据是否被稀疏选择保留下来。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>轻量索引扫描</h3><p>轻量不等于免费。索引器的计算、缓存和数据移动都要进入资源账，长上下文与短上下文的收益可能很不一样。</p></div><div class="step-detail" id="visual-detail-1"><h3>选择历史子集</h3><p>选择必须遵守因果边界，并在训练中适应这种稀疏路径。不同层、头或实现的选取粒度可能不同，需要核对原文与代码。</p></div><div class="step-detail" id="visual-detail-2"><h3>评估质量与成本</h3><p>本页只是两阶段抽象计数，无法模拟 DSA 的训练、语义索引和硬件访问行为。关键任务还要测长程检索、推理与异常分布。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-deepseek-v32">
+      <figcaption><h3>DSA 用轻量索引选位置，重注意力只读取选中的 KV</h3><p id="schematic-caption">依据 2025-12 DeepSeek-V3.2 的 DeepSeek Sparse Attention 机制截面。索引分数先决定 Top-k 历史位置，再在这些位置上执行内容注意力。省略多头与具体训练日程。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener noreferrer">DeepSeek-V3.2 技术报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "DSA 用轻量索引选位置，重注意力只读取选中的 KV", "caption": "依据 2025-12 DeepSeek-V3.2 的 DeepSeek Sparse Attention 机制截面。索引分数先决定 Top-k 历史位置，再在这些位置上执行内容注意力。省略多头与具体训练日程。", "width": 1000, "height": 805, "nodes": [{"id": "x", "x": 35, "y": 65, "w": 220, "h": 75, "label": "当前隐藏状态 hₜ", "kind": "tensor", "tone": "plain", "sub": "查询信息", "detail": "当前隐藏状态 hₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "indexq", "x": 350, "y": 65, "w": 250, "h": 75, "label": "Lightning Indexer", "kind": "op", "tone": "teal", "sub": "轻量查询表示", "detail": "Lightning Indexer。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "indexkeys", "x": 350, "y": 290, "w": 250, "h": 85, "label": "历史索引 key", "kind": "store", "tone": "plain", "sub": "全部历史位置", "detail": "历史索引 key。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "scores", "x": 700, "y": 65, "w": 260, "h": 85, "label": "索引相关分数", "kind": "op", "tone": "plain", "sub": "对历史位置打分", "detail": "索引相关分数。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "topk", "x": 700, "y": 290, "w": 260, "h": 85, "label": "Top-k 位置 ID", "kind": "op", "tone": "amber", "sub": "选中稀疏支持集", "detail": "Top-k 位置 ID。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "kv", "x": 35, "y": 500, "w": 220, "h": 85, "label": "MLA 历史状态", "kind": "store", "tone": "plain", "sub": "完整可用缓存", "detail": "MLA 历史状态。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "gather", "x": 350, "y": 500, "w": 250, "h": 85, "label": "按位置 Gather", "kind": "op", "tone": "plain", "sub": "只读取选中历史", "detail": "按位置 Gather。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "attn", "x": 700, "y": 500, "w": 260, "h": 85, "label": "稀疏内容 Attention", "kind": "op", "tone": "plain", "sub": "查询 × 选中 KV", "detail": "稀疏内容 Attention。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 700, "y": 690, "w": 260, "h": 65, "label": "Attention 输出", "kind": "output", "tone": "plain", "sub": "后续网络计算", "detail": "Attention 输出。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "indexq", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "scores", "fromPort": "right", "toPort": "left", "kind": "data", "from": "indexq"}, {"to": "scores", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "indexkeys", "points": [[608, 332.5], [608, 158], [830.0, 158]]}, {"to": "topk", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "scores"}, {"to": "gather", "fromPort": "bottom", "toPort": "right", "kind": "control", "from": "topk", "points": [[830.0, 383], [608, 383], [608, 542.5]]}, {"to": "gather", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv"}, {"to": "attn", "fromPort": "right", "toPort": "left", "kind": "data", "from": "gather"}, {"to": "attn", "fromPort": "left", "toPort": "top", "kind": "data", "from": "x", "label": "内容 query", "points": [[15, 102.5], [15, 450], [830, 450]]}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "attn"}], "groups": [], "notes": [{"x": 30, "y": 787, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DeepSeek-V3.2 技术报告", "https://arxiv.org/abs/2512.02556"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C_{\mathrm{two\ stage}}=aT+bK,\qquad C_{\mathrm{dense}}=bT">C_{\mathrm{two\ stage}}=aT+bK,\qquad C_{\mathrm{dense}}=bT</div></div>

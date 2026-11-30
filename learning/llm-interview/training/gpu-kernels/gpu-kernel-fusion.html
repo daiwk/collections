@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>对 100 万个 2 字节元素连续做三次逐元素操作，每一步都读写完整张量，理想流量共 12 MB。三步融合后只读输入、写输出，流量可降到 4 MB，还少了两次 kernel 启动。</p></div>
       <p class="takeaway">算子融合减少中间张量读写和启动开销，也可能增加寄存器与同步压力。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>中间结果是否需要往返显存</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>三次启动</strong><span>输入→操作一→显存→操作二→显存→操作三→输出。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>一次融合</strong><span>输入读入后连续完成三步，中间数值保留在本地，最后写输出。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查新瓶颈</strong><span>读取更少之后，还要看寄存器、归约、并发和真实运行时间。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>三次启动</h3><p>每个操作都独立发射并读写一遍数据。若 kernel 很短，CPU 发射和 GPU 调度之间的空洞也会在总时间里占较大比例。</p></div><div class="step-detail" id="visual-detail-1"><h3>一次融合</h3><p>对彼此只依赖同一元素的计算，这条路径最直观。融合后中间张量无需物化，但计算顺序、精度转换与寄存器生存期要保持正确。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查新瓶颈</h3><p>如果某一步需要跨 block 通信，简单合并可能无法保持同步语义。中间结果若有多个消费者，也要权衡复用、重复计算和保留。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="gpu-kernel-fusion">
+      <figcaption><h3>三个逐元素算子怎样减少中间张量往返</h3><p id="schematic-caption">上方拆分版本每次 kernel 读写完整张量，下方融合版本让中间值留在寄存器。示例 N=1M、每元素 2 B。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "三个逐元素算子怎样减少中间张量往返", "caption": "上方拆分版本每次 kernel 读写完整张量，下方融合版本让中间值留在寄存器。示例 N=1M、每元素 2 B。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 565, "nodes": [{"id": "x", "x": 25, "y": 110, "w": 170, "h": 76, "label": "x [1M]", "sub": "2 MB", "kind": "tensor", "tone": "plain", "detail": "本图中的“x [1M]”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。2 MB。它的结果或状态供Kernel 1、一个融合 kernel继续消费。"}, {"id": "k1", "x": 240, "y": 75, "w": 170, "h": 76, "label": "Kernel 1", "sub": "读取 x，写 u", "kind": "op", "tone": "blue", "detail": "本图中的“Kernel 1”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。读取 x，写 u。输入来自x [1M]。它的结果或状态供u [1M]继续消费。"}, {"id": "u", "x": 455, "y": 75, "w": 170, "h": 76, "label": "u [1M]", "sub": "HBM 中间量 2 MB", "kind": "store", "tone": "amber", "detail": "本图中的“u [1M]”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。HBM 中间量 2 MB。输入来自Kernel 1。它的结果或状态供Kernel 2继续消费。"}, {"id": "k2", "x": 670, "y": 75, "w": 170, "h": 76, "label": "Kernel 2", "sub": "读取 u，写 v", "kind": "op", "tone": "blue", "detail": "本图中的“Kernel 2”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。读取 u，写 v。输入来自u [1M]。它的结果或状态供v [1M]继续消费。"}, {"id": "v", "x": 670, "y": 235, "w": 170, "h": 76, "label": "v [1M]", "sub": "HBM 中间量 2 MB", "kind": "store", "tone": "amber", "detail": "本图中的“v [1M]”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。HBM 中间量 2 MB。输入来自Kernel 2。它的结果或状态供Kernel 3继续消费。"}, {"id": "k3", "x": 455, "y": 235, "w": 170, "h": 76, "label": "Kernel 3", "sub": "读取 v，写 y", "kind": "op", "tone": "blue", "detail": "本图中的“Kernel 3”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。读取 v，写 y。输入来自v [1M]。它的结果或状态供y [1M]继续消费。"}, {"id": "y", "x": 240, "y": 235, "w": 170, "h": 76, "label": "y [1M]", "sub": "拆分流量约 12 MB", "kind": "output", "tone": "amber", "detail": "本图中的“y [1M]”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。拆分流量约 12 MB。输入来自Kernel 3。"}, {"id": "fused", "x": 280, "y": 435, "w": 410, "h": 76, "label": "一个融合 kernel", "sub": "x → u → v → y，u/v 留寄存器", "kind": "op", "tone": "teal", "detail": "本图中的“一个融合 kernel”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。x → u → v → y，u/v 留寄存器。输入来自x [1M]。它的结果或状态供y [1M]继续消费。"}, {"id": "fy", "x": 770, "y": 435, "w": 170, "h": 76, "label": "y [1M]", "sub": "理想流量约 4 MB", "kind": "output", "tone": "teal", "detail": "本图中的“y [1M]”表示三个逐元素算子怎样减少中间张量往返中的实际数据对象或计算模块。理想流量约 4 MB。输入来自一个融合 kernel。"}], "edges": [{"to": "k1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "u", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "k1"}, {"to": "k2", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "u"}, {"to": "v", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "k2"}, {"to": "k3", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "v"}, {"to": "y", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "k3"}, {"to": "fused", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "x"}, {"to": "fy", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "fused"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q_{\mathrm{separate}}\approx2kNb,\qquad Q_{\mathrm{fused}}\approx2Nb">Q_{\mathrm{separate}}\approx2kNb,\qquad Q_{\mathrm{fused}}\approx2Nb</div></div>

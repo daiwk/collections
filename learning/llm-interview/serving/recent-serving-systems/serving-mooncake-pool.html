@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>8192 token 前缀、每 token 128 KiB，共 1 GiB。50 GB/s 下纯传输约 21.5 毫秒，再加 10 毫秒协调约 31.5 毫秒。若本地重算需 81.9 毫秒，远端复用在这组假设中节省约 50 毫秒。</p></div>
       <p class="takeaway">KV 资源池扩大跨节点复用范围，价值取决于状态命中、传输与重算之间的取舍。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从本地未命中到共享 KV 决策</h3><p>箭头描述一次远端复用路径，点击步骤查看索引与数据的区别。图按公开机制解释，未复现完整 Mooncake 调度。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>查共享索引</strong><span>worker 本地没有前缀，控制面查询其他节点或存储层是否拥有合法 KV。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>比较两条路径</strong><span>估远端读取与等待时间，再与当前 GPU 本地重算时间比较。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>传输并接续</strong><span>选中的 KV 经数据传输路径送入目标布局，确认后继续处理剩余输入。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>查共享索引</h3><p>索引记录块的位置和身份，却不等于数据仍永远存在。模型、父前缀、位置与隔离条件要匹配，驱逐和失败可能使位置失效。</p></div><div class="step-detail" id="visual-detail-1"><h3>比较两条路径</h3><p>长前缀提高重算工作，也增加传输字节。网络拥塞、节点排队和布局重排都可能改变选择，不能只按一次命中事件决定。</p></div><div class="step-detail" id="visual-detail-2"><h3>传输并接续</h3><p>完成确认前仍要处理取消、失败和重试，数据与引用生命周期保持一致。系统还可将缓存放到不同容量层，需要整体观察复用和压力。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-mooncake-pool">
+      <figcaption><h3>Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode</h3><p id="schematic-caption">按 2024 论文与官方架构画资源层级。图是 KV-centric 服务的粗粒度数据流，CPU/SSD 池与传输层的具体实现和策略需按部署版本核对。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode", "caption": "按 2024 论文与官方架构画资源层级。图是 KV-centric 服务的粗粒度数据流，CPU/SSD 池与传输层的具体实现和策略需按部署版本核对。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 610, "nodes": [{"id": "request", "x": 25, "y": 245, "w": 210, "h": 76, "label": "用户请求", "sub": "prompt、上下文身份", "kind": "tensor", "tone": "plain", "detail": "本图中的“用户请求”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。prompt、上下文身份。它的结果或状态供全局调度 / 路由继续消费。"}, {"id": "sched", "x": 300, "y": 245, "w": 260, "h": 76, "label": "全局调度 / 路由", "sub": "结合 KV 命中与计算负载", "kind": "op", "tone": "amber", "detail": "本图中的“全局调度 / 路由”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。结合 KV 命中与计算负载。输入来自用户请求、KV 索引与位置元数据。它的结果或状态供Prefill 实例、Decode 实例继续消费。"}, {"id": "prefill", "x": 660, "y": 65, "w": 280, "h": 76, "label": "Prefill 实例", "sub": "计算未命中的输入", "kind": "op", "tone": "blue", "detail": "本图中的“Prefill 实例”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。计算未命中的输入。输入来自全局调度 / 路由。它的结果或状态供Transfer Engine继续消费。"}, {"id": "decode", "x": 660, "y": 470, "w": 280, "h": 76, "label": "Decode 实例", "sub": "取回 KV 后生成输出", "kind": "op", "tone": "teal", "detail": "本图中的“Decode 实例”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。取回 KV 后生成输出。输入来自分布式 CPU 内存池、Transfer Engine、全局调度 / 路由。"}, {"id": "cpu", "x": 300, "y": 470, "w": 260, "h": 76, "label": "分布式 CPU 内存池", "sub": "KV blocks / replicas", "kind": "store", "tone": "blue", "detail": "本图中的“分布式 CPU 内存池”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。KV blocks / replicas。输入来自Transfer Engine。它的结果或状态供分布式 SSD 层、Decode 实例继续消费。"}, {"id": "ssd", "x": 25, "y": 470, "w": 210, "h": 76, "label": "分布式 SSD 层", "sub": "更冷的 KV 状态", "kind": "store", "tone": "plain", "detail": "本图中的“分布式 SSD 层”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。更冷的 KV 状态。输入来自分布式 CPU 内存池。"}, {"id": "transfer", "x": 660, "y": 270, "w": 280, "h": 76, "label": "Transfer Engine", "sub": "跨节点 KV 数据搬运", "kind": "op", "tone": "amber", "detail": "本图中的“Transfer Engine”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。跨节点 KV 数据搬运。输入来自Prefill 实例。它的结果或状态供分布式 CPU 内存池、Decode 实例继续消费。"}, {"id": "index", "x": 300, "y": 65, "w": 260, "h": 76, "label": "KV 索引与位置元数据", "sub": "块标识、所在节点、可用副本", "kind": "store", "tone": "blue", "detail": "本图中的“KV 索引与位置元数据”表示Mooncake 围绕分布式 KV 池连接 Prefill 与 Decode中的实际数据对象或计算模块。块标识、所在节点、可用副本。它的结果或状态供全局调度 / 路由继续消费。"}], "edges": [{"to": "sched", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "request"}, {"to": "sched", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "index"}, {"to": "prefill", "label": "未命中 prompt", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sched"}, {"to": "transfer", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "prefill"}, {"to": "cpu", "label": "写入 / 读回", "fromPort": "left", "toPort": "top", "kind": "data", "from": "transfer", "points": [[652, 308.0], [652, 462], [430.0, 462]]}, {"to": "ssd", "label": "冷数据下沉", "fromPort": "left", "toPort": "right", "kind": "data", "from": "cpu"}, {"to": "decode", "label": "缓存复用", "fromPort": "right", "toPort": "left", "kind": "data", "from": "cpu"}, {"to": "decode", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "transfer"}, {"to": "decode", "label": "生成任务", "fromPort": "right", "toPort": "left", "kind": "control", "from": "sched"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>借笔记还是重新读</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{remote}}\approx q+\frac{Lb_{kv}}{B},\qquad t_{\mathrm{replay}}\approx\frac{L}{R}">t_{\mathrm{remote}}\approx q+\frac{Lb_{kv}}{B},\qquad t_{\mathrm{replay}}\approx\frac{L}{R}</div></div>

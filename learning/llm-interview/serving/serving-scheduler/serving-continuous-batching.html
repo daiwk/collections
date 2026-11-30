@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>三个位置上的请求分别要生成 2、4、8 个 token。固定成员时，2 轮后第一个位置空着，4 轮后第二个也空着。连续调度可把新请求补进这些位置，减少等待队列和空槽。</p></div>
       <p class="takeaway">连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>每轮结束就重排座位</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>运行当前轮</strong><span>当前 batch 中每条活跃请求通常推进一个 token。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>释放结束者</strong><span>完成或取消的请求退出，归还其 slot 和不再使用的 KV 块。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>补进等待者</strong><span>按剩余预算选新请求进入下一轮，并为它们安排 Prefill。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>运行当前轮</h3><p>一轮里各请求共享模型权重计算，但保留独立 KV 和采样状态。迭代结束时才知道哪些请求结束、取消或需要更多空间。</p></div><div class="step-detail" id="visual-detail-1"><h3>释放结束者</h3><p>请求生命周期要与输出发送、引用计数一致。释放过早可能影响还在发送或共享的状态，释放过晚又减少可用容量。</p></div><div class="step-detail" id="visual-detail-2"><h3>补进等待者</h3><p>更积极补位通常提高资源利用，但大量 Prefill 或过大 batch 可能拉长在途流的输出间隔，需要调度器同时照顾吞吐和延迟。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-continuous-batching">
+      <figcaption><h3>每个解码迭代重新选择活跃请求</h3><p id="schematic-caption">三列是真实相邻迭代。A 完成后空位由新请求 C 接替，B 继续保留自己的 KV。每列里的行是当轮一起执行的序列。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "每个解码迭代重新选择活跃请求", "caption": "三列是真实相邻迭代。A 完成后空位由新请求 C 接替，B 继续保留自己的 KV。每列里的行是当轮一起执行的序列。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 585, "nodes": [{"id": "queue", "x": 30, "y": 60, "w": 200, "h": 76, "label": "等待队列", "sub": "C、D …", "kind": "store", "tone": "amber", "detail": "本图中的“等待队列”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。C、D …。它的结果或状态供C · token c₁继续消费。"}, {"id": "a0", "x": 300, "y": 60, "w": 170, "h": 76, "label": "A · token a₄", "sub": "迭代 k", "kind": "tensor", "tone": "blue", "detail": "本图中的“A · token a₄”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。迭代 k。它的结果或状态供A · EOS继续消费。"}, {"id": "b0", "x": 300, "y": 260, "w": 170, "h": 76, "label": "B · token b₂", "sub": "迭代 k", "kind": "tensor", "tone": "teal", "detail": "本图中的“B · token b₂”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。迭代 k。它的结果或状态供B · token b₃继续消费。"}, {"id": "a1", "x": 550, "y": 60, "w": 170, "h": 76, "label": "A · EOS", "sub": "迭代 k+1 完成", "kind": "output", "tone": "blue", "detail": "本图中的“A · EOS”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。迭代 k+1 完成。输入来自A · token a₄。它的结果或状态供KV 所有权按请求维护继续消费。"}, {"id": "b1", "x": 550, "y": 260, "w": 170, "h": 76, "label": "B · token b₃", "sub": "迭代 k+1", "kind": "tensor", "tone": "teal", "detail": "本图中的“B · token b₃”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。迭代 k+1。输入来自B · token b₂。它的结果或状态供B · token b₄、KV 所有权按请求维护继续消费。"}, {"id": "c2", "x": 800, "y": 60, "w": 170, "h": 76, "label": "C · token c₁", "sub": "迭代 k+2 新加入", "kind": "tensor", "tone": "amber", "detail": "本图中的“C · token c₁”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。迭代 k+2 新加入。输入来自等待队列、KV 所有权按请求维护。"}, {"id": "b2", "x": 800, "y": 260, "w": 170, "h": 76, "label": "B · token b₄", "sub": "迭代 k+2", "kind": "tensor", "tone": "teal", "detail": "本图中的“B · token b₄”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。迭代 k+2。输入来自B · token b₃。"}, {"id": "kv", "x": 440, "y": 465, "w": 360, "h": 76, "label": "KV 所有权按请求维护", "sub": "A 释放，B 保留，C 新分配", "kind": "store", "tone": "amber", "detail": "本图中的“KV 所有权按请求维护”表示每个解码迭代重新选择活跃请求中的实际数据对象或计算模块。A 释放，B 保留，C 新分配。输入来自A · EOS、B · token b₃。它的结果或状态供C · token c₁继续消费。"}], "edges": [{"to": "a1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a0"}, {"to": "b1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b0"}, {"to": "b2", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b1"}, {"to": "c2", "label": "接替 A", "fromPort": "top", "toPort": "top", "kind": "data", "from": "queue", "points": [[130.0, 52], [885.0, 52]]}, {"to": "kv", "label": "释放", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "a1", "points": [[635.0, 144], [541, 144], [541, 457], [620.0, 457]]}, {"to": "kv", "label": "继续保留", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "b1"}, {"to": "c2", "label": "新分配", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "kv", "points": [[808, 503.0], [808, 345], [791, 345], [791, 144], [885.0, 144]]}], "groups": [{"x": 275, "y": 25, "w": 220, "h": 345, "label": "迭代 k"}, {"x": 525, "y": 25, "w": 220, "h": 345, "label": "迭代 k+1"}, {"x": 775, "y": 25, "w": 220, "h": 345, "label": "迭代 k+2"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\eta_{\mathrm{slot}}=\frac{N_{\mathrm{completed\ tokens}}}{B_{\max}K}">\eta_{\mathrm{slot}}=\frac{N_{\mathrm{completed\ tokens}}}{B_{\max}K}</div></div>

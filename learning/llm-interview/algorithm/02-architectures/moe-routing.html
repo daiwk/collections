@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>教学模型有 8 个专家，每 token 选择 2 个。8 个 token 一共需要 16 次专家分配。若每位专家最多收 3 次，均匀分配容易容纳，若多数都挤向专家 0，则会超过局部容量。下面观察偏斜和容量的关系。</p></div>
       <p class="takeaway">MoE 让参数容量与每 token 激活计算部分解耦。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>每个词都要请所有专家一起处理吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>路由器选科室</strong><span>每个 token 先得到专家分数，再按 top-k 选出参与计算的专家。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>专家分头加工</strong><span>选中专家执行前馈计算，分布在不同设备时需要把 token 送过去。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>汇总专家回答</strong><span>按权重合并专家输出，并统计负载是否集中在少数专家。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>路由器选科室</h3><p>路由器给每个 token 的专家打分并选 top-k。总参数包含全部专家，单 token 激活参数包含选中专家及共享部分。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></div><div class="step-detail" id="visual-detail-1"><h3>专家分头加工</h3><p>热门专家决定局部计算与通信长尾。负载均衡可能依赖辅助损失、路由偏置或其他策略，容量、dropless 与重路由也取决于实现。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></div><div class="step-detail" id="visual-detail-2"><h3>汇总专家回答</h3><p>专家常跨设备放置，分发与归并创建额外通信。量化 MoE 需要同时报告 token 很小的专家 GEMM、通信字节以及每层活跃专家分布。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="moe">
-              <figcaption><h3>一个 token 经过哪些专家</h3></figcaption>
-              <canvas role="img" aria-label="一个 token 经过哪些专家" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>本轮选择的专家数 <output>2</output><input type="range" min="1" max="4" step="1" value="2"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="moe-routing">
+      <figcaption><h3>Router 选中少量专家，输出按路由权重相加</h3><p id="schematic-caption">4 个路由专家、Top-2 的教学结构，另画一条可选共享专家路径。实线高亮表示这一个 token 的激活路径，全部专家权重仍需存储。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener noreferrer">Switch Transformers</a> · <a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 的稀疏专家与路由</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Router 选中少量专家，输出按路由权重相加", "caption": "4 个路由专家、Top-2 的教学结构，另画一条可选共享专家路径。实线高亮表示这一个 token 的激活路径，全部专家权重仍需存储。", "width": 1000, "height": 725, "nodes": [{"id": "x", "x": 35, "y": 265, "w": 165, "h": 80, "label": "一个 token x", "kind": "tensor", "tone": "plain", "sub": "1 × d", "detail": "一个 token x。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "router", "x": 290, "y": 80, "w": 220, "h": 75, "label": "Router + Softmax", "kind": "op", "tone": "plain", "sub": "4 个专家分数", "detail": "Router + Softmax。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "top", "x": 600, "y": 80, "w": 260, "h": 75, "label": "Top-2", "kind": "op", "tone": "teal", "sub": "E₁=0.6，E₃=0.4", "detail": "Top-2。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "e1", "x": 290, "y": 260, "w": 170, "h": 80, "label": "专家 E₁", "kind": "op", "tone": "teal", "sub": "FFN(x)", "detail": "专家 E₁。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "e2", "x": 490, "y": 260, "w": 170, "h": 80, "label": "专家 E₂", "kind": "param", "tone": "plain", "sub": "本 token 未选", "detail": "专家 E₂。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "e3", "x": 690, "y": 260, "w": 170, "h": 80, "label": "专家 E₃", "kind": "op", "tone": "teal", "sub": "FFN(x)", "detail": "专家 E₃。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "shared", "x": 290, "y": 455, "w": 230, "h": 80, "label": "共享专家（若配置）", "kind": "op", "tone": "amber", "sub": "始终执行 FFN(x)", "detail": "共享专家（若配置）。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "mix", "x": 690, "y": 455, "w": 230, "h": 80, "label": "加权汇合", "kind": "op", "tone": "plain", "sub": "0.6E₁(x)+0.4E₃(x)", "detail": "加权汇合。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 690, "y": 610, "w": 230, "h": 65, "label": "输出 y", "kind": "output", "tone": "plain", "sub": "路由和 + 共享输出", "detail": "输出 y。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "router", "fromPort": "top", "toPort": "left", "kind": "data", "from": "x"}, {"to": "top", "fromPort": "right", "toPort": "left", "kind": "data", "from": "router"}, {"to": "e1", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "top"}, {"to": "e3", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "top"}, {"to": "e1", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "e3", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "from": "x", "points": [[117.5, 380], [775, 380]]}, {"to": "shared", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "x"}, {"to": "mix", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "e1"}, {"to": "mix", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "e3"}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "mix"}, {"to": "out", "fromPort": "right", "toPort": "left", "kind": "data", "from": "shared"}], "groups": [], "notes": [{"x": 30, "y": 707, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Switch Transformers", "https://arxiv.org/abs/2101.03961"], ["DeepSeek-V2 的稀疏专家与路由", "https://arxiv.org/abs/2405.04434"]]}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="y=\sum_{i\in\operatorname{TopK}(s,k)}g_iE_i(x),\qquad C_e=\left\lceil\frac{Tk}{E}\gamma\right\rceil">y=\sum_{i\in\operatorname{TopK}(s,k)}g_iE_i(x),\qquad C_e=\left\lceil\frac{Tk}{E}\gamma\right\rceil</div></div>
           <dl class="symbol-list"><div><dt>x</dt><dd>一个 token 的输入表示</dd></div><div><dt>s</dt><dd>路由分数</dd></div><div><dt>k</dt><dd>每 token 选择的专家数</dd></div><div><dt>gᵢ</dt><dd>选中专家的组合权重</dd></div><div><dt>Eᵢ</dt><dd>第 i 个专家网络</dd></div><div><dt>T</dt><dd>一批 token 数</dd></div><div><dt>E</dt><dd>专家总数</dd></div><div><dt>γ</dt><dd>容量系数</dd></div><div><dt>C_e</dt><dd>示例中每个专家的容量</dd></div></dl><p>MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></section></section>

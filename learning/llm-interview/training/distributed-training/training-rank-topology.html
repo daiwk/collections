@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>两台机器各有四张 GPU，TP=4、PP=2。如果每个 TP 组都放在一台机器内，频繁的层内归约主要走本地高速链路。如果交错编号让 TP 横跨两台机器，几乎每层都要经过跨机网络。</p></div>
       <p class="takeaway">并行组的物理映射决定高频通信走哪一级链路，应结合拓扑和实测选择。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从并行网格走到物理链路</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先画逻辑组</strong><span>TP=4、PP=2、DP=1，共需要 8 个 rank。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>映射到设备</strong><span>把同一 TP 组的四个 rank 放在同一节点，两个 PP 阶段分居两节点。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>验证实际路径</strong><span>用拓扑信息、通信基准与应用时间线检查流量走向和瓶颈。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先画逻辑组</h3><p>TP 负责同层协作，PP 负责不同层阶段，DP 负责不同样本副本。先写出哪些 rank 互为通信伙伴，再谈编号和机器分配。</p></div><div class="step-detail" id="visual-detail-1"><h3>映射到设备</h3><p>这种布局让高频层内通信留在高速域，但不是所有任务都最优。EP、CP、机内 PCIe 和网卡亲和也可能改变方案。</p></div><div class="step-detail" id="visual-detail-2"><h3>验证实际路径</h3><p>设备编号只是表面。需要核对进程绑定、GPU 到 NIC 的路径、NUMA 与实际带宽，避免逻辑布局正确但物理亲和错误。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-rank-topology">
+      <figcaption><h3>将高频 TP 通信留在节点内，PP 跨节点传激活</h3><p id="schematic-caption">示例 TP=4、PP=2、DP=1，两个节点各 4 GPU。横向节点内连线代表 TP 组，纵向表示相邻 PP stage 的激活/梯度传输。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "将高频 TP 通信留在节点内，PP 跨节点传激活", "caption": "示例 TP=4、PP=2、DP=1，两个节点各 4 GPU。横向节点内连线代表 TP 组，纵向表示相邻 PP stage 的激活/梯度传输。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 580, "nodes": [{"id": "r0", "x": 70, "y": 95, "w": 170, "h": 76, "label": "rank 0", "sub": "node0 · TP0 · PP0", "kind": "tensor", "tone": "teal", "detail": "本图中的“rank 0”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node0 · TP0 · PP0。它的结果或状态供rank 1继续消费。"}, {"id": "r1", "x": 290, "y": 95, "w": 170, "h": 76, "label": "rank 1", "sub": "node0 · TP1 · PP0", "kind": "tensor", "tone": "teal", "detail": "本图中的“rank 1”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node0 · TP1 · PP0。输入来自rank 0。它的结果或状态供rank 2、跨节点互联继续消费。"}, {"id": "r2", "x": 510, "y": 95, "w": 170, "h": 76, "label": "rank 2", "sub": "node0 · TP2 · PP0", "kind": "tensor", "tone": "teal", "detail": "本图中的“rank 2”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node0 · TP2 · PP0。输入来自rank 1。它的结果或状态供rank 3、跨节点互联继续消费。"}, {"id": "r3", "x": 730, "y": 95, "w": 170, "h": 76, "label": "rank 3", "sub": "node0 · TP3 · PP0", "kind": "tensor", "tone": "teal", "detail": "本图中的“rank 3”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node0 · TP3 · PP0。输入来自rank 2。"}, {"id": "r4", "x": 70, "y": 410, "w": 170, "h": 76, "label": "rank 4", "sub": "node1 · TP0 · PP1", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 4”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node1 · TP0 · PP1。它的结果或状态供rank 5继续消费。"}, {"id": "r5", "x": 290, "y": 410, "w": 170, "h": 76, "label": "rank 5", "sub": "node1 · TP1 · PP1", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 5”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node1 · TP1 · PP1。输入来自rank 4、跨节点互联。它的结果或状态供rank 6继续消费。"}, {"id": "r6", "x": 510, "y": 410, "w": 170, "h": 76, "label": "rank 6", "sub": "node1 · TP2 · PP1", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 6”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node1 · TP2 · PP1。输入来自rank 5、跨节点互联。它的结果或状态供rank 7继续消费。"}, {"id": "r7", "x": 730, "y": 410, "w": 170, "h": 76, "label": "rank 7", "sub": "node1 · TP3 · PP1", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 7”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。node1 · TP3 · PP1。输入来自rank 6。"}, {"id": "net", "x": 360, "y": 255, "w": 280, "h": 76, "label": "跨节点互联", "sub": "PP activation / gradient", "kind": "op", "tone": "amber", "detail": "本图中的“跨节点互联”表示将高频 TP 通信留在节点内，PP 跨节点传激活中的实际数据对象或计算模块。PP activation / gradient。输入来自rank 1、rank 2。它的结果或状态供rank 5、rank 6继续消费。"}], "edges": [{"to": "r1", "label": "TP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r0"}, {"to": "r2", "label": "TP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r1"}, {"to": "r3", "label": "TP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r2"}, {"to": "r5", "label": "TP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r4"}, {"to": "r6", "label": "TP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r5"}, {"to": "r7", "label": "TP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r6"}, {"to": "net", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r1"}, {"to": "net", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r2"}, {"to": "r5", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "net"}, {"to": "r6", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "net"}], "groups": [{"x": 40, "y": 40, "w": 890, "h": 165, "label": "节点 0 · 同一 TP 通信域"}, {"x": 40, "y": 355, "w": 890, "h": 165, "label": "节点 1 · 同一 TP 通信域"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{world}}=P_{\mathrm{TP}}P_{\mathrm{PP}}P_{\mathrm{DP}},\qquad \mathrm{node}(r)=\left\lfloor\frac{r_{\mathrm{physical}}}{G}\right\rfloor">P_{\mathrm{world}}=P_{\mathrm{TP}}P_{\mathrm{PP}}P_{\mathrm{DP}},\qquad \mathrm{node}(r)=\left\lfloor\frac{r_{\mathrm{physical}}}{G}\right\rfloor</div></div>

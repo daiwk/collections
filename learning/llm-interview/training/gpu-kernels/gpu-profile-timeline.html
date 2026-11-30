@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>计算从第 0 到 100 毫秒，通信从第 40 到 120 毫秒，两者虽然分别花 100 和 80 毫秒，合起来只占 120 毫秒。把通信压到 60 毫秒后，一步刚好在第 100 毫秒结束。</p></div>
       <p class="takeaway">性能时间线用事件先后和重叠找出关键路径，避免把并行耗时重复相加。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>计算与通信何时真正结束</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>开始计算</strong><span>GPU 在第 0 毫秒开始计算，预计第 100 毫秒结束。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>中途通信</strong><span>第 40 毫秒发起 80 毫秒通信，与后 60 毫秒计算重叠。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>收尾等待</strong><span>计算在第 100 毫秒完成，仍需等通信 20 毫秒，总时间 120 毫秒。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>开始计算</h3><p>先确认数据已经准备好，记录同一步的起止时间。若 CPU 还在取数或发射 kernel，GPU 计算前的空洞也属于这一步的用户等待。</p></div><div class="step-detail" id="visual-detail-1"><h3>中途通信</h3><p>通信可以在单独的 stream 上运行，但必须尊重梯度就绪和资源争用。日志里的持续时间不能单独说明它给总时间增加了多少。</p></div><div class="step-detail" id="visual-detail-2"><h3>收尾等待</h3><p>可见尾部是最直接的优化目标。优化后如果通信全部藏进计算区间，进一步减少通信的总步收益可能明显下降。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="gpu-profile-timeline">
+      <figcaption><h3>同一时间轴上看 GPU 计算与通信尾部</h3><p id="schematic-caption">横向位置按示例毫秒区间对齐。通信在 40 ms 开始，计算 100 ms 结束，关键路径在 120 ms 结束。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一时间轴上看 GPU 计算与通信尾部", "caption": "横向位置按示例毫秒区间对齐。通信在 40 ms 开始，计算 100 ms 结束，关键路径在 120 ms 结束。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 620, "nodes": [{"id": "cpu", "x": 80, "y": 65, "w": 190, "h": 76, "label": "Host / Launch", "sub": "准备输入 + 发起 GPU 工作", "kind": "tensor", "tone": "plain", "detail": "本图中的“Host / Launch”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。准备输入 + 发起 GPU 工作。它的结果或状态供计算 0–100 ms继续消费。"}, {"id": "compute", "x": 270, "y": 65, "w": 500, "h": 76, "label": "计算 0–100 ms", "sub": "连续 kernel 区间", "kind": "op", "tone": "teal", "detail": "本图中的“计算 0–100 ms”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。连续 kernel 区间。输入来自Host / Launch。它的结果或状态供通信 40–120 ms继续消费。"}, {"id": "comm", "x": 470, "y": 235, "w": 400, "h": 76, "label": "通信 40–120 ms", "sub": "与计算重叠 60 ms", "kind": "op", "tone": "blue", "detail": "本图中的“通信 40–120 ms”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。与计算重叠 60 ms。输入来自计算 0–100 ms。它的结果或状态供120 ms继续消费。"}, {"id": "overlap", "x": 470, "y": 405, "w": 300, "h": 76, "label": "重叠区间 40–100", "sub": "60 ms 同时进行", "kind": "tensor", "tone": "blue", "detail": "本图中的“重叠区间 40–100”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。60 ms 同时进行。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}, {"id": "tail", "x": 790, "y": 405, "w": 180, "h": 76, "label": "暴露尾部", "sub": "100–120 = 20 ms", "kind": "tensor", "tone": "amber", "detail": "本图中的“暴露尾部”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。100–120 = 20 ms。它的结果或状态供120 ms继续消费。"}, {"id": "start", "x": 270, "y": 535, "w": 110, "h": 50, "label": "0 ms", "sub": "起点", "kind": "tensor", "tone": "plain", "detail": "本图中的“0 ms”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。起点。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}, {"id": "finish", "x": 810, "y": 535, "w": 160, "h": 50, "label": "120 ms", "sub": "step 完成", "kind": "output", "tone": "amber", "detail": "本图中的“120 ms”表示同一时间轴上看 GPU 计算与通信尾部中的实际数据对象或计算模块。step 完成。输入来自通信 40–120 ms、暴露尾部。"}], "edges": [{"to": "comm", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "compute"}, {"to": "finish", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "comm", "points": [[670.0, 319], [781, 319], [781, 527], [890.0, 527]]}, {"to": "finish", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "tail"}], "groups": [{"x": 250, "y": 25, "w": 650, "h": 130, "label": "GPU Compute Stream"}, {"x": 250, "y": 195, "w": 650, "h": 130, "label": "NCCL / Communication Stream"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T= T_{\mathrm{idle}}+\max(T_{\mathrm{compute}},t_{\mathrm{start}}+T_{\mathrm{comm}})">T= T_{\mathrm{idle}}+\max(T_{\mathrm{compute}},t_{\mathrm{start}}+T_{\mathrm{comm}})</div></div>

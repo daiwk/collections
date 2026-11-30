@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>假设系统答了 100 个问题，其中回答 80 个，答对 72 个。回答覆盖率为 80%，已回答准确率为 90%。若改成只回答最有证据的 50 个、答对 48 个，准确率升至 96%，覆盖率却降低。下面看这两个目标怎样共同变化。</p></div>
       <p class="takeaway">事实质量应同时看正确性与回答覆盖。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>幻觉与置信度 · 流畅答案为什么也会出错的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先检查证据</strong><span>判断当前上下文是否足以支持结论，核对来源、时效与问题前提。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>决定是否作答</strong><span>有可靠依据时回答，证据不足时说明不确定或请求必要信息。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>共同看准确与覆盖</strong><span>记录已回答准确率、覆盖率和错误代价，防止只靠拒答提高表面分数。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先检查证据</h3><p>有来源链接还不够，来源内容必须真正支持对应断言。检索漏掉资料与模型误读证据是不同故障，需要分环节定位。</p></div><div class="step-detail" id="visual-detail-1"><h3>决定是否作答</h3><p>置信门槛需要在业务样本上校准。模型自己生成的“我很确定”不是天然校准过的概率，不能直接替代验证指标。</p></div><div class="step-detail" id="visual-detail-2"><h3>共同看准确与覆盖</h3><p>医疗、财务或普通创意任务对错误的代价不同。产品验收应预先定义任务成功标准与关键切片，比较完整决策流程。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-hallucination">
+      <figcaption><h3>语言分数与外部证据在不同路径上产生</h3><p id="schematic-caption">两条分支分别展示模型生成与事实核验。虚线表示核验会改变最终交付决策，模型概率本身无法替代证据。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2108.07258" target="_blank" rel="noopener noreferrer">On the Opportunities and Risks of Foundation Models</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "语言分数与外部证据在不同路径上产生", "caption": "两条分支分别展示模型生成与事实核验。虚线表示核验会改变最终交付决策，模型概率本身无法替代证据。", "width": 1000, "height": 680, "nodes": [{"id": "q", "x": 35, "y": 245, "w": 170, "h": 75, "label": "用户问题", "kind": "tensor", "tone": "plain", "sub": "某产品何时发布？", "detail": "用户问题。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "lm", "x": 310, "y": 80, "w": 230, "h": 80, "label": "语言模型", "kind": "op", "tone": "plain", "sub": "根据上下文预测 token", "detail": "语言模型。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "candidate", "x": 665, "y": 80, "w": 270, "h": 90, "label": "候选陈述", "kind": "output", "tone": "plain", "sub": "“发布日期为 6 月 1 日”", "detail": "候选陈述。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "search", "x": 310, "y": 395, "w": 230, "h": 80, "label": "证据检索", "kind": "op", "tone": "plain", "sub": "官网 / 原始文档", "detail": "证据检索。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "evidence", "x": 665, "y": 395, "w": 270, "h": 90, "label": "证据与出处", "kind": "store", "tone": "amber", "sub": "版本、日期、支持片段", "detail": "证据与出处。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "verify", "x": 665, "y": 240, "w": 270, "h": 85, "label": "逐项核验", "kind": "op", "tone": "teal", "sub": "支持 / 冲突 / 未找到", "detail": "逐项核验。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "deliver", "x": 310, "y": 565, "w": 460, "h": 70, "label": "交付结果", "kind": "output", "tone": "plain", "sub": "带证据的回答，或说明尚未确认", "detail": "交付结果。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "lm", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "search", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "candidate", "fromPort": "right", "toPort": "left", "kind": "data", "from": "lm"}, {"to": "evidence", "fromPort": "right", "toPort": "left", "kind": "data", "from": "search"}, {"to": "verify", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "candidate"}, {"to": "verify", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "evidence"}, {"to": "deliver", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "verify", "points": [[800.0, 333], [549, 333], [549, 557], [540.0, 557]]}], "groups": [], "notes": [{"x": 30, "y": 662, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["On the Opportunities and Risks of Foundation Models", "https://arxiv.org/abs/2108.07258"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{coverage}=\frac{N_{\mathrm{answered}}}{N},\qquad\operatorname{accuracy}_{\mathrm{answered}}=\frac{N_{\mathrm{correct}}}{N_{\mathrm{answered}}}">\operatorname{coverage}=\frac{N_{\mathrm{answered}}}{N},\qquad\operatorname{accuracy}_{\mathrm{answered}}=\frac{N_{\mathrm{correct}}}{N_{\mathrm{answered}}}</div></div>

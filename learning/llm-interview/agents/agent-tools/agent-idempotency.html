@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>创建订单用 request_id=buy-123。服务端已经建单但响应丢失，客户端用同一键重试，应该得到原订单 ID。同一个键如果携带不同金额，应拒绝并说明冲突，避免错误复用过去的操作。</p></div>
       <p class="takeaway">接近 100% 的去重仍需要监控极少数重复结果，并定义补偿办法。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>重试一次却不重复下单的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>给意图稳定身份</strong><span>一次购买生成一个请求键，所有重试沿用该键。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>原子记录状态</strong><span>执行副作用时，协调写入请求状态与业务结果。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>返回原始结果</strong><span>后续相同请求读取已保存的订单 ID 和执行状态。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>给意图稳定身份</h3><p>键代表一次逻辑操作，不能每次网络重试都重新生成。也不能长期把所有订单共用同一键。服务端应把身份范围、关键参数指纹和键一起比较。</p></div><div class="step-detail" id="visual-detail-1"><h3>原子记录状态</h3><p>只在执行后写缓存会留下崩溃窗口，导致两次请求都执行。数据库事务、唯一约束或专门状态机可以保证并发请求只产生一个业务结果。</p></div><div class="step-detail" id="visual-detail-2"><h3>返回原始结果</h3><p>还需定义正在执行、已失败、已完成以及记录过期时如何处理。可重试窗口必须与服务端保存记录的时间配合，跨服务副作用还要设计补偿。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-idempotency">
+      <figcaption><h3>同一操作 ID 怎样合并重复写入</h3><p id="schematic-caption">两个传输请求使用相同的业务操作 ID。唯一索引的原子占位使其中一个创建订单，另一个读取已有结果。返回路径依赖已持久化的订单记录。示例强调操作身份与传输尝试身份的区别，具体数据库事务边界按系统实现核对。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一操作 ID 怎样合并重复写入", "caption": "两个传输请求使用相同的业务操作 ID。唯一索引的原子占位使其中一个创建订单，另一个读取已有结果。返回路径依赖已持久化的订单记录。示例强调操作身份与传输尝试身份的区别，具体数据库事务边界按系统实现核对。", "width": 1000, "height": 645, "nodes": [{"id": "r1", "x": 45, "y": 80, "w": 190, "h": 74, "label": "传输尝试 1", "sub": "operation_id=op-42", "kind": "tensor", "tone": "plain", "detail": "传输尝试 1 在这个例子中表示 operation_id=op-42。其结果沿图中所标的数据或控制关系到达唯一键 / 原子占位。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "r2", "x": 45, "y": 280, "w": 190, "h": 74, "label": "传输尝试 2", "sub": "operation_id=op-42", "kind": "tensor", "tone": "plain", "detail": "传输尝试 2 在这个例子中表示 operation_id=op-42。它接收响应超时的输入或状态。其结果沿图中所标的数据或控制关系到达唯一键 / 原子占位。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "index", "x": 355, "y": 170, "w": 240, "h": 74, "label": "唯一键 / 原子占位", "sub": "UNIQUE(operation_id)", "kind": "store", "tone": "teal", "detail": "唯一键 / 原子占位 在这个例子中表示 UNIQUE(operation_id)。它接收传输尝试 1、传输尝试 2的输入或状态。其结果沿图中所标的数据或控制关系到达创建订单、读取已保存结果。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "new", "x": 720, "y": 70, "w": 190, "h": 74, "label": "创建订单", "sub": "只执行一份业务写入", "kind": "op", "tone": "plain", "detail": "创建订单 在这个例子中表示 只执行一份业务写入。它接收唯一键 / 原子占位的输入或状态。其结果沿图中所标的数据或控制关系到达订单与操作记录。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "existing", "x": 720, "y": 290, "w": 190, "h": 74, "label": "读取已保存结果", "sub": "order_id=O-9", "kind": "op", "tone": "plain", "detail": "读取已保存结果 在这个例子中表示 order_id=O-9。它接收唯一键 / 原子占位、订单与操作记录的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "db", "x": 720, "y": 485, "w": 190, "h": 74, "label": "订单与操作记录", "sub": ["op-42 → O-9", "state=committed"], "kind": "store", "tone": "plain", "detail": "订单与操作记录 在这个例子中表示 op-42 → O-9 / state=committed。它接收创建订单的输入或状态。其结果沿图中所标的数据或控制关系到达读取已保存结果、稳定响应。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "response", "x": 355, "y": 485, "w": 190, "h": 74, "label": "稳定响应", "sub": "同一 order_id=O-9", "kind": "output", "tone": "plain", "detail": "稳定响应 在这个例子中表示 同一 order_id=O-9。它接收订单与操作记录的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "network", "x": 45, "y": 485, "w": 190, "h": 74, "label": "响应超时", "sub": "写入结果可能已提交", "kind": "tensor", "tone": "amber", "detail": "响应超时 在这个例子中表示 写入结果可能已提交。其结果沿图中所标的数据或控制关系到达传输尝试 2。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "r1", "to": "index", "fromPort": "right", "toPort": "top", "kind": "data", "label": "争用同一键", "points": [[475, 117]]}, {"from": "r2", "to": "index", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "争用同一键", "points": [[475, 317]]}, {"from": "index", "to": "new", "fromPort": "right", "toPort": "left", "kind": "data", "label": "首次占位成功", "points": [[655, 207], [655, 107]]}, {"from": "index", "to": "existing", "fromPort": "right", "toPort": "left", "kind": "data", "label": "已存在", "points": [[655, 207], [655, 327]]}, {"from": "new", "to": "db", "fromPort": "right", "toPort": "right", "kind": "data", "label": "事务提交", "points": [[965, 107], [965, 522]]}, {"from": "db", "to": "existing", "fromPort": "top", "toPort": "bottom", "kind": "data", "label": "已保存状态"}, {"from": "db", "to": "response", "fromPort": "left", "toPort": "right", "kind": "data", "label": "同一业务结果"}, {"from": "network", "to": "r2", "fromPort": "top", "toPort": "bottom", "kind": "return", "label": "保持 operation_id"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="E[D]=N r(1-d)">E[D]=N r(1-d)</div></div>

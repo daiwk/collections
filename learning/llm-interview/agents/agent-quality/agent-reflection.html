@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>代码测试提示空输入失败，反思可写成“下次先检查空列表并保留原有顺序语义”。如果只是写“我会更仔细”，下一轮未必改变行为。修复后仍要重跑空输入与普通输入测试，防止纠错同时引入新问题。</p></div>
       <p class="takeaway">有效反思依赖具体反馈与外部验证，并需要同时监测修复和误改。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从失败反馈里改下一次的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>获得具体反馈</strong><span>读取测试、工具状态或人工评价，定位失败条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>形成可执行改进</strong><span>记录需要改变的步骤、检查和适用条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>再次验证效果</strong><span>在同任务与相关回归上检查改动，并决定保留还是撤销。</span>
-          </button></li></ol><p class="cycle-return">↩ 未满足完成条件时，带着新观察进入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>获得具体反馈</h3><p>反馈越具体，越容易转成下一步动作。区分输出格式、工具参数、逻辑推断和执行环境错误，避免所有问题都归因于“思考不够”。</p></div><div class="step-detail" id="visual-detail-1"><h3>形成可执行改进</h3><p>反思条目应指向一个可观察行为，例如先查询订单状态再重试付款。保留失败证据和改动原因，有助于避免把偶然成功当作通用经验。</p></div><div class="step-detail" id="visual-detail-2"><h3>再次验证效果</h3><p>反思也可能误导或修坏正确行为。使用外部可复现的验收条件，比较修改前后，才能把自然语言总结转化为可靠的经验。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-reflection">
+      <figcaption><h3>外部失败证据驱动修订，再用同一标准验证</h3><p id="schematic-caption">初版候选和修订版都进入同一个验证器，失败样例与差异信息进入诊断过程。诊断可以改变下一次生成的输入，不能修改通过标准来掩盖失败。图中用测试失败与修复补丁作为例子，保留版本和尝试次数。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "外部失败证据驱动修订，再用同一标准验证", "caption": "初版候选和修订版都进入同一个验证器，失败样例与差异信息进入诊断过程。诊断可以改变下一次生成的输入，不能修改通过标准来掩盖失败。图中用测试失败与修复补丁作为例子，保留版本和尝试次数。", "width": 1000, "height": 790, "nodes": [{"id": "goal", "x": 45, "y": 65, "w": 190, "h": 74, "label": "目标与验收标准", "sub": "固定 tests / rubric", "kind": "store", "tone": "plain", "detail": "目标与验收标准 在这个例子中表示 固定 tests / rubric。其结果沿图中所标的数据或控制关系到达候选 v1。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "candidate", "x": 355, "y": 65, "w": 190, "h": 74, "label": "候选 v1", "sub": "answer / patch", "kind": "tensor", "tone": "plain", "detail": "候选 v1 在这个例子中表示 answer / patch。它接收目标与验收标准的输入或状态。其结果沿图中所标的数据或控制关系到达独立验证器。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "validator", "x": 720, "y": 65, "w": 190, "h": 74, "label": "独立验证器", "sub": "同一组验收测试", "kind": "op", "tone": "amber", "detail": "独立验证器 在这个例子中表示 同一组验收测试。它接收候选 v1、重试预算检查的输入或状态。其结果沿图中所标的数据或控制关系到达失败证据、通过的结果。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "failed", "x": 720, "y": 275, "w": 190, "h": 74, "label": "失败证据", "sub": "case=7 / expected≠actual", "kind": "tensor", "tone": "plain", "detail": "失败证据 在这个例子中表示 case=7 / expected≠actual。它接收独立验证器的输入或状态。其结果沿图中所标的数据或控制关系到达错误诊断。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "diagnose", "x": 355, "y": 275, "w": 190, "h": 74, "label": "错误诊断", "sub": "引用错误位置与原因", "kind": "op", "tone": "plain", "detail": "错误诊断 在这个例子中表示 引用错误位置与原因。它接收失败证据的输入或状态。其结果沿图中所标的数据或控制关系到达修订 v2。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "revision", "x": 355, "y": 480, "w": 190, "h": 74, "label": "修订 v2", "sub": "有限范围修改", "kind": "op", "tone": "teal", "detail": "修订 v2 在这个例子中表示 有限范围修改。它接收错误诊断的输入或状态。其结果沿图中所标的数据或控制关系到达重试预算检查。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "retrygate", "x": 720, "y": 470, "w": 190, "h": 100, "label": "重试预算检查", "sub": "attempt < max_attempts", "kind": "decision", "tone": "plain", "detail": "重试预算检查 在这个例子中表示 attempt < max_attempts。它接收修订 v2的输入或状态。其结果沿图中所标的数据或控制关系到达独立验证器、未解决状态。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "success", "x": 45, "y": 470, "w": 190, "h": 74, "label": "通过的结果", "sub": "验证报告 + 版本", "kind": "output", "tone": "plain", "detail": "通过的结果 在这个例子中表示 验证报告 + 版本。它接收独立验证器的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "unresolved", "x": 720, "y": 660, "w": 190, "h": 74, "label": "未解决状态", "sub": "保留失败与限制", "kind": "output", "tone": "plain", "detail": "未解决状态 在这个例子中表示 保留失败与限制。它接收重试预算检查的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "goal", "to": "candidate", "fromPort": "right", "toPort": "left", "kind": "data", "label": "问题与约束"}, {"from": "candidate", "to": "validator", "fromPort": "right", "toPort": "left", "kind": "data", "label": "待检候选"}, {"from": "validator", "to": "failed", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "失败"}, {"from": "failed", "to": "diagnose", "fromPort": "left", "toPort": "right", "kind": "data", "label": "具体差异"}, {"from": "diagnose", "to": "revision", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "修复建议"}, {"from": "revision", "to": "retrygate", "fromPort": "right", "toPort": "left", "kind": "data", "label": "准备重试"}, {"from": "retrygate", "to": "validator", "fromPort": "right", "toPort": "right", "kind": "return", "label": "预算允许", "points": [[965, 520], [965, 102]]}, {"from": "retrygate", "to": "unresolved", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "耗尽"}, {"from": "validator", "to": "success", "fromPort": "top", "toPort": "top", "kind": "data", "label": "通过", "points": [[815, 25], [25, 25], [25, 435], [140, 435]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_{\mathrm{new}}=p(1-b)+(1-p)a">p_{\mathrm{new}}=p(1-b)+(1-p)a</div></div>

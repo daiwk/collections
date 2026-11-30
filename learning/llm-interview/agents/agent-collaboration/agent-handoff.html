@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>旅行助理交接时只写“选好了航班”，下一位不知道是否已经付款。更好的记录包含航班候选 ID、总价、授权状态、付款是否执行、订单查询入口，以及下一步只需用户确认。</p></div>
       <p class="takeaway">关键任务事实应进入可核验的持久状态，接管时检查原产物与当前进度。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>把下一位需要的事实传过去的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>整理任务状态</strong><span>分别记录目标、已完成产物、未完成事项和外部阻碍。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>保留证据索引</strong><span>摘要给出关键结论，原始证据用文件路径或工具 ID 引用。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>接管先核验</strong><span>读取产物和执行状态，确认最近操作是否已经发生。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>整理任务状态</h3><p>交接摘要要用准确状态词。已生成草稿、已提交、已验证分别表示不同阶段。凡是会改变下一步操作的事实，都应有稳定标识与核验方式。</p></div><div class="step-detail" id="visual-detail-1"><h3>保留证据索引</h3><p>传递索引可以减少上下文占用，并保留重新读取的机会。路径与权限要对接管者可用，不能只传当前进程里的临时变量名。</p></div><div class="step-detail" id="visual-detail-2"><h3>接管先核验</h3><p>接管者先检查真实文件、订单或任务系统，再决定继续。这样能发现摘要过期、进程仍运行以及最后一次写入响应丢失等情况。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-handoff">
+      <figcaption><h3>交接包携带目标、证据与执行身份</h3><p id="schematic-caption">交接传递的是明确的任务状态与必要引用。接收方检查版本、未完成项和操作 ID 后恢复执行，后续副作用依旧通过业务幂等身份保护。图中记录字段为教学示例，强调可追踪交接和最少必要上下文。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "交接包携带目标、证据与执行身份", "caption": "交接传递的是明确的任务状态与必要引用。接收方检查版本、未完成项和操作 ID 后恢复执行，后续副作用依旧通过业务幂等身份保护。图中记录字段为教学示例，强调可追踪交接和最少必要上下文。", "width": 1000, "height": 775, "nodes": [{"id": "sender", "x": 55, "y": 65, "w": 190, "h": 74, "label": "Agent A", "sub": "当前任务持有者", "kind": "op", "tone": "plain", "detail": "Agent A 在这个例子中表示 当前任务持有者。它接收交接包校验的输入或状态。其结果沿图中所标的数据或控制关系到达工作状态库。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "state", "x": 360, "y": 60, "w": 190, "h": 74, "label": "工作状态库", "sub": "goal / completed / open", "kind": "store", "tone": "plain", "detail": "工作状态库 在这个例子中表示 goal / completed / open。它接收Agent A的输入或状态。其结果沿图中所标的数据或控制关系到达交接包。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "packet", "x": 710, "y": 60, "w": 250, "h": 74, "label": "交接包", "sub": ["task_id=42 / v=3", "evidence_ids / next_step"], "kind": "tensor", "tone": "plain", "detail": "交接包 在这个例子中表示 task_id=42 / v=3 / evidence_ids / next_step。它接收工作状态库的输入或状态。其结果沿图中所标的数据或控制关系到达Agent B。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "receiver", "x": 710, "y": 270, "w": 190, "h": 74, "label": "Agent B", "sub": "接收目标与证据", "kind": "op", "tone": "plain", "detail": "Agent B 在这个例子中表示 接收目标与证据。它接收交接包、证据引用解析的输入或状态。其结果沿图中所标的数据或控制关系到达交接包校验。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "validate", "x": 710, "y": 455, "w": 250, "h": 100, "label": "交接包校验", "sub": "版本 ∧ 权限 ∧ 完整性", "kind": "decision", "tone": "amber", "detail": "交接包校验 在这个例子中表示 版本 ∧ 权限 ∧ 完整性。它接收Agent B的输入或状态。其结果沿图中所标的数据或控制关系到达恢复执行、Agent A。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "evidence", "x": 360, "y": 285, "w": 190, "h": 74, "label": "证据引用解析", "sub": "doc-7 / tool-result-4", "kind": "store", "tone": "plain", "detail": "证据引用解析 在这个例子中表示 doc-7 / tool-result-4。其结果沿图中所标的数据或控制关系到达Agent B。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "resume", "x": 360, "y": 470, "w": 190, "h": 74, "label": "恢复执行", "sub": "继续未完成项", "kind": "op", "tone": "teal", "detail": "恢复执行 在这个例子中表示 继续未完成项。它接收交接包校验、业务操作记录的输入或状态。其结果沿图中所标的数据或控制关系到达交接后产物。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "operation", "x": 55, "y": 470, "w": 190, "h": 74, "label": "业务操作记录", "sub": "operation_id=op-9", "kind": "store", "tone": "plain", "detail": "业务操作记录 在这个例子中表示 operation_id=op-9。其结果沿图中所标的数据或控制关系到达恢复执行。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "result", "x": 360, "y": 640, "w": 300, "h": 74, "label": "交接后产物", "sub": "task_id=42 / revision=4", "kind": "output", "tone": "plain", "detail": "交接后产物 在这个例子中表示 task_id=42 / revision=4。它接收恢复执行的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "sender", "to": "state", "fromPort": "right", "toPort": "left", "kind": "data", "label": "保存状态"}, {"from": "state", "to": "packet", "fromPort": "right", "toPort": "left", "kind": "data", "label": "选取必要字段"}, {"from": "packet", "to": "receiver", "fromPort": "right", "toPort": "left", "kind": "data", "label": "委托", "points": [[968, 97.0], [968, 261], [702, 261], [702, 307.0]]}, {"from": "receiver", "to": "validate", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "接收检查"}, {"from": "evidence", "to": "receiver", "fromPort": "right", "toPort": "left", "kind": "data", "label": "读取引用"}, {"from": "validate", "to": "resume", "fromPort": "left", "toPort": "right", "kind": "data", "label": "可恢复"}, {"from": "operation", "to": "resume", "fromPort": "right", "toPort": "left", "kind": "data", "label": "防重复身份"}, {"from": "resume", "to": "result", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "新状态与产物"}, {"from": "validate", "to": "sender", "fromPort": "right", "toPort": "left", "kind": "return", "label": "缺字段请求补充", "points": [[980, 505], [980, 25], [25, 25], [25, 102]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{retained}}=q^m">P_{\mathrm{retained}}=q^m</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>历史分两段，第一段局部最大分数为 2，第二段为 4。两段输出不能直接各占一半，因为它们的归一化基准和权重总量不同。必须把第一段统计乘 exp(−2)，再与第二段合并。</p></div>
       <p class="takeaway">Flash-Decoding 沿长 KV 序列增加并行任务，并用稳定归一化合并局部注意力。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>长历史拆开查，再统一刻度</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>分给不同组</strong><span>同一个 query 交给多个计算组，每组负责一段 KV 历史。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>各算局部统计</strong><span>每组返回局部最大分数、缩放指数和、缩放加权 value 和。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>归并成全局结果</strong><span>找到各段最大值的最大值，把每段统计重缩放，再相除。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>分给不同组</h3><p>query 很少时，按历史维度切分可增加并行工作。分段也增加局部统计和归并成本，因此长度、batch 与硬件决定是否值得。</p></div><div class="step-detail" id="visual-detail-1"><h3>各算局部统计</h3><p>这些统计足以恢复全局归一化，但局部输出的平均值没有包含每段所占的概率质量，不能直接相加或等权平均。</p></div><div class="step-detail" id="visual-detail-2"><h3>归并成全局结果</h3><p>归并与在线 softmax 遵循同一数学关系。实际实现仍处理所有可见历史，主要优化并行度和数据组织，数值差异来自浮点执行顺序。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-flash-decode">
+      <figcaption><h3>把长 KV 历史分给多个线程块，再合并局部 Softmax</h3><p id="schematic-caption">同一个 query 读取三个 KV 片段。每片给出局部输出和归一化统计，归并时按 log-sum-exp 权重合成，不能直接平均局部输出。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "把长 KV 历史分给多个线程块，再合并局部 Softmax", "caption": "同一个 query 读取三个 KV 片段。每片给出局部输出和归一化统计，归并时按 log-sum-exp 权重合成，不能直接平均局部输出。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 615, "nodes": [{"id": "q", "x": 30, "y": 245, "w": 190, "h": 76, "label": "Qₜ [1,d]", "sub": "单个解码 query", "kind": "tensor", "tone": "plain", "detail": "本图中的“Qₜ [1,d]”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。单个解码 query。它的结果或状态供Partial Attention 0、Partial Attention 1、Partial Attention 2继续消费。"}, {"id": "kv0", "x": 310, "y": 55, "w": 210, "h": 76, "label": "KV 分片 0", "sub": "历史 0…T/3", "kind": "store", "tone": "blue", "detail": "本图中的“KV 分片 0”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。历史 0…T/3。它的结果或状态供Partial Attention 0继续消费。"}, {"id": "kv1", "x": 310, "y": 245, "w": 210, "h": 76, "label": "KV 分片 1", "sub": "历史 T/3…2T/3", "kind": "store", "tone": "blue", "detail": "本图中的“KV 分片 1”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。历史 T/3…2T/3。它的结果或状态供Partial Attention 1继续消费。"}, {"id": "kv2", "x": 310, "y": 435, "w": 210, "h": 76, "label": "KV 分片 2", "sub": "历史 2T/3…T", "kind": "store", "tone": "blue", "detail": "本图中的“KV 分片 2”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。历史 2T/3…T。它的结果或状态供Partial Attention 2继续消费。"}, {"id": "p0", "x": 590, "y": 55, "w": 220, "h": 76, "label": "Partial Attention 0", "sub": "o₀、LSE₀", "kind": "op", "tone": "teal", "detail": "本图中的“Partial Attention 0”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。o₀、LSE₀。输入来自Qₜ [1,d]、KV 分片 0。它的结果或状态供LSE 加权归并继续消费。"}, {"id": "p1", "x": 590, "y": 245, "w": 220, "h": 76, "label": "Partial Attention 1", "sub": "o₁、LSE₁", "kind": "op", "tone": "teal", "detail": "本图中的“Partial Attention 1”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。o₁、LSE₁。输入来自Qₜ [1,d]、KV 分片 1。它的结果或状态供LSE 加权归并继续消费。"}, {"id": "p2", "x": 590, "y": 435, "w": 220, "h": 76, "label": "Partial Attention 2", "sub": "o₂、LSE₂", "kind": "op", "tone": "teal", "detail": "本图中的“Partial Attention 2”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。o₂、LSE₂。输入来自Qₜ [1,d]、KV 分片 2。它的结果或状态供LSE 加权归并继续消费。"}, {"id": "merge", "x": 835, "y": 245, "w": 150, "h": 110, "label": "LSE 加权归并", "sub": "Σ exp(LSEᵢ−LSE) oᵢ", "kind": "op", "tone": "amber", "detail": "本图中的“LSE 加权归并”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。Σ exp(LSEᵢ−LSE) oᵢ。输入来自Partial Attention 0、Partial Attention 1、Partial Attention 2。它的结果或状态供Oₜ [1,dv]继续消费。"}, {"id": "out", "x": 835, "y": 500, "w": 150, "h": 76, "label": "Oₜ [1,dv]", "sub": "完整注意力输出", "kind": "output", "tone": "teal", "detail": "本图中的“Oₜ [1,dv]”表示把长 KV 历史分给多个线程块，再合并局部 Softmax中的实际数据对象或计算模块。完整注意力输出。输入来自LSE 加权归并。"}], "edges": [{"to": "p0", "label": "Q", "fromPort": "top", "toPort": "top", "kind": "data", "from": "q", "points": [[125.0, 47], [700.0, 47]]}, {"to": "p1", "label": "Q", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q", "points": [[228, 283.0], [228, 236], [582, 236], [582, 283.0]]}, {"to": "p2", "label": "Q", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "from": "q", "points": [[125.0, 519], [700.0, 519]]}, {"to": "p0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv0"}, {"to": "p1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv1"}, {"to": "p2", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv2"}, {"to": "merge", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "p0"}, {"to": "merge", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "p1"}, {"to": "merge", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "p2"}, {"to": "out", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "merge"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m=\max_i m_i,\qquad o=\frac{\sum_i e^{m_i-m}u_i}{\sum_i e^{m_i-m}\ell_i}">m=\max_i m_i,\qquad o=\frac{\sum_i e^{m_i-m}u_i}{\sum_i e^{m_i-m}\ell_i}</div></div>

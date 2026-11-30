@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>设有效分数为 1001、1000、998。减去最大值 1001，变成 0、−1、−3，指数约为 1、0.368、0.050。相加后除回去，得到约 70.5%、26.0%、3.5%。如果第四个位置被屏蔽，它的概率按本题约定为 0。</p></div>
       <p class="takeaway">数值稳定依赖等价变换与边界约定，浮点计算比较需要使用合理容差。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>分数整体都加一千，为什么概率应该保持不变？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先确定有效位置</strong><span>屏蔽标记决定哪些位置参与归一化，避免把 padding 计入概率。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>共同减去最大值</strong><span>把有效最大分数移到 0，使所有参与指数的数都不大于 0。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>归一化并查边界</strong><span>除以有效权重和。没有有效位置时按明确约定返回全 0。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先确定有效位置</h3><p>Mask 可以理解成候选名单。未在名单上的位置不应参与最大值与指数和。接口要明确布尔值的含义，有的系统 True 表示保留，有的表示屏蔽，接入前必须核对。</p></div><div class="step-detail" id="visual-detail-1"><h3>共同减去最大值</h3><p>exp(0)=1，其他有效权重位于 0 到 1 之间，避免巨大正数指数溢出。平移后的权重与原权重只差共同倍数，归一化时会抵消。</p></div><div class="step-detail" id="visual-detail-2"><h3>归一化并查边界</h3><p>全屏蔽行在数学上没有可归一化的分布。本题提前返回全 0，保留输入长度并避免 −∞ 减 −∞ 产生 NaN。接入注意力内核时应确认调用方约定一致。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="attention">
-              <figcaption><h3>因果注意力可见性</h3></figcaption>
-              <canvas role="img" aria-label="因果注意力可见性" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>选择当前 token 位置 <output>4</output><input type="range" min="1" max="6" step="1" value="4"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="implement-masked-softmax">
+      <figcaption><h3>掩码、最大值平移与概率归一化的实际张量</h3><p id="schematic-caption">图中每个向量都给出 1×4 教学数值。先把被屏蔽项排除在最大值和归一化之外，再减最大值取指数。指数向量同时进入求和与除法，显示归一化所需的两个操作数。全屏蔽分支按本页约定直接返回全零。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "掩码、最大值平移与概率归一化的实际张量", "caption": "图中每个向量都给出 1×4 教学数值。先把被屏蔽项排除在最大值和归一化之外，再减最大值取指数。指数向量同时进入求和与除法，显示归一化所需的两个操作数。全屏蔽分支按本页约定直接返回全零。", "width": 1000, "height": 795, "nodes": [{"id": "logits", "x": 30, "y": 60, "w": 280, "h": 140, "label": "原始 logits", "sub": "1 × 4", "kind": "matrix", "tone": "plain", "detail": "原始 logits 在这个例子中表示 1 × 4。其结果沿图中所标的数据或控制关系到达掩码后的向量。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [[1000, 1001, -1000, 7]]}, {"id": "mask", "x": 370, "y": 60, "w": 260, "h": 140, "label": "有效位置 mask", "sub": "1 × 4", "kind": "matrix", "tone": "amber", "detail": "有效位置 mask 在这个例子中表示 1 × 4。其结果沿图中所标的数据或控制关系到达掩码后的向量、全屏蔽行约定。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [[1, 1, 1, 0]]}, {"id": "masked", "x": 700, "y": 60, "w": 280, "h": 140, "label": "掩码后的向量", "sub": "1 × 4", "kind": "matrix", "tone": "plain", "detail": "掩码后的向量 在这个例子中表示 1 × 4。它接收原始 logits、有效位置 mask的输入或状态。其结果沿图中所标的数据或控制关系到达有效项最大值、减去 m。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [[1000, 1001, -1000, "−∞"]]}, {"id": "max", "x": 700, "y": 285, "w": 190, "h": 74, "label": "有效项最大值", "sub": "m = 1001", "kind": "op", "tone": "plain", "detail": "有效项最大值 在这个例子中表示 m = 1001。它接收掩码后的向量的输入或状态。其结果沿图中所标的数据或控制关系到达减去 m。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "shift", "x": 370, "y": 285, "w": 270, "h": 74, "label": "减去 m", "sub": "[−1, 0, −2001, −∞]", "kind": "op", "tone": "plain", "detail": "减去 m 在这个例子中表示 [−1, 0, −2001, −∞]。它接收有效项最大值、掩码后的向量的输入或状态。其结果沿图中所标的数据或控制关系到达指数向量。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "exp", "x": 30, "y": 285, "w": 280, "h": 74, "label": "指数向量", "sub": "[0.3679, 1, 0, 0]", "kind": "tensor", "tone": "teal", "detail": "指数向量 在这个例子中表示 [0.3679, 1, 0, 0]。它接收减去 m的输入或状态。其结果沿图中所标的数据或控制关系到达有效指数和、逐项除以 Z。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "sum", "x": 30, "y": 470, "w": 280, "h": 74, "label": "有效指数和", "sub": "Z = 1.3679", "kind": "tensor", "tone": "plain", "detail": "有效指数和 在这个例子中表示 Z = 1.3679。它接收指数向量的输入或状态。其结果沿图中所标的数据或控制关系到达逐项除以 Z。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "divide", "x": 370, "y": 470, "w": 270, "h": 74, "label": "逐项除以 Z", "sub": "exp(x − m) / Z", "kind": "op", "tone": "plain", "detail": "逐项除以 Z 在这个例子中表示 exp(x − m) / Z。它接收指数向量、有效指数和的输入或状态。其结果沿图中所标的数据或控制关系到达输出概率。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "prob", "x": 700, "y": 465, "w": 280, "h": 140, "label": "输出概率", "sub": "1 × 4", "kind": "matrix", "tone": "teal", "detail": "输出概率 在这个例子中表示 1 × 4。它接收逐项除以 Z的输入或状态。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [[0.2689, 0.7311, 0, 0]]}, {"id": "zero", "x": 370, "y": 660, "w": 270, "h": 74, "label": "全屏蔽行约定", "sub": "[0, 0, 0, 0]", "kind": "output", "tone": "plain", "detail": "全屏蔽行约定 在这个例子中表示 [0, 0, 0, 0]。它接收有效位置 mask的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "logits", "to": "masked", "fromPort": "top", "toPort": "top", "kind": "data", "label": "保留有效项", "points": [[170, 25], [840, 25]]}, {"from": "mask", "to": "masked", "fromPort": "right", "toPort": "left", "kind": "data", "label": "mask"}, {"from": "masked", "to": "max", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "max over valid"}, {"from": "max", "to": "shift", "fromPort": "left", "toPort": "right", "kind": "data", "label": "平移量"}, {"from": "masked", "to": "shift", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "有效 logits", "points": [[990, 130], [990, 420], [505, 420]]}, {"from": "shift", "to": "exp", "fromPort": "left", "toPort": "right", "kind": "data", "label": "取指数"}, {"from": "exp", "to": "sum", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "求和"}, {"from": "exp", "to": "divide", "fromPort": "right", "toPort": "top", "kind": "data", "label": "分子", "points": [[340, 322], [340, 420], [505, 420]]}, {"from": "sum", "to": "divide", "fromPort": "right", "toPort": "left", "kind": "data", "label": "分母"}, {"from": "divide", "to": "prob", "fromPort": "right", "toPort": "left", "kind": "data", "label": "归一化"}, {"from": "mask", "to": "zero", "fromPort": "left", "toPort": "left", "kind": "control", "label": "若全部为 0", "points": [[335, 130], [335, 697]]}], "groups": [], "notes": []}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>稳定概率计算</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m=\max_{j\in V}x_j,\qquad p_i=\begin{cases}\frac{e^{x_i-m}}{\sum_{j\in V}e^{x_j-m}},&amp;i\in V\\0,&amp;i\notin V\end{cases}">m=\max_{j\in V}x_j,\qquad p_i=\begin{cases}\frac{e^{x_i-m}}{\sum_{j\in V}e^{x_j-m}},&amp;i\in V\\0,&amp;i\notin V\end{cases}</div></div>
           <dl class="symbol-list"><div><dt>V</dt><dd>保留位置的集合</dd></div><div><dt>x_i</dt><dd>第 i 个位置的输入分数</dd></div><div><dt>m</dt><dd>有效位置中的最大分数</dd></div><div><dt>p_i</dt><dd>归一化概率</dd></div></dl><p>只在有效候选中计算最大值和分母。指数共同除去 exp(m)，所以概率不变。若有效集合为空，本题单独返回全 0。本公式假设未屏蔽的输入是有限数值。</p></section></section>

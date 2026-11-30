@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>假设有 4 个应用、8 个外部系统。两两专门适配会形成 32 条连接。理想的统一接口让应用侧做 4 个客户端集成，系统侧做 8 个服务端适配，共 12 份基础工作。真实成本还取决于每个工具的具体能力。</p></div>
       <p class="takeaway">统一协议减少重复连接逻辑，工具质量、权限与版本兼容仍需要单独设计。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>给工具和数据接入统一接口的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>宿主建立边界</strong><span>Host 管理应用与用户会话，为服务连接创建 Client。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>连接并协商</strong><span>Client 与 Server 建立会话，协商协议版本与能力。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>发现与调用</strong><span>按需要列出工具或资源，执行后把结果用于任务。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>宿主建立边界</h3><p>按 2025-06-18 规范，一个宿主可以管理多个客户端实例。宿主负责上下文组织与访问边界，服务端不应因接入协议而获得整段会话的无限可见性。</p></div><div class="step-detail" id="visual-detail-1"><h3>连接并协商</h3><p>协议提供 JSON-RPC 消息与生命周期。客户端需要按服务声明的能力使用工具、资源等功能，不能假设所有服务都支持同样的接口。</p></div><div class="step-detail" id="visual-detail-2"><h3>发现与调用</h3><p>统一接口解决的是通信契约。工具实际会做什么、是否可信和当前用户有没有权限，仍由宿主与服务共同落实。工具描述与结果应视为可验证的数据。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-mcp">
+      <figcaption><h3>MCP Host 内的独立 Client 与各自 Server 会话</h3><p id="schematic-caption">依据 MCP 2025-06-18 架构。Host 管理模型与上下文，并为两个 Server 分别维护独立 Client。每个 Client 与对应 Server 建立会话，工具和资源由 Server 暴露。虚线表示 Host 的权限约束，服务器间没有默认共享完整会话。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "MCP Host 内的独立 Client 与各自 Server 会话", "caption": "依据 MCP 2025-06-18 架构。Host 管理模型与上下文，并为两个 Server 分别维护独立 Client。每个 Client 与对应 Server 建立会话，工具和资源由 Server 暴露。虚线表示 Host 的权限约束，服务器间没有默认共享完整会话。", "width": 1000, "height": 725, "nodes": [{"id": "llm", "x": 80, "y": 120, "w": 240, "h": 74, "label": "模型与上下文", "sub": "Host 持有完整对话", "kind": "op", "tone": "teal", "detail": "模型与上下文 在这个例子中表示 Host 持有完整对话。其结果沿图中所标的数据或控制关系到达MCP Client A、MCP Client B。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "permission", "x": 80, "y": 360, "w": 240, "h": 100, "label": "连接与权限管理", "sub": "授权 / 生命周期", "kind": "decision", "tone": "plain", "detail": "连接与权限管理 在这个例子中表示 授权 / 生命周期。其结果沿图中所标的数据或控制关系到达MCP Client A、MCP Client B。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "c1", "x": 430, "y": 120, "w": 190, "h": 74, "label": "MCP Client A", "sub": "session A", "kind": "op", "tone": "plain", "detail": "MCP Client A 在这个例子中表示 session A。它接收模型与上下文、连接与权限管理、MCP Server A的输入或状态。其结果沿图中所标的数据或控制关系到达MCP Server A。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "c2", "x": 430, "y": 360, "w": 190, "h": 74, "label": "MCP Client B", "sub": "session B", "kind": "op", "tone": "plain", "detail": "MCP Client B 在这个例子中表示 session B。它接收模型与上下文、连接与权限管理、MCP Server B的输入或状态。其结果沿图中所标的数据或控制关系到达MCP Server B。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "s1", "x": 745, "y": 120, "w": 190, "h": 74, "label": "MCP Server A", "sub": "tools / resources", "kind": "store", "tone": "plain", "detail": "MCP Server A 在这个例子中表示 tools / resources。它接收MCP Client A的输入或状态。其结果沿图中所标的数据或控制关系到达数据库能力、MCP Client A。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "s2", "x": 745, "y": 360, "w": 190, "h": 74, "label": "MCP Server B", "sub": "tools / resources", "kind": "store", "tone": "plain", "detail": "MCP Server B 在这个例子中表示 tools / resources。它接收MCP Client B的输入或状态。其结果沿图中所标的数据或控制关系到达文件能力、MCP Client B。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "db", "x": 745, "y": 550, "w": 190, "h": 74, "label": "数据库能力", "sub": "只接收所需参数", "kind": "store", "tone": "plain", "detail": "数据库能力 在这个例子中表示 只接收所需参数。它接收MCP Server A的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "files", "x": 430, "y": 550, "w": 190, "h": 74, "label": "文件能力", "sub": "按资源 URI 读取", "kind": "store", "tone": "plain", "detail": "文件能力 在这个例子中表示 按资源 URI 读取。它接收MCP Server B的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}], "edges": [{"from": "llm", "to": "c1", "fromPort": "right", "toPort": "left", "kind": "data", "label": "上下文所需调用"}, {"from": "llm", "to": "c2", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "另一独立能力", "points": [[200, 280], [375, 280], [375, 397]]}, {"from": "c1", "to": "s1", "fromPort": "right", "toPort": "left", "kind": "data", "label": "JSON-RPC · session A"}, {"from": "c2", "to": "s2", "fromPort": "right", "toPort": "left", "kind": "data", "label": "JSON-RPC · session B"}, {"from": "permission", "to": "c1", "fromPort": "right", "toPort": "left", "kind": "control", "label": "连接许可", "points": [[375, 410], [375, 157]]}, {"from": "permission", "to": "c2", "fromPort": "right", "toPort": "left", "kind": "data", "label": "连接许可"}, {"from": "s1", "to": "db", "fromPort": "right", "toPort": "right", "kind": "data", "label": "后端操作", "points": [[975, 157], [975, 587]]}, {"from": "s2", "to": "files", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "资源访问", "points": [[840, 490], [675, 490], [675, 587]]}, {"from": "s1", "to": "c1", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "工具 / 资源返回", "points": [[840, 245], [525, 245]], "labelX": 675, "labelY": 239}, {"from": "s2", "to": "c2", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "独立会话返回", "points": [[840, 475], [525, 475]], "labelX": 675, "labelY": 469}], "groups": [{"x": 45, "y": 60, "w": 630, "h": 430, "label": "MCP Host 进程 / 连接隔离"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="E_{\mathrm{pair}}=A S,\qquad E_{\mathrm{shared}}=A+S">E_{\mathrm{pair}}=A S,\qquad E_{\mathrm{shared}}=A+S</div></div>

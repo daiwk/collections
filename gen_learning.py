@@ -3,6 +3,8 @@
 
 Edit the lesson JSON under learning/llm-interview/_source, then rerun
 python3 gen_learning.py. The generated HTML uses local assets in _assets.
+Schematic geometry lives in _source/diagrams.json. route_schematics.py
+compiles orthogonal connections that avoid node interiors.
 """
 
 import html
@@ -12,6 +14,8 @@ import re
 from itertools import chain
 from pathlib import Path
 from urllib.parse import quote, urlsplit
+
+from route_schematics import prepare_routes
 
 REPO = Path(__file__).resolve().parent
 LEARNING = REPO / "learning"
@@ -81,6 +85,18 @@ def load_tracks():
                 lesson["path"] = INTERVIEW / track_id / section_id / (lesson_id + ".html")
                 all_lessons[lesson_id] = lesson
         tracks.append(track)
+    diagrams_path = INTERVIEW / "_source" / "diagrams.json"
+    diagrams = json.loads(diagrams_path.read_text(encoding="utf-8"))
+    if set(diagrams) != set(all_lessons):
+        missing = sorted(set(all_lessons) - set(diagrams))
+        unexpected = sorted(set(diagrams) - set(all_lessons))
+        raise ValueError(f"Schematic coverage mismatch: missing={missing}, unexpected={unexpected}")
+    for key, lesson in all_lessons.items():
+        validate_schematic(diagrams[key], key)
+        try:
+            lesson["schematic"] = prepare_routes(diagrams[key])
+        except ValueError as error:
+            raise ValueError(f"{key}: {error}") from error
     for lesson in all_lessons.values():
         for related in lesson.get("related", []):
             if related == lesson["id"] or (related not in all_lessons and related not in LEGACY):
@@ -139,7 +155,7 @@ def document(page, title, description, body, script=None):
     style = relative_url(page, asset_dir / "learning.css")
     scripts = [script] if script else []
     if script == "lab.js":
-        scripts = ["katex/katex.min.js", "lesson.js", "sketch.js", "lab.js"]
+        scripts = ["katex/katex.min.js", "lesson.js", "schematic.js", "state-matrix.js", "lab.js"]
     script_tag = "\n  ".join(f'<script defer src="{relative_url(page, asset_dir / name)}"></script>' for name in scripts)
     math_style = f'<link rel="stylesheet" href="{relative_url(page, asset_dir / "katex/katex.min.css")}">' if script == "lab.js" else ""
     home = relative_url(page, INTERVIEW / "index.html")
@@ -271,41 +287,78 @@ def render_quiz(questions):
     return "".join(items)
 
 
-SKETCHES = {
-    "attention": (("causal-attention", "implement-masked-softmax"), "因果注意力可见性", "选择当前 token 位置", 1, 6, 1, 4),
-    "heads": (("gqa-mqa", "serving-kv-cache"), "查询头怎样共享 KV 头", "KV 头数量", 0, 3, 1, 2),
-    "lora": (("lora",), "两个小矩阵怎样组成权重增量", "低秩维度 r", 1, 4, 1, 2),
-    "moe": (("moe-routing", "expert-parallel-routing"), "一个 token 经过哪些专家", "本轮选择的专家数", 1, 4, 1, 2),
-    "pages": (("serving-paged-attention", "serving-kv-preemption"), "逻辑序列与物理显存块", "当前保存的 token 数", 1, 12, 1, 7),
-}
+def validate_schematic(graph, lesson_id):
+    def require(condition, message):
+        if not condition:
+            raise ValueError(f"{lesson_id}: {message}")
+
+    require(graph["width"] > 0 and graph["height"] > 0, "invalid schematic bounds")
+    require(graph["title"] and graph["caption"], "missing schematic explanation")
+    require(len(graph["nodes"]) >= 5 and len(graph["edges"]) >= 1, "incomplete schematic")
+    kinds = {"tensor", "matrix", "op", "param", "store", "decision", "output", "label", "metric"}
+    ids = set()
+    for node in graph["nodes"]:
+        require(node["id"] not in ids, "duplicate schematic node")
+        ids.add(node["id"])
+        require(node.get("kind", "op") in kinds, "unknown schematic node kind")
+        require(node["label"] and node["detail"], "missing node label or detail")
+        require(node["w"] > 0 and node["h"] > 0 and node["x"] >= 0 and node["y"] >= 0, "invalid node geometry")
+        require(node["x"] + node["w"] <= graph["width"] and node["y"] + node["h"] <= graph["height"], "schematic node outside view")
+        if node.get("values"):
+            values = node["values"]
+            require(all(len(row) == len(values[0]) for row in values), "uneven matrix rows")
+    for edge in graph["edges"]:
+        require(edge["from"] in ids and edge["to"] in ids, "schematic edge references unknown node")
+        for field in ("fromPort", "toPort"):
+            require(edge.get(field, "bottom") in {"top", "bottom", "left", "right"}, "invalid schematic port")
+        for field in ("fromOffset", "toOffset"):
+            require(0 <= edge.get(field, .5) <= 1, "invalid port offset")
 
 
-def render_sketch(lesson):
-    for kind, (ids, title, label, low, high, step, value) in SKETCHES.items():
-        if lesson["id"] in ids:
-            return f'''<figure class="concept-sketch" data-sketch="{kind}">
-              <figcaption><h3>{e(title)}</h3></figcaption>
-              <canvas role="img" aria-label="{e(title)}" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>{e(label)} <output>{value}</output><input type="range" min="{low}" max="{high}" step="{step}" value="{value}"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure>'''
-    return ""
-
-
-def render_visual(visual):
-    steps, details = [], []
-    for i, step in enumerate(visual["steps"]):
-        steps.append(f'''<li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="{i}" aria-expanded="true" aria-controls="visual-detail-{i}">
-            <span class="step-index">{i + 1}</span><strong>{e(step["title"])}</strong><span>{e(step["body"])}</span>
-          </button></li>''')
-        details.append(f'<div class="step-detail" id="visual-detail-{i}"><h3>{e(step["title"])}</h3><p>{e(step["detail"])}</p></div>')
-    loop = f'<p class="cycle-return">↩ {e(visual.get("loopLabel", "将观察结果带入下一轮"))}</p>' if visual["kind"] == "cycle" else ""
-    return f'''<figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>{e(visual["title"])}</h3><p>{e(visual["caption"])}</p></figcaption>
-      <ol class="diagram diagram-{visual["kind"]}" style="--step-count:{len(visual["steps"])}">{"".join(steps)}</ol>{loop}
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation">{"".join(details)}</div>
+def render_schematic(lesson):
+    graph = lesson["schematic"]
+    data = json.dumps(graph, ensure_ascii=False).replace("</", "<\\/")
+    sources = " · ".join(f'<a href="{e(url)}" target="_blank" rel="noopener noreferrer">{e(title)}</a>' for title, url in graph.get("sources", []))
+    provenance = f'<p class="schematic-sources">{sources}</p>' if sources else ""
+    return f'''<figure class="mechanism-figure" data-schematic data-lesson-id="{e(lesson["id"])}">
+      <figcaption><h3>{e(graph["title"])}</h3><p id="schematic-caption">{e(graph["caption"])}</p>{provenance}</figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{data}</script>
     </figure>'''
+
+
+def render_state_matrix(lesson):
+    if lesson["id"] not in {"gated-delta-net", "linear-attention"}:
+        return ""
+    gated = lesson["id"] == "gated-delta-net"
+    selected_linear = "" if gated else " selected"
+    selected_gated = " selected" if gated else ""
+    return f'''<section class="state-laboratory" data-state-matrix>
+      <h3>逐个 token 观察矩阵怎么变</h3>
+      <p>用 4 维 key 和 value 查看每一步的数值。每步以当前 key 作为 query，读取刚写入的方向。统一用 M 表示 value × key 方向的状态矩阵。线性累加版本同时维护归一化向量，其矩阵方向对应本页公式中状态的转置。</p>
+      <form class="state-parameters">
+        <label>写入规则<select name="rule"><option value="linear"{selected_linear}>线性累加写入</option><option value="delta">Delta 残差改写</option><option value="gated-delta"{selected_gated}>Gated Delta · 衰减与改写</option></select></label>
+        <label>key 的关系<select name="keys"><option value="overlap">相似 key · 会相互影响</option><option value="orthogonal">正交 key · 方向独立</option></select></label>
+        <label for="state-alpha">α 旧状态保留 <output for="state-alpha">0.85</output><input id="state-alpha" name="alpha" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+        <label for="state-beta">β 本次改写 <output for="state-beta">1.00</output><input id="state-beta" name="beta" type="range" min="0" max="1" step="0.01" value="1"></label>
+      </form>
+      <div class="state-tokens" data-tokens></div>
+      <div class="state-actions"><button type="button" data-state-next>下一个 token</button><button type="button" data-state-prev>上一个 token</button><button type="button" data-state-reset>重置序列</button></div>
+      <div class="state-matrices" data-matrices></div>
+      <p class="matrix-legend">行对应 value 维度，列对应 key 维度。青色为正，琥珀色为负，颜色越深表示绝对值越大。</p>
+      <div class="state-vectors" data-vectors></div>
+      <p data-state-status class="state-status" role="status"></p>
+      <p class="muted">参数变动会重放已读前缀。数据固定，key 已归一化，便于比较正交与相似方向。数值展示保留两位小数，内部以双精度计算。</p>
+    </section>'''
+
 
 
 def render_math(blocks):
@@ -362,7 +415,7 @@ def render_lesson(track, section, lesson, previous, following, lessons):
       <div class="everyday-example"><p>{e(intuition["example"])}</p></div>
       <p class="takeaway">{e(intuition["takeaway"])}</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2>{render_visual(lesson["visual"])}{render_sketch(lesson)}</section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2>{render_schematic(lesson)}{render_state_matrix(lesson)}</section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2>{render_math(lesson["math"])}</section>
     <section class="reading-block worked-example"><h2>{e(worked["title"])}</h2><ol>{example_steps}</ol><p class="worked-conclusion">{e(worked["conclusion"])}</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">

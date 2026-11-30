@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一份激活有 4096 个 token、每 token 4096 个 BF16 数，总量 32 MiB。若在 4 卡 TP 组中按 token 分片，这个区域每卡只需 8 MiB。后续矩阵计算前，仍需按布局要求收集。</p></div>
       <p class="takeaway">序列并行在张量并行组内分摊部分逐 token 区域的激活，节省重复存储。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>激活如何在两种布局间往返</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>按 token 分片</strong><span>四张卡各保留四分之一 token，每个 token 的完整 hidden 仍在本卡。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>进入 TP 区域</strong><span>通过 AllGather 恢复该计算所需的 token 布局，再运行列切与行切线性层。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>归约并分回</strong><span>用 ReduceScatter 汇总部分和，同时把结果按 token 分给不同卡。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>按 token 分片</h3><p>归一化依赖同一 token 的通道统计，所以保留完整 hidden 就能在本地完成。这里节省的是这些逐 token 区域的重复激活。</p></div><div class="step-detail" id="visual-detail-1"><h3>进入 TP 区域</h3><p>具体实现可进一步重叠通信与计算。理解时先画清每张卡拥有的张量形状，别把 token 分片和 hidden 分片混成同一件事。</p></div><div class="step-detail" id="visual-detail-2"><h3>归约并分回</h3><p>这一操作把“求和”和“分片”放在一起，输出又适合本地的归一化等算子。全模型激活并不会因此全部严格除以 TP 数。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="sequence-parallel-activations">
+      <figcaption><h3>沿 token 轴切激活，逐 token 层在本地执行</h3><p id="schematic-caption">例子 S=8、H=4、TP=2。LayerNorm/Dropout 等逐 token 操作可在局部序列上运行，进入需要完整序列的张量并行层前调整布局。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "沿 token 轴切激活，逐 token 层在本地执行", "caption": "例子 S=8、H=4、TP=2。LayerNorm/Dropout 等逐 token 操作可在局部序列上运行，进入需要完整序列的张量并行层前调整布局。", "width": 1000, "height": 665, "nodes": [{"id": "full", "x": 25, "y": 210, "w": 180, "h": 155, "label": "X [8,4]", "sub": "8 个 token 的激活", "kind": "matrix", "tone": "blue", "detail": "本图中的“X [8,4]”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。8 个 token 的激活。它的结果或状态供按序列分片继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]}, {"id": "split", "x": 270, "y": 245, "w": 210, "h": 76, "label": "按序列分片", "sub": "s₀:0…3，s₁:4…7", "kind": "op", "tone": "amber", "detail": "本图中的“按序列分片”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。s₀:0…3，s₁:4…7。输入来自X [8,4]。它的结果或状态供rank 0 · X₀ [4,4]、rank 1 · X₁ [4,4]继续消费。"}, {"id": "r0", "x": 560, "y": 65, "w": 210, "h": 135, "label": "rank 0 · X₀ [4,4]", "sub": "前 4 个 token", "kind": "matrix", "tone": "teal", "detail": "本图中的“rank 0 · X₀ [4,4]”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。前 4 个 token。输入来自按序列分片。它的结果或状态供Local LN / Dropout继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 2, 3, 4], [5, 6, 7, 8]]}, {"id": "r1", "x": 560, "y": 360, "w": 210, "h": 135, "label": "rank 1 · X₁ [4,4]", "sub": "后 4 个 token", "kind": "matrix", "tone": "teal", "detail": "本图中的“rank 1 · X₁ [4,4]”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。后 4 个 token。输入来自按序列分片。它的结果或状态供Local LN / Dropout继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[9, 10, 11, 12], [13, 14, 15, 16]]}, {"id": "ln0", "x": 810, "y": 85, "w": 165, "h": 76, "label": "Local LN / Dropout", "sub": "局部 token 内计算", "kind": "op", "tone": "teal", "detail": "本图中的“Local LN / Dropout”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。局部 token 内计算。输入来自rank 0 · X₀ [4,4]。它的结果或状态供AllGather / 布局转换继续消费。"}, {"id": "ln1", "x": 810, "y": 380, "w": 165, "h": 76, "label": "Local LN / Dropout", "sub": "局部 token 内计算", "kind": "op", "tone": "teal", "detail": "本图中的“Local LN / Dropout”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。局部 token 内计算。输入来自rank 1 · X₁ [4,4]。它的结果或状态供AllGather / 布局转换继续消费。"}, {"id": "ag", "x": 560, "y": 540, "w": 260, "h": 76, "label": "AllGather / 布局转换", "sub": "对接 TP 矩阵层", "kind": "output", "tone": "amber", "detail": "本图中的“AllGather / 布局转换”表示沿 token 轴切激活，逐 token 层在本地执行中的实际数据对象或计算模块。对接 TP 矩阵层。输入来自Local LN / Dropout、Local LN / Dropout。"}], "edges": [{"to": "split", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "full"}, {"to": "r0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "split"}, {"to": "r1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "split"}, {"to": "ln0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r0"}, {"to": "ln1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r1"}, {"to": "ag", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "ln0", "points": [[892.5, 169], [801, 169], [801, 531], [828, 531], [828, 578.0]]}, {"to": "ag", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "ln1"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="A=S H b,\qquad A_{\mathrm{local}}\approx\frac{A}{P}">A=S H b,\qquad A_{\mathrm{local}}\approx\frac{A}{P}</div></div>

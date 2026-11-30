@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>7B 模型用 BF16 保存权重约 14 GB。若梯度也是 BF16，另需 14 GB，FP32 主权重与两个 Adam 矩再需约 84 GB，未计激活便有约 112 GB。不同优化器和分片配置会改变这笔账。</p></div>
       <p class="takeaway">训练显存需要逐项核算权重、梯度、优化器、激活与执行时临时峰值。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>显存账本随训练步骤变化</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>常驻账本</strong><span>先列权重、梯度、主权重与优化器历史统计，按真实精度逐项计量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>执行中增量</strong><span>前向保存激活，反向使用并释放。参数预取与通信也会临时占空间。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>峰值验算</strong><span>把同一时刻仍存活的张量加起来，再留出分配器和运行库余量。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>常驻账本</h3><p>典型混合精度 Adam 配置可达到每参数约 16 字节，但这不是通用常数。是否保留 FP32 主权重、梯度精度与优化器实现都应确认。</p></div><div class="step-detail" id="visual-detail-1"><h3>执行中增量</h3><p>激活通常随 token 数和层数增长。长序列注意力、重计算策略与并行布局可能改变峰值所在时刻，需要按执行阶段观察。</p></div><div class="step-detail" id="visual-detail-2"><h3>峰值验算</h3><p>首次优化器更新可能才创建历史统计，前几步成功不代表长期安全。使用峰值跟踪和内存快照找出同时存活的对象。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-memory-budget">
+      <figcaption><h3>显存里同时存了哪些训练对象</h3><p id="schematic-caption">以 BF16 参数、BF16 梯度、FP32 主权重与 Adam 状态为示意。分片会改变各项常驻大小，激活与临时区还取决于运行时。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "显存里同时存了哪些训练对象", "caption": "以 BF16 参数、BF16 梯度、FP32 主权重与 Adam 状态为示意。分片会改变各项常驻大小，激活与临时区还取决于运行时。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 570, "nodes": [{"id": "param", "x": 65, "y": 90, "w": 240, "h": 76, "label": "模型参数 W", "sub": "N × 2 B", "kind": "store", "tone": "blue", "detail": "本图中的“模型参数 W”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。N × 2 B。它的结果或状态供峰值总占用继续消费。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}, {"id": "grad", "x": 65, "y": 245, "w": 240, "h": 76, "label": "梯度 g", "sub": "N × 2 B", "kind": "store", "tone": "blue", "detail": "本图中的“梯度 g”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。N × 2 B。它的结果或状态供峰值总占用继续消费。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}, {"id": "master", "x": 65, "y": 400, "w": 240, "h": 76, "label": "FP32 主权重", "sub": "N × 4 B", "kind": "store", "tone": "blue", "detail": "本图中的“FP32 主权重”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。N × 4 B。它的结果或状态供峰值总占用继续消费。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}, {"id": "mom", "x": 385, "y": 90, "w": 240, "h": 76, "label": "Adam m、v", "sub": "N × 8 B", "kind": "store", "tone": "amber", "detail": "本图中的“Adam m、v”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。N × 8 B。它的结果或状态供峰值总占用继续消费。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}, {"id": "act", "x": 385, "y": 245, "w": 240, "h": 76, "label": "激活与保存张量", "sub": "随 batch、序列与重算变化", "kind": "store", "tone": "teal", "detail": "本图中的“激活与保存张量”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。随 batch、序列与重算变化。它的结果或状态供峰值总占用继续消费。"}, {"id": "temp", "x": 385, "y": 400, "w": 240, "h": 76, "label": "临时与通信缓冲", "sub": "AllGather、GEMM、allocator", "kind": "store", "tone": "amber", "detail": "本图中的“临时与通信缓冲”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。AllGather、GEMM、allocator。它的结果或状态供峰值总占用继续消费。"}, {"id": "total", "x": 725, "y": 245, "w": 240, "h": 76, "label": "峰值总占用", "sub": "持久状态 + 活跃张量 + 余量", "kind": "op", "tone": "amber", "detail": "本图中的“峰值总占用”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。持久状态 + 活跃张量 + 余量。输入来自模型参数 W、梯度 g、FP32 主权重。它的结果或状态供GPU 容量上限继续消费。"}, {"id": "gpu", "x": 725, "y": 430, "w": 240, "h": 76, "label": "GPU 容量上限", "sub": "超限触发 OOM", "kind": "output", "tone": "red", "detail": "本图中的“GPU 容量上限”表示显存里同时存了哪些训练对象中的实际数据对象或计算模块。超限触发 OOM。输入来自峰值总占用。图中箭头与缓存位置对应本页给定的数值条件，比较配置时须同时核对形状、精度和运行时资源。"}], "edges": [{"to": "total", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "param", "points": [[313, 128.0], [313, 236], [717, 236], [717, 283.0]]}, {"to": "total", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "grad", "points": [[313, 283.0], [313, 236], [717, 236], [717, 283.0]]}, {"to": "total", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "master", "points": [[313, 438.0], [313, 330], [717, 330], [717, 283.0]]}, {"to": "total", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "mom"}, {"to": "total", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "act"}, {"to": "total", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "temp"}, {"to": "gpu", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "total"}], "groups": [{"x": 35, "y": 35, "w": 620, "h": 465, "label": "在同一时刻仍存活的对象才构成峰值"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M_{\mathrm{peak}}\approx M_w+M_g+M_o+M_a+M_{\mathrm{temporary}}">M_{\mathrm{peak}}\approx M_w+M_g+M_o+M_a+M_{\mathrm{temporary}}</div></div>

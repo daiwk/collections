@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一个 12 层网络，若每 3 层留一个断点，长期保留约 4 份边界输入。反向处理某段时再临时重建 3 层中间结果。与保留全部 12 层相比省空间，但多执行了一些前向计算。</p></div>
       <p class="takeaway">激活重计算保存断点并在反向回放局部前向，以额外计算换取显存空间。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>保存断点，反向再补草稿</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>前向留边界</strong><span>每段只保留重跑所需的输入与必要状态，释放部分内部中间张量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>反向前回放</strong><span>梯度到达这一段时，用边界输入重做前向，恢复局部中间量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>用完立即释放</strong><span>根据重建结果求梯度，随反向推进释放这一段，再处理上一段。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>前向留边界</h3><p>保存得越少，长期激活越小。仍要确定随机数、可变状态和有副作用的算子如何恢复，否则重跑的计算可能与原前向不一致。</p></div><div class="step-detail" id="visual-detail-1"><h3>反向前回放</h3><p>回放发生在反向关键路径上，会增加计算。若原训练带宽或显存受限，节省空间支持更大微批，也可能抵消部分额外计算代价。</p></div><div class="step-detail" id="visual-detail-2"><h3>用完立即释放</h3><p>峰值由边界保存量和局部回放同时存活的张量决定。均匀分段只是起点，实际可按算子大小和重算成本做选择。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="activation-recompute">
+      <figcaption><h3>保存段边界，反向时重新生成内部激活</h3><p id="schematic-caption">示例把连续层组成一个 checkpoint 段。a₀ 与 a₃ 是段边界，a₁/a₂ 在首次前向后释放，在反向需要时重算。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "保存段边界，反向时重新生成内部激活", "caption": "示例把连续层组成一个 checkpoint 段。a₀ 与 a₃ 是段边界，a₁/a₂ 在首次前向后释放，在反向需要时重算。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 565, "nodes": [{"id": "a0", "x": 40, "y": 90, "w": 170, "h": 76, "label": "保存 a₀", "sub": "段输入 [B,S,H]", "kind": "store", "tone": "teal", "detail": "本图中的“保存 a₀”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。段输入 [B,S,H]。它的结果或状态供Layer 1、重放段前向继续消费。"}, {"id": "l1", "x": 280, "y": 90, "w": 170, "h": 76, "label": "Layer 1", "sub": "前向得到 a₁", "kind": "op", "tone": "blue", "detail": "本图中的“Layer 1”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。前向得到 a₁。输入来自保存 a₀。它的结果或状态供Layer 2、a₁、a₂ 已释放继续消费。"}, {"id": "l2", "x": 520, "y": 90, "w": 170, "h": 76, "label": "Layer 2", "sub": "前向得到 a₂", "kind": "op", "tone": "blue", "detail": "本图中的“Layer 2”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。前向得到 a₂。输入来自Layer 1。它的结果或状态供保存 a₃、a₁、a₂ 已释放继续消费。"}, {"id": "a3", "x": 760, "y": 90, "w": 170, "h": 76, "label": "保存 a₃", "sub": "段输出 [B,S,H]", "kind": "store", "tone": "teal", "detail": "本图中的“保存 a₃”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。段输出 [B,S,H]。输入来自Layer 2。它的结果或状态供Backward Layer 2继续消费。"}, {"id": "freed", "x": 400, "y": 265, "w": 230, "h": 76, "label": "a₁、a₂ 已释放", "sub": "不长期占用显存", "kind": "tensor", "tone": "red", "detail": "本图中的“a₁、a₂ 已释放”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。不长期占用显存。输入来自Layer 1、Layer 2。"}, {"id": "replay", "x": 40, "y": 435, "w": 210, "h": 76, "label": "重放段前向", "sub": "从 a₀ 重算 a₁、a₂", "kind": "op", "tone": "amber", "detail": "本图中的“重放段前向”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。从 a₀ 重算 a₁、a₂。输入来自保存 a₀。它的结果或状态供Backward Layer 2继续消费。"}, {"id": "back2", "x": 345, "y": 435, "w": 210, "h": 76, "label": "Backward Layer 2", "sub": "消费重算的 a₂", "kind": "op", "tone": "blue", "detail": "本图中的“Backward Layer 2”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。消费重算的 a₂。输入来自重放段前向、保存 a₃。它的结果或状态供Backward Layer 1继续消费。"}, {"id": "back1", "x": 650, "y": 435, "w": 210, "h": 76, "label": "Backward Layer 1", "sub": "消费重算的 a₁", "kind": "op", "tone": "blue", "detail": "本图中的“Backward Layer 1”表示保存段边界，反向时重新生成内部激活中的实际数据对象或计算模块。消费重算的 a₁。输入来自Backward Layer 2。"}], "edges": [{"to": "l1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a0"}, {"to": "l2", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "l1"}, {"to": "a3", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "l2"}, {"to": "freed", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "l1"}, {"to": "freed", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "l2"}, {"to": "replay", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "return", "from": "a0"}, {"to": "back2", "label": "重算激活", "fromPort": "right", "toPort": "left", "kind": "data", "from": "replay"}, {"to": "back1", "label": "梯度", "fromPort": "right", "toPort": "left", "kind": "gradient", "from": "back2"}, {"to": "back2", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "gradient", "from": "a3", "points": [[845.0, 427], [450.0, 427]]}], "groups": [{"x": 255, "y": 35, "w": 500, "h": 160, "label": "checkpoint 内部 · 首次前向不保留内部激活"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M(k)\approx\frac{L}{k}B+(k-1)B+kA">M(k)\approx\frac{L}{k}B+(k-1)B+kA</div></div>

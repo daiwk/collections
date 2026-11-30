@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>一块能放 16 个 token。长度 17 的请求要两块，最后空 15 个位置。若按最大长度 4096 一次预留，浪费会大得多。多个请求也能引用相同完整前缀块，修改共享尾块时则要保护其他读者。</p></div>
       <p class="takeaway">块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>逻辑历史怎样找到物理 KV 块</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>按块编号</strong><span>请求把 token 0 到 15 记为逻辑块 0，16 到 31 记为逻辑块 1。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>查块表</strong><span>块表可以把逻辑块 0 映射到物理块 7，把逻辑块 1 映射到物理块 2。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>增量借还</strong><span>生成到新块时再申请，结束或取消后归还无引用块。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>按块编号</h3><p>逻辑编号描述文本顺序，与实际显存位置无关。分块大小决定尾部最坏会留下多少无效位置，也影响块表与内核访问开销。</p></div><div class="step-detail" id="visual-detail-1"><h3>查块表</h3><p>注意力 kernel 按映射读到正确 KV，物理块无需相邻。表项、布局和访存间接寻址都需要实现支持，不能只更换分配器。</p></div><div class="step-detail" id="visual-detail-2"><h3>增量借还</h3><p>共享前缀块通常带引用计数。若要改写已共享内容，需先复制或采用正确写时策略，避免一条请求破坏另一条历史。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="pages">
-              <figcaption><h3>逻辑序列与物理显存块</h3></figcaption>
-              <canvas role="img" aria-label="逻辑序列与物理显存块" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>当前保存的 token 数 <output>7</output><input type="range" min="1" max="12" step="1" value="7"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-paged-attention">
+      <figcaption><h3>逻辑 KV 块通过 Block Table 映射到物理显存块</h3><p id="schematic-caption">请求 A 的三个逻辑块可放在不连续的物理块中。Block Table 保存编号映射，Attention 内核按映射读取；每块只画四个示意 token 槽。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "逻辑 KV 块通过 Block Table 映射到物理显存块", "caption": "请求 A 的三个逻辑块可放在不连续的物理块中。Block Table 保存编号映射，Attention 内核按映射读取；每块只画四个示意 token 槽。", "width": 1000, "height": 745, "nodes": [{"id": "req", "x": 25, "y": 240, "w": 175, "h": 76, "label": "请求 A", "sub": "历史 token 0…11", "kind": "tensor", "tone": "plain", "detail": "本图中的“请求 A”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。历史 token 0…11。它的结果或状态供逻辑块 A0/A1/A2、Paged Attention继续消费。"}, {"id": "logical", "x": 260, "y": 80, "w": 220, "h": 76, "label": "逻辑块 A0/A1/A2", "sub": "每块 4 个 token", "kind": "tensor", "tone": "blue", "detail": "本图中的“逻辑块 A0/A1/A2”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。每块 4 个 token。输入来自请求 A。它的结果或状态供Block Table A继续消费。"}, {"id": "table", "x": 260, "y": 280, "w": 220, "h": 170, "label": "Block Table A", "sub": "logical → physical", "kind": "matrix", "tone": "amber", "detail": "本图中的“Block Table A”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。logical → physical。输入来自逻辑块 A0/A1/A2。它的结果或状态供物理块 0、物理块 2、物理块 3继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[0, 2], [1, 0], [2, 3]]}, {"id": "p0", "x": 620, "y": 60, "w": 200, "h": 120, "label": "物理块 0", "sub": "属于逻辑块 A1", "kind": "matrix", "tone": "teal", "detail": "本图中的“物理块 0”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。属于逻辑块 A1。输入来自Block Table A。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [["t4", "t5"], ["t6", "t7"]]}, {"id": "p1", "x": 620, "y": 225, "w": 200, "h": 120, "label": "物理块 1", "sub": "空闲 / 其他请求", "kind": "matrix", "tone": "plain", "detail": "本图中的“物理块 1”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。空闲 / 其他请求。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [["—", "—"], ["—", "—"]]}, {"id": "p2", "x": 620, "y": 390, "w": 200, "h": 120, "label": "物理块 2", "sub": "属于逻辑块 A0", "kind": "matrix", "tone": "blue", "detail": "本图中的“物理块 2”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。属于逻辑块 A0。输入来自Block Table A。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [["t0", "t1"], ["t2", "t3"]]}, {"id": "p3", "x": 620, "y": 555, "w": 200, "h": 120, "label": "物理块 3", "sub": "属于逻辑块 A2", "kind": "matrix", "tone": "teal", "detail": "本图中的“物理块 3”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。属于逻辑块 A2。输入来自Block Table A。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [["t8", "t9"], ["t10", "t11"]]}, {"id": "kernel", "x": 25, "y": 535, "w": 210, "h": 76, "label": "Paged Attention", "sub": "query + block table", "kind": "op", "tone": "teal", "detail": "本图中的“Paged Attention”表示逻辑 KV 块通过 Block Table 映射到物理显存块中的实际数据对象或计算模块。query + block table。输入来自请求 A、Block Table A。"}], "edges": [{"to": "logical", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "req"}, {"to": "table", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "logical"}, {"to": "p0", "label": "1→0", "fromPort": "right", "toPort": "left", "kind": "data", "from": "table"}, {"to": "p2", "label": "0→2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "table"}, {"to": "p3", "label": "2→3", "fromPort": "right", "toPort": "left", "kind": "data", "from": "table"}, {"to": "kernel", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "req"}, {"to": "kernel", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "table"}], "groups": [{"x": 590, "y": 20, "w": 260, "h": 685, "label": "HBM 物理块池"}], "notes": []}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="n_i=\left\lceil\frac{T_i}{K}\right\rceil,\qquad U=\sum_i(n_iK-T_i)">n_i=\left\lceil\frac{T_i}{K}\right\rceil,\qquad U=\sum_i(n_iK-T_i)</div></div>
           <dl class="symbol-list"><div><dt>ni</dt><dd>第 i 条请求需要的物理块数</dd></div><div><dt>Ti</dt><dd>该请求已占 token 数</dd></div><div><dt>K</dt><dd>每块 token 容量</dd></div><div><dt>U</dt><dd>全部请求块尾闲置 token 位置数</dd></div></dl><p>每条请求把长度除以块容量并向上取整，最后一块剩余位置就是内部碎片。对各请求求和得到总尾部浪费。该式不包含共享块节省，也未计块表字节，小块节省尾部但可能增加间接访问和管理成本。</p></section></section>

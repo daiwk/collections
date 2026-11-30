@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一组四份解法若奖励为 [1,1,0,0]，组内可比较的差异很清楚。若题目过易导致全对，或过难导致全错，这种相对信号就少。下面用独立伯努利教学假设估算混合组比例，看看中等难度为何能提供较多对照。</p></div>
       <p class="takeaway">可验证反馈让模型从自生成候选中获得学习信号。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DeepSeek-R1 · 可验证奖励与推理数据的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>为同题采样</strong><span>对同一个数学或代码问题生成多条不同路径，记录策略版本与 token。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>用规则检查结果</strong><span>通过答案匹配、执行测试或其他可复核机制得到奖励。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>选取有用学习信号</strong><span>用组内相对表现更新策略，并结合监督数据等流程控制整体行为。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>为同题采样</h3><p>多样性决定能探索多少思路，单纯增加长度未必增加正确解。训练样本、生成预算和抽样温度都会影响候选分布。</p></div><div class="step-detail" id="visual-detail-1"><h3>用规则检查结果</h3><p>验证器本身仍有覆盖边界。答案格式、部分测试和错误匹配都可能被模型利用，需要持续抽检奖励与真实正确性的关系。</p></div><div class="step-detail" id="visual-detail-2"><h3>选取有用学习信号</h3><p>R1 报告包含具体训练阶段和模型变体，本页只隔离“组内奖励差异”这一现象，不把一个概率模型当作完整训练系统。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-deepseek-r1">
+      <figcaption><h3>DeepSeek-R1 的训练阶段与数据回流</h3><p id="schematic-caption">依据 2025-01 R1 报告画出 R1 的训练数据路径，R1-Zero 的纯强化学习探索不等同于这张多阶段流程。节点分别表示 checkpoint、采样数据、验证器与训练操作。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">DeepSeek-R1 报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "DeepSeek-R1 的训练阶段与数据回流", "caption": "依据 2025-01 R1 报告画出 R1 的训练数据路径，R1-Zero 的纯强化学习探索不等同于这张多阶段流程。节点分别表示 checkpoint、采样数据、验证器与训练操作。", "width": 1000, "height": 805, "nodes": [{"id": "base", "x": 35, "y": 65, "w": 235, "h": 75, "label": "基础模型 checkpoint", "kind": "param", "tone": "plain", "sub": "初始参数", "detail": "基础模型 checkpoint。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "cold", "x": 350, "y": 65, "w": 250, "h": 75, "label": "冷启动推理示例", "kind": "store", "tone": "amber", "sub": "人工可读的少量范例", "detail": "冷启动推理示例。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "sft", "x": 700, "y": 65, "w": 260, "h": 75, "label": "冷启动 SFT", "kind": "op", "tone": "plain", "sub": "得到推理初始策略", "detail": "冷启动 SFT。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "rl", "x": 700, "y": 260, "w": 260, "h": 85, "label": "推理强化学习", "kind": "op", "tone": "teal", "sub": "自采样 + 可验证反馈", "detail": "推理强化学习。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "judge", "x": 350, "y": 260, "w": 250, "h": 85, "label": "答案 / 格式验证器", "kind": "op", "tone": "plain", "sub": "规则奖励与过滤依据", "detail": "答案 / 格式验证器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "reject", "x": 700, "y": 465, "w": 260, "h": 85, "label": "拒绝采样与筛选", "kind": "op", "tone": "plain", "sub": "保留高质量推理回答", "detail": "拒绝采样与筛选。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "general", "x": 35, "y": 465, "w": 235, "h": 85, "label": "通用能力 SFT 数据", "kind": "store", "tone": "plain", "sub": "写作、知识、对话等", "detail": "通用能力 SFT 数据。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "mix", "x": 350, "y": 465, "w": 250, "h": 85, "label": "混合监督微调", "kind": "op", "tone": "plain", "sub": "推理数据 + 通用数据", "detail": "混合监督微调。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "finalrl", "x": 350, "y": 670, "w": 250, "h": 80, "label": "最终强化学习", "kind": "op", "tone": "plain", "sub": "推理与通用偏好目标", "detail": "最终强化学习。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 700, "y": 670, "w": 260, "h": 80, "label": "R1 checkpoint", "kind": "output", "tone": "plain", "sub": "按能力切片验收", "detail": "R1 checkpoint。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "sft", "fromPort": "top", "toPort": "top", "kind": "data", "from": "base", "points": [[152.5, 25], [830, 25]]}, {"to": "sft", "fromPort": "right", "toPort": "left", "kind": "data", "from": "cold"}, {"to": "rl", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "sft"}, {"to": "rl", "fromPort": "right", "toPort": "left", "kind": "control", "from": "judge"}, {"to": "reject", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "rl"}, {"to": "reject", "fromPort": "bottom", "toPort": "left", "kind": "control", "from": "judge", "points": [[475.0, 353], [692, 353], [692, 507.5]]}, {"to": "mix", "fromPort": "left", "toPort": "right", "kind": "data", "from": "reject"}, {"to": "mix", "fromPort": "right", "toPort": "left", "kind": "data", "from": "general"}, {"to": "finalrl", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "mix"}, {"to": "out", "fromPort": "right", "toPort": "left", "kind": "data", "from": "finalrl"}], "groups": [], "notes": [{"x": 30, "y": 787, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DeepSeek-R1 报告", "https://arxiv.org/abs/2501.12948"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{mixed}}=1-p^G-(1-p)^G">P_{\mathrm{mixed}}=1-p^G-(1-p)^G</div></div>

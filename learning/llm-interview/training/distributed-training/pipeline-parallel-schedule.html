@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>有 4 个阶段、8 个微批且各阶段等速时，简单同步流水线的气泡比例约为 3÷11=27.3%。若只送 1 个微批，前后等待会占去大部分容量。</p></div>
       <p class="takeaway">流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从填满到排空一条训练流水</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>填入微批</strong><span>第一个微批依次经过四个阶段，后续微批从第一阶段继续进入。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>交替前反向</strong><span>1F1B 在预热后交替处理一个前向和一个反向，及时释放激活。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>排空再更新</strong><span>最后一个微批进入后，等剩余反向经过各阶段，完成一次更新。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>填入微批</h3><p>各阶段只持有本段层的权重，前向把激活交给下游。开始时下游还没拿到输入，因此有些设备空闲，这一部分是填充气泡。</p></div><div class="step-detail" id="visual-detail-1"><h3>交替前反向</h3><p>反向需要下游传回输入梯度，也需要此前保存的前向状态。早点反向可减少未释放状态，但同步更新仍要等待整个批的梯度完成。</p></div><div class="step-detail" id="visual-detail-2"><h3>排空再更新</h3><p>图中的简单模型假设各阶段等速。若某阶段特别慢，它会让上下游等待，实际布局需要按执行时间和显存重新平衡。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="pipeline-parallel-schedule">
+      <figcaption><h3>微批沿阶段前进，梯度沿相反方向回来</h3><p id="schematic-caption">每列是一个模型阶段，每行展示一份微批的前向激活与反向梯度。该图只画依赖，1F1B 的具体交错时刻由实验调度表给出。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "微批沿阶段前进，梯度沿相反方向回来", "caption": "每列是一个模型阶段，每行展示一份微批的前向激活与反向梯度。该图只画依赖，1F1B 的具体交错时刻由实验调度表给出。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 640, "nodes": [{"id": "input", "x": 25, "y": 65, "w": 180, "h": 76, "label": "微批 m₁ / m₂", "sub": "不同样本共享一套模型", "kind": "tensor", "tone": "plain", "detail": "本图中的“微批 m₁ / m₂”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。不同样本共享一套模型。它的结果或状态供Stage 0 · F(m₁)、Stage 0 · F(m₂)继续消费。"}, {"id": "f0", "x": 250, "y": 65, "w": 170, "h": 76, "label": "Stage 0 · F(m₁)", "sub": "层 0–3，GPU 0", "kind": "op", "tone": "blue", "detail": "本图中的“Stage 0 · F(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。层 0–3，GPU 0。输入来自微批 m₁ / m₂。它的结果或状态供Stage 1 · F(m₁)继续消费。"}, {"id": "f1", "x": 490, "y": 65, "w": 170, "h": 76, "label": "Stage 1 · F(m₁)", "sub": "层 4–7，GPU 1", "kind": "op", "tone": "blue", "detail": "本图中的“Stage 1 · F(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。层 4–7，GPU 1。输入来自Stage 0 · F(m₁)。它的结果或状态供Stage 2 · F(m₁)继续消费。"}, {"id": "f2", "x": 730, "y": 65, "w": 170, "h": 76, "label": "Stage 2 · F(m₁)", "sub": "层 8–11，GPU 2", "kind": "op", "tone": "blue", "detail": "本图中的“Stage 2 · F(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。层 8–11，GPU 2。输入来自Stage 1 · F(m₁)。它的结果或状态供Loss(m₁)继续消费。"}, {"id": "b0", "x": 250, "y": 280, "w": 170, "h": 76, "label": "Stage 0 · B(m₁)", "sub": "消费 ∂L/∂activation", "kind": "op", "tone": "amber", "detail": "本图中的“Stage 0 · B(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。消费 ∂L/∂activation。输入来自Stage 1 · B(m₁)。"}, {"id": "b1", "x": 490, "y": 280, "w": 170, "h": 76, "label": "Stage 1 · B(m₁)", "sub": "消费后阶段梯度", "kind": "op", "tone": "amber", "detail": "本图中的“Stage 1 · B(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。消费后阶段梯度。输入来自Stage 2 · B(m₁)。它的结果或状态供Stage 0 · B(m₁)继续消费。"}, {"id": "b2", "x": 730, "y": 280, "w": 170, "h": 76, "label": "Stage 2 · B(m₁)", "sub": "从 loss 发起反向", "kind": "op", "tone": "amber", "detail": "本图中的“Stage 2 · B(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。从 loss 发起反向。输入来自Loss(m₁)。它的结果或状态供Stage 1 · B(m₁)继续消费。"}, {"id": "m20", "x": 250, "y": 475, "w": 170, "h": 76, "label": "Stage 0 · F(m₂)", "sub": "m₁ 离开后可接力", "kind": "op", "tone": "teal", "detail": "本图中的“Stage 0 · F(m₂)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。m₁ 离开后可接力。输入来自微批 m₁ / m₂。它的结果或状态供Stage 1 · F(m₂)继续消费。"}, {"id": "m21", "x": 490, "y": 475, "w": 170, "h": 76, "label": "Stage 1 · F(m₂)", "sub": "各 stage 执行自己的层", "kind": "op", "tone": "teal", "detail": "本图中的“Stage 1 · F(m₂)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。各 stage 执行自己的层。输入来自Stage 0 · F(m₂)。"}, {"id": "loss", "x": 730, "y": 475, "w": 170, "h": 76, "label": "Loss(m₁)", "sub": "目标与预测比较", "kind": "output", "tone": "teal", "detail": "本图中的“Loss(m₁)”表示微批沿阶段前进，梯度沿相反方向回来中的实际数据对象或计算模块。目标与预测比较。输入来自Stage 2 · F(m₁)。它的结果或状态供Stage 2 · B(m₁)继续消费。"}], "edges": [{"to": "f0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "input"}, {"to": "f1", "label": "activation", "fromPort": "right", "toPort": "left", "kind": "data", "from": "f0"}, {"to": "f2", "label": "activation", "fromPort": "right", "toPort": "left", "kind": "data", "from": "f1"}, {"to": "loss", "label": "", "fromPort": "right", "toPort": "right", "kind": "data", "from": "f2", "points": [[908, 103.0], [908, 513.0]]}, {"to": "b2", "label": "", "fromPort": "top", "toPort": "bottom", "kind": "gradient", "from": "loss"}, {"to": "b1", "label": "grad", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "b2"}, {"to": "b0", "label": "grad", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "b1"}, {"to": "m20", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "input"}, {"to": "m21", "label": "activation", "fromPort": "right", "toPort": "left", "kind": "data", "from": "m20"}], "groups": [{"x": 225, "y": 25, "w": 700, "h": 565, "label": "模型按层切分 · PP=3"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\rho_{\mathrm{bubble}}\approx\frac{P-1}{M+P-1}">\rho_{\mathrm{bubble}}\approx\frac{P-1}{M+P-1}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>10 秒内完成 1000 请求，总吞吐 100 req/s。若其中只有 600 请求同时成功且 TTFT、TPOT 达标，goodput 只有 60 req/s。另一个配置完成 800 条、达标 720 条，反而提供 72 req/s 的有效服务。</p></div>
       <p class="takeaway">Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从全部完成请求筛出达标交付</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>固定工作负载</strong><span>公布输入输出长度分布、到达率、观测窗口和客户端计时方式。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>联合检查目标</strong><span>每条请求同时检查成功、TTFT 和 TPOT 等已约定条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按时间计数</strong><span>达标请求数除以观测秒数，同时报告失败、超时与尾延迟。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>固定工作负载</h3><p>压测模型必须代表要服务的用户行为。开环独立生成到达，闭环固定客户端并发，两种结果回答不同问题，不能只看最高吞吐点。</p></div><div class="step-detail" id="visual-detail-1"><h3>联合检查目标</h3><p>若分别报告各项达标率，可能是不同请求在不同指标上失败。联合检查才能说明同一位用户是否同时得到所承诺体验。</p></div><div class="step-detail" id="visual-detail-2"><h3>按时间计数</h3><p>不要把超时请求从分母和负载里悄悄删去。应说明按到达还是完成归属时间窗，避免压测结束时遗留队列让结果失真。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-goodput">
+      <figcaption><h3>只有完成且满足约定 SLO 的请求才进入 Goodput</h3><p id="schematic-caption">三份请求经过相同的质量与时间门槛，A/B 合格、C 超时。计算窗口固定为 10 秒，错误与超时请求仍要单独记录。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "只有完成且满足约定 SLO 的请求才进入 Goodput", "caption": "三份请求经过相同的质量与时间门槛，A/B 合格、C 超时。计算窗口固定为 10 秒，错误与超时请求仍要单独记录。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 610, "nodes": [{"id": "load", "x": 25, "y": 250, "w": 210, "h": 76, "label": "开环到达流", "sub": "按外部节奏发请求", "kind": "tensor", "tone": "plain", "detail": "本图中的“开环到达流”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。按外部节奏发请求。它的结果或状态供请求 A、请求 B、请求 C继续消费。"}, {"id": "a", "x": 310, "y": 65, "w": 290, "h": 76, "label": "请求 A", "sub": "成功，TTFT 0.3s，TPOT 20ms", "kind": "tensor", "tone": "teal", "detail": "本图中的“请求 A”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。成功，TTFT 0.3s，TPOT 20ms。输入来自开环到达流。它的结果或状态供SLO + 成功门槛继续消费。"}, {"id": "b", "x": 310, "y": 250, "w": 290, "h": 76, "label": "请求 B", "sub": "成功，TTFT 0.4s，TPOT 25ms", "kind": "tensor", "tone": "teal", "detail": "本图中的“请求 B”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。成功，TTFT 0.4s，TPOT 25ms。输入来自开环到达流。它的结果或状态供SLO + 成功门槛继续消费。"}, {"id": "c", "x": 310, "y": 435, "w": 290, "h": 76, "label": "请求 C", "sub": "TTFT 2.0s 超出目标", "kind": "tensor", "tone": "red", "detail": "本图中的“请求 C”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。TTFT 2.0s 超出目标。输入来自开环到达流。它的结果或状态供SLO + 成功门槛继续消费。"}, {"id": "gate", "x": 690, "y": 250, "w": 280, "h": 115, "label": "SLO + 成功门槛", "sub": "TTFT≤1s，TPOT≤30ms", "kind": "decision", "tone": "amber", "detail": "本图中的“SLO + 成功门槛”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。TTFT≤1s，TPOT≤30ms。输入来自请求 A、请求 B、请求 C。它的结果或状态供合格请求 A、B、未达标 C继续消费。"}, {"id": "good", "x": 690, "y": 65, "w": 280, "h": 76, "label": "合格请求 A、B", "sub": "2 / 10s = 0.2 req/s", "kind": "output", "tone": "teal", "detail": "本图中的“合格请求 A、B”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。2 / 10s = 0.2 req/s。输入来自SLO + 成功门槛。"}, {"id": "bad", "x": 690, "y": 480, "w": 280, "h": 76, "label": "未达标 C", "sub": "记录超时 / 错误 / 资源成本", "kind": "output", "tone": "red", "detail": "本图中的“未达标 C”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。记录超时 / 错误 / 资源成本。输入来自SLO + 成功门槛。"}], "edges": [{"to": "a", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "load"}, {"to": "b", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "load"}, {"to": "c", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "load"}, {"to": "gate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a"}, {"to": "gate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b"}, {"to": "gate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "c"}, {"to": "good", "label": "通过", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "gate"}, {"to": "bad", "label": "未通过", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "gate"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}">G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}</div></div>

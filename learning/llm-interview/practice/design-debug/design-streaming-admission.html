@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>关键租户每秒 12 请求，每个输出 100 token，需求为 1,200 token/s。普通租户每秒 10 请求，每个输出 300 token，需求为 3,000 token/s。总需求 4,200，大于池子 3,000 的容量，必须限流、排队或增加服务能力。</p></div>
       <p class="takeaway">请求数相同不代表工作量相同，配额与准入要同时关注 token、显存和用户等待。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>都是每秒十个请求，为什么一种流量会把服务压垮？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先把请求换工作量</strong><span>用每秒请求数乘平均输出长度，分别计算租户需求。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>分配配额并借闲置</strong><span>给关键流量预留容量，允许另一组借用闲置部分。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>用端到端目标验收</strong><span>检查首字等待、后续字间隔、错误与按时完成的吞吐。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先把请求换工作量</h3><p>这里只估计逐 token 生成阶段。真实请求还要处理输入，保存历史键值缓存，并承担队列与网络时间。长度分布和突发比单个平均值更重要。</p></div><div class="step-detail" id="visual-detail-1"><h3>分配配额并借闲置</h3><p>配额需要对应用户可理解的承诺。借用能提高空闲利用率，但关键流量回来时要有回收策略。不同优先级还需要有界排队与公平调度。</p></div><div class="step-detail" id="visual-detail-2"><h3>用端到端目标验收</h3><p>首 token 时间通常简称 TTFT，后续 token 间隔影响流式体验。GPU 利用率高不代表用户体验达标，应在真实分布和故障情况下验证。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="design-streaming-admission">
+      <figcaption><h3>按租户与 token 成本进行准入和配额分配</h3><p id="schematic-caption">两类租户的请求先换算成输出 token 需求，再通过配额与有界队列进入共享 GPU 池。图中池容量为 3000 token/s，关键流量先分配 1200，普通流量获得剩余 1800。示例只隔离稳态 decode 容量，真实系统还需预填充、KV、突发和故障余量。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "按租户与 token 成本进行准入和配额分配", "caption": "两类租户的请求先换算成输出 token 需求，再通过配额与有界队列进入共享 GPU 池。图中池容量为 3000 token/s，关键流量先分配 1200，普通流量获得剩余 1800。示例只隔离稳态 decode 容量，真实系统还需预填充、KV、突发和故障余量。", "width": 1000, "height": 745, "nodes": [{"id": "critical", "x": 40, "y": 70, "w": 270, "h": 74, "label": "关键租户", "sub": "12 req/s × 100 token", "kind": "tensor", "tone": "plain", "detail": "关键租户 在这个例子中表示 12 req/s × 100 token。其结果沿图中所标的数据或控制关系到达关键队列。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "regular", "x": 40, "y": 310, "w": 270, "h": 74, "label": "普通租户", "sub": "10 req/s × 300 token", "kind": "tensor", "tone": "plain", "detail": "普通租户 在这个例子中表示 10 req/s × 300 token。其结果沿图中所标的数据或控制关系到达普通队列。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "highq", "x": 395, "y": 70, "w": 190, "h": 74, "label": "关键队列", "sub": "1200 token/s", "kind": "store", "tone": "plain", "detail": "关键队列 在这个例子中表示 1200 token/s。它接收关键租户的输入或状态。其结果沿图中所标的数据或控制关系到达准入与份额分配。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "lowq", "x": 395, "y": 310, "w": 190, "h": 74, "label": "普通队列", "sub": "需求 3000 token/s", "kind": "store", "tone": "plain", "detail": "普通队列 在这个例子中表示 需求 3000 token/s。它接收普通租户的输入或状态。其结果沿图中所标的数据或控制关系到达准入与份额分配。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "quota", "x": 710, "y": 190, "w": 260, "h": 110, "label": "准入与份额分配", "sub": "总需求 4200 > 3000", "kind": "decision", "tone": "amber", "detail": "准入与份额分配 在这个例子中表示 总需求 4200 > 3000。它接收关键队列、普通队列的输入或状态。其结果沿图中所标的数据或控制关系到达共享 Decode 池、拒绝 / 有界等待。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "gpu", "x": 710, "y": 460, "w": 260, "h": 74, "label": "共享 Decode 池", "sub": "容量 3000 token/s", "kind": "op", "tone": "teal", "detail": "共享 Decode 池 在这个例子中表示 容量 3000 token/s。它接收准入与份额分配的输入或状态。其结果沿图中所标的数据或控制关系到达关键成功流、普通成功流。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "highout", "x": 395, "y": 610, "w": 190, "h": 74, "label": "关键成功流", "sub": "12 req/s", "kind": "output", "tone": "plain", "detail": "关键成功流 在这个例子中表示 12 req/s。它接收共享 Decode 池的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "lowout", "x": 710, "y": 610, "w": 260, "h": 74, "label": "普通成功流", "sub": "6 req/s", "kind": "output", "tone": "plain", "detail": "普通成功流 在这个例子中表示 6 req/s。它接收共享 Decode 池的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "reject", "x": 40, "y": 535, "w": 270, "h": 74, "label": "拒绝 / 有界等待", "sub": "普通缺口 1200 token/s", "kind": "output", "tone": "plain", "detail": "拒绝 / 有界等待 在这个例子中表示 普通缺口 1200 token/s。它接收准入与份额分配的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "critical", "to": "highq", "fromPort": "right", "toPort": "left", "kind": "data", "label": "高优先级"}, {"from": "regular", "to": "lowq", "fromPort": "right", "toPort": "left", "kind": "data", "label": "普通优先级"}, {"from": "highq", "to": "quota", "fromPort": "right", "toPort": "top", "kind": "data", "label": "1200", "points": [[840, 107]]}, {"from": "lowq", "to": "quota", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "3000", "points": [[840, 347]]}, {"from": "quota", "to": "gpu", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "可接收 3000"}, {"from": "quota", "to": "reject", "fromPort": "left", "toPort": "right", "kind": "data", "label": "超出预算", "points": [[655, 245], [655, 572]]}, {"from": "gpu", "to": "highout", "fromPort": "left", "toPort": "top", "kind": "data", "label": "关键份额 1200", "points": [[490, 497]]}, {"from": "gpu", "to": "lowout", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "普通份额 1800"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>工作量与副本数量</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="D=\lambda\,\bar L,\qquad N=\left\lceil\frac{D}{Q}\right\rceil">D=\lambda\,\bar L,\qquad N=\left\lceil\frac{D}{Q}\right\rceil</div></div>

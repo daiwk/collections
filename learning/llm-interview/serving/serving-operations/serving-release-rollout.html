@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>若真实故障率为千分之一，灰度只跑 100 条请求，至少观察到一次故障的概率约 9.5%。跑 3000 条才约 95%。无故障结果还需结合覆盖范围，不能只按运行分钟数判断。</p></div>
       <p class="takeaway">模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从离线回放走到真实放量</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先做固定对照</strong><span>在相同请求上比较新旧模型和运行配置，检查关键质量与数值。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>小流量真实验证</strong><span>新副本预热就绪后接少量请求，按切片观察错误与延迟门槛。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>逐步放量与回滚</strong><span>增加流量时保留故障余量和旧版本，出现回归及时切回。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先做固定对照</h3><p>权重以外的模板、分词器、适配器和量化可能改变输出。记录完整版本并核对缓存命名空间，避免新模型读到旧版本状态。</p></div><div class="step-detail" id="visual-detail-1"><h3>小流量真实验证</h3><p>样本要覆盖长输入、特殊格式和高风险路径。仅短文本平均值达标不足以证明全部场景安全，应提前定义停止与回滚条件。</p></div><div class="step-detail" id="visual-detail-2"><h3>逐步放量与回滚</h3><p>回滚依赖真实可用容量，不能把旧副本全撤掉再宣称支持快速回滚。已有流的完成、取消和缓存生命周期也需要处理。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-release-rollout">
+      <figcaption><h3>灰度流量经过质量与服务门槛，再决定放量或回滚</h3><p id="schematic-caption">稳定版与候选版是独立部署单元，模型、tokenizer、模板和量化配置都要版本化。回滚依赖保留的热容量与缓存隔离。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "灰度流量经过质量与服务门槛，再决定放量或回滚", "caption": "稳定版与候选版是独立部署单元，模型、tokenizer、模板和量化配置都要版本化。回滚依赖保留的热容量与缓存隔离。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 760, "nodes": [{"id": "traffic", "x": 25, "y": 240, "w": 215, "h": 76, "label": "真实请求流", "sub": "可固定采样与回放", "kind": "tensor", "tone": "plain", "detail": "本图中的“真实请求流”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。可固定采样与回放。它的结果或状态供版本路由继续消费。"}, {"id": "split", "x": 300, "y": 240, "w": 260, "h": 76, "label": "版本路由", "sub": "95% stable / 5% candidate", "kind": "op", "tone": "amber", "detail": "本图中的“版本路由”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。95% stable / 5% candidate。输入来自真实请求流、放量 / 回滚。它的结果或状态供稳定版副本池、候选版副本池继续消费。"}, {"id": "stable", "x": 660, "y": 65, "w": 280, "h": 76, "label": "稳定版副本池", "sub": "旧配置 + 热容量", "kind": "store", "tone": "blue", "detail": "本图中的“稳定版副本池”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。旧配置 + 热容量。输入来自版本路由。它的结果或状态供配对质量 / 切片继续消费。"}, {"id": "canary", "x": 660, "y": 410, "w": 280, "h": 76, "label": "候选版副本池", "sub": "新配置 + 独立缓存身份", "kind": "store", "tone": "teal", "detail": "本图中的“候选版副本池”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。新配置 + 独立缓存身份。输入来自版本路由。它的结果或状态供SLO 与错误观测继续消费。"}, {"id": "quality", "x": 300, "y": 65, "w": 260, "h": 76, "label": "配对质量 / 切片", "sub": "正确率、格式、拒答等", "kind": "tensor", "tone": "blue", "detail": "本图中的“配对质量 / 切片”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。正确率、格式、拒答等。输入来自稳定版副本池。它的结果或状态供预先约定门槛继续消费。"}, {"id": "service", "x": 300, "y": 410, "w": 260, "h": 76, "label": "SLO 与错误观测", "sub": "TTFT、TPOT、超时、成本", "kind": "tensor", "tone": "blue", "detail": "本图中的“SLO 与错误观测”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。TTFT、TPOT、超时、成本。输入来自候选版副本池。它的结果或状态供预先约定门槛继续消费。"}, {"id": "gate", "x": 300, "y": 610, "w": 260, "h": 105, "label": "预先约定门槛", "sub": "样本量 + guardrails", "kind": "decision", "tone": "amber", "detail": "本图中的“预先约定门槛”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。样本量 + guardrails。输入来自配对质量 / 切片、SLO 与错误观测。它的结果或状态供放量 / 回滚继续消费。"}, {"id": "promote", "x": 660, "y": 610, "w": 280, "h": 76, "label": "放量 / 回滚", "sub": "按证据改变版本流量", "kind": "output", "tone": "teal", "detail": "本图中的“放量 / 回滚”表示灰度流量经过质量与服务门槛，再决定放量或回滚中的实际数据对象或计算模块。按证据改变版本流量。输入来自预先约定门槛。它的结果或状态供版本路由继续消费。"}], "edges": [{"to": "split", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "traffic"}, {"to": "stable", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "split"}, {"to": "canary", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "split"}, {"to": "quality", "label": "对照输出", "fromPort": "left", "toPort": "right", "kind": "data", "from": "stable"}, {"to": "service", "label": "候选指标", "fromPort": "left", "toPort": "right", "kind": "data", "from": "canary"}, {"to": "gate", "label": "", "fromPort": "left", "toPort": "left", "kind": "control", "from": "quality", "points": [[292, 103.0], [292, 662.5]]}, {"to": "gate", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "service"}, {"to": "promote", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "gate"}, {"to": "split", "label": "更新权重", "fromPort": "right", "toPort": "right", "kind": "return", "from": "promote", "points": [[948, 648.0], [948, 278.0]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\Pr(\text{at least one failure})=1-(1-p)^n">\Pr(\text{at least one failure})=1-(1-p)^n</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>每次保存需 2 分钟，作业平均 10 小时遇到一次故障。忽略其他因素时，常见近似最优有效训练间隔约为 √(2×2×600)=49 分钟。故障平均会损失半个保存间隔，恢复本身还要时间。</p></div>
       <p class="takeaway">完整 checkpoint 与合适保存间隔共同决定故障后能恢复到哪里、要损失多少训练时间。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一份可恢复存档的发布过程</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>冻结一致状态</strong><span>在约定的更新边界保存权重、优化器、随机状态和数据游标。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>各卡写分片</strong><span>每个 rank 写自己的分片，完成校验并等待所需片段齐全。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>最后公布版本</strong><span>所有分片和元数据确认后，才更新可加载的完整版本指针。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>冻结一致状态</h3><p>仅保存模型可用于推理或继续微调，却未必能精确延续同一条训练轨迹。状态版本、调度器和精度缩放也应与 global step 对齐。</p></div><div class="step-detail" id="visual-detail-1"><h3>各卡写分片</h3><p>异步保存需要先获得一致快照。后台写入尚未完成时，不能把这个版本当作可靠恢复点，后续修改也不能污染正在写的快照。</p></div><div class="step-detail" id="visual-detail-2"><h3>最后公布版本</h3><p>恢复只选择完整版本。跨拓扑恢复还要确认分片重排支持，最好定期实测从最近存档读回并继续训练，而非只验证文件存在。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-checkpoint-restart">
+      <figcaption><h3>所有分片完成后，发布一个可恢复版本</h3><p id="schematic-caption">模型/优化器/RNG/数据游标先在一致 step 快照。多个 rank 写各自 shard，完成校验后再发布 manifest，恢复只选择完整版本。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "所有分片完成后，发布一个可恢复版本", "caption": "模型/优化器/RNG/数据游标先在一致 step 快照。多个 rank 写各自 shard，完成校验后再发布 manifest，恢复只选择完整版本。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 700, "nodes": [{"id": "step", "x": 25, "y": 220, "w": 210, "h": 76, "label": "一致 optimizer step", "sub": "更新完成的边界", "kind": "tensor", "tone": "plain", "detail": "本图中的“一致 optimizer step”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。更新完成的边界。它的结果或状态供rank 0 状态、rank 1 状态继续消费。"}, {"id": "state0", "x": 290, "y": 65, "w": 220, "h": 76, "label": "rank 0 状态", "sub": "W₀、m₀、v₀、RNG", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 0 状态”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。W₀、m₀、v₀、RNG。输入来自一致 optimizer step。它的结果或状态供shard_0 文件继续消费。"}, {"id": "state1", "x": 290, "y": 380, "w": 220, "h": 76, "label": "rank 1 状态", "sub": "W₁、m₁、v₁、cursor", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 1 状态”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。W₁、m₁、v₁、cursor。输入来自一致 optimizer step。它的结果或状态供shard_1 文件继续消费。"}, {"id": "shard0", "x": 570, "y": 65, "w": 200, "h": 76, "label": "shard_0 文件", "sub": "内容 + checksum", "kind": "store", "tone": "blue", "detail": "本图中的“shard_0 文件”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。内容 + checksum。输入来自rank 0 状态。它的结果或状态供全部完成？继续消费。"}, {"id": "shard1", "x": 570, "y": 380, "w": 200, "h": 76, "label": "shard_1 文件", "sub": "内容 + checksum", "kind": "store", "tone": "blue", "detail": "本图中的“shard_1 文件”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。内容 + checksum。输入来自rank 1 状态。它的结果或状态供全部完成？继续消费。"}, {"id": "barrier", "x": 805, "y": 220, "w": 180, "h": 120, "label": "全部完成？", "sub": "所有 shard 可读且校验通过", "kind": "decision", "tone": "amber", "detail": "本图中的“全部完成？”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。所有 shard 可读且校验通过。输入来自shard_0 文件、shard_1 文件。它的结果或状态供发布 manifest继续消费。"}, {"id": "manifest", "x": 570, "y": 555, "w": 250, "h": 76, "label": "发布 manifest", "sub": "step、配置、shard 索引", "kind": "store", "tone": "teal", "detail": "本图中的“发布 manifest”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。step、配置、shard 索引。输入来自全部完成？。它的结果或状态供恢复完整版本继续消费。"}, {"id": "restore", "x": 245, "y": 555, "w": 250, "h": 76, "label": "恢复完整版本", "sub": "加载状态与数据位置", "kind": "output", "tone": "teal", "detail": "本图中的“恢复完整版本”表示所有分片完成后，发布一个可恢复版本中的实际数据对象或计算模块。加载状态与数据位置。输入来自发布 manifest。"}], "edges": [{"to": "state0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "step"}, {"to": "state1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "step"}, {"to": "shard0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "state0"}, {"to": "shard1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "state1"}, {"to": "barrier", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "shard0"}, {"to": "barrier", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "shard1"}, {"to": "manifest", "label": "是", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "barrier"}, {"to": "restore", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "manifest"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\epsilon(I)\approx\frac{C}{I}+\frac{I}{2M}+\frac{R}{M},\qquad I^*\approx\sqrt{2CM}">\epsilon(I)\approx\frac{C}{I}+\frac{I}{2M}+\frac{R}{M},\qquad I^*\approx\sqrt{2CM}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>教师给三个候选的分数是 [3,1,0]。温度 1 时最优项很突出，温度 2 时分布更平，其他候选也有明显概率。下面调整温度与学生分布，观察 KL 差异和软标签的信息。</p></div>
       <p class="takeaway">软标签蒸馏让学生匹配教师的分布结构。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>大老师的答案怎样教给小模型的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>选教师与任务</strong><span>确定教师擅长的场景，收集概率、答案或解题过程等教学信号。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>形成学生目标</strong><span>软分布可用温度与 KL，文本样本可用监督学习，目标按信号类型选择。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查学生泛化</strong><span>在独立任务上比较能力、错误和成本，避免把教师的局限一起复制。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>选教师与任务</h3><p>logit 蒸馏让学生匹配教师分布，暴露次优候选的相对信息。序列蒸馏从教师采样或筛选文本，再用常规 token CE 训练学生。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></div><div class="step-detail" id="visual-detail-1"><h3>形成学生目标</h3><p>同时把教师、学生 logits 除以 T，升高 T 通常使分布变软。经典训练常把 soft 分支乘 T² 再与 hard-label CE 混合，以补偿梯度尺度。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查学生泛化</h3><p>逐 token 分布匹配要求输入历史、词表语义和位置可对齐。不同 tokenizer 时可用文本序列蒸馏，或明确设计跨词表分布对齐。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="distillation">
+      <figcaption><h3>同一输入进入教师与学生，软分布传递相对关系</h3><p id="schematic-caption">logit 蒸馏的结构截面。教师冻结，学生接收软目标损失，也可同时对真实标签计算监督损失。温度改变分布平滑程度。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">Distilling the Knowledge in a Neural Network</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一输入进入教师与学生，软分布传递相对关系", "caption": "logit 蒸馏的结构截面。教师冻结，学生接收软目标损失，也可同时对真实标签计算监督损失。温度改变分布平滑程度。", "width": 1000, "height": 730, "nodes": [{"id": "x", "x": 35, "y": 260, "w": 210, "h": 80, "label": "同一输入 x", "kind": "tensor", "tone": "plain", "sub": "token IDs / mask", "detail": "同一输入 x。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "teacher", "x": 350, "y": 65, "w": 235, "h": 85, "label": "冻结教师 θ_T", "kind": "param", "tone": "amber", "sub": "大模型前向", "detail": "冻结教师 θ_T。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "student", "x": 350, "y": 405, "w": 235, "h": 85, "label": "可训练学生 θ_S", "kind": "op", "tone": "teal", "sub": "小模型前向", "detail": "可训练学生 θ_S。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "pt", "x": 700, "y": 65, "w": 260, "h": 85, "label": "教师软分布 p_T", "kind": "tensor", "tone": "plain", "sub": "Softmax(z_T / τ)", "detail": "教师软分布 p_T。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "ps", "x": 700, "y": 405, "w": 260, "h": 85, "label": "学生软分布 p_S", "kind": "tensor", "tone": "plain", "sub": "Softmax(z_S / τ)", "detail": "学生软分布 p_S。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "kl", "x": 700, "y": 235, "w": 260, "h": 85, "label": "KL(p_T ‖ p_S)", "kind": "op", "tone": "plain", "sub": "软目标关系", "detail": "KL(p_T ‖ p_S)。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "label", "x": 35, "y": 560, "w": 210, "h": 75, "label": "真实标签 y", "kind": "tensor", "tone": "plain", "sub": "可选硬目标", "detail": "真实标签 y。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "ce", "x": 350, "y": 560, "w": 235, "h": 75, "label": "CE(y, p_S)", "kind": "op", "tone": "plain", "sub": "监督学习项", "detail": "CE(y, p_S)。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "loss", "x": 700, "y": 590, "w": 260, "h": 75, "label": "加权总损失", "kind": "output", "tone": "plain", "sub": "软目标 + 硬目标", "detail": "加权总损失。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "teacher", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "student", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "pt", "fromPort": "right", "toPort": "left", "kind": "data", "from": "teacher"}, {"to": "ps", "fromPort": "right", "toPort": "left", "kind": "data", "from": "student"}, {"to": "kl", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "pt"}, {"to": "kl", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "ps"}, {"to": "ce", "fromPort": "right", "toPort": "left", "kind": "data", "from": "label"}, {"to": "ce", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "ps", "points": [[830.0, 498], [593, 498], [593, 597.5]]}, {"to": "loss", "fromPort": "right", "toPort": "right", "kind": "data", "from": "kl", "points": [[985, 277.5], [985, 627.5]]}, {"to": "loss", "fromPort": "right", "toPort": "left", "kind": "data", "from": "ce"}, {"to": "student", "fromPort": "left", "toPort": "bottom", "kind": "gradient", "from": "loss", "label": "只更新学生", "points": [[692, 627.5], [692, 498], [467.5, 498]]}], "groups": [], "notes": [{"x": 30, "y": 712, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Distilling the Knowledge in a Neural Network", "https://arxiv.org/abs/1503.02531"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_i^{(T)}=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad \mathcal L_{\mathrm{KD}}=T^2\operatorname{KL}(p_{\mathrm{teacher}}^{(T)}\Vert p_{\mathrm{student}}^{(T)})">p_i^{(T)}=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad \mathcal L_{\mathrm{KD}}=T^2\operatorname{KL}(p_{\mathrm{teacher}}^{(T)}\Vert p_{\mathrm{student}}^{(T)})</div></div>

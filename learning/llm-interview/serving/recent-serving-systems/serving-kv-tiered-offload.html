@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>512 MiB 状态在 16 GB/s 有效链路上恢复约需 33.6 毫秒。若重算需 50 毫秒，命中可能省时间。带宽降到 4 GB/s 时恢复约 134 毫秒，这份状态即使命中，也可能比重算更慢。</p></div>
       <p class="takeaway">分层 KV 扩大容量，恢复成本与复用行为决定它是否改善延迟和有效吞吐。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>热状态在 GPU，冷状态在慢层</h3><p>箭头表示卸载、命中恢复与驱逐的生命周期，点击卡片看代价。层级由实际后端支持决定，图不承诺所有版本都有全部路径。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>留住热状态</strong><span>正在频繁生成或即将使用的 KV 放在 GPU，优先保证当前服务。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>冷状态卸载</strong><span>将可复用但暂时不活跃的块写到 CPU 或支持的存储层，释放显存。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>需要时恢复</strong><span>命中慢层后搬回所需 KV，再继续计算，未命中则按策略重算。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>留住热状态</h3><p>注意力每轮需要访问活跃历史，若把热状态反复搬到慢层，会产生抖动。热容量、准入与缓存保留策略需要共同保证活跃请求能稳定推进。</p></div><div class="step-detail" id="visual-detail-1"><h3>冷状态卸载</h3><p>写回本身也耗带宽与缓冲，慢层还需索引和数据完整性管理。并非所有缓存都值得保留，应考虑未来复用概率与重算成本。</p></div><div class="step-detail" id="visual-detail-2"><h3>需要时恢复</h3><p>恢复前核对模型、前缀和隔离身份，只有完整数据可发布给计算。若恢复比重算慢或网络拥塞，系统可能选择其他路径，需要明确超时和回退。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-kv-tiered-offload">
+      <figcaption><h3>KV 在 HBM、主机内存与 SSD 之间随热度迁移</h3><p id="schematic-caption">图示通用分层缓存路径。读取被卸载历史前需调入 HBM，卸载和恢复都占带宽，元数据应绑定模型、请求位置与块布局。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "KV 在 HBM、主机内存与 SSD 之间随热度迁移", "caption": "图示通用分层缓存路径。读取被卸载历史前需调入 HBM，卸载和恢复都占带宽，元数据应绑定模型、请求位置与块布局。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 635, "nodes": [{"id": "gpu", "x": 25, "y": 65, "w": 260, "h": 76, "label": "GPU HBM · 热 KV", "sub": "当前活跃 Decode 使用", "kind": "store", "tone": "teal", "detail": "本图中的“GPU HBM · 热 KV”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。当前活跃 Decode 使用。它的结果或状态供Host DRAM · 温 KV、卸载策略继续消费。"}, {"id": "host", "x": 365, "y": 65, "w": 280, "h": 76, "label": "Host DRAM · 温 KV", "sub": "更大容量，需跨 PCIe/NVLink", "kind": "store", "tone": "blue", "detail": "本图中的“Host DRAM · 温 KV”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。更大容量，需跨 PCIe/NVLink。输入来自GPU HBM · 热 KV。它的结果或状态供SSD · 冷 KV、恢复队列继续消费。"}, {"id": "ssd", "x": 720, "y": 65, "w": 255, "h": 76, "label": "SSD · 冷 KV", "sub": "更低成本，更高取回延迟", "kind": "store", "tone": "plain", "detail": "本图中的“SSD · 冷 KV”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。更低成本，更高取回延迟。输入来自Host DRAM · 温 KV。它的结果或状态供恢复队列继续消费。"}, {"id": "evict", "x": 365, "y": 265, "w": 280, "h": 105, "label": "卸载策略", "sub": "热度、容量、预计复用", "kind": "decision", "tone": "amber", "detail": "本图中的“卸载策略”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。热度、容量、预计复用。输入来自GPU HBM · 热 KV。它的结果或状态供恢复队列继续消费。"}, {"id": "index", "x": 25, "y": 265, "w": 260, "h": 76, "label": "KV block 索引", "sub": "位置、dtype、scale、版本", "kind": "store", "tone": "blue", "detail": "本图中的“KV block 索引”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。位置、dtype、scale、版本。它的结果或状态供HBM 中 KV 就绪继续消费。"}, {"id": "restore", "x": 720, "y": 295, "w": 255, "h": 76, "label": "恢复队列", "sub": "预测所需块 + 按需调入", "kind": "op", "tone": "amber", "detail": "本图中的“恢复队列”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。预测所需块 + 按需调入。输入来自卸载策略、SSD · 冷 KV、Host DRAM · 温 KV。它的结果或状态供传输带宽预算继续消费。"}, {"id": "stream", "x": 365, "y": 505, "w": 280, "h": 76, "label": "传输带宽预算", "sub": "卸载与读取竞争链路", "kind": "op", "tone": "blue", "detail": "本图中的“传输带宽预算”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。卸载与读取竞争链路。输入来自恢复队列。它的结果或状态供HBM 中 KV 就绪继续消费。"}, {"id": "ready", "x": 25, "y": 505, "w": 260, "h": 76, "label": "HBM 中 KV 就绪", "sub": "才可执行对应 Attention", "kind": "output", "tone": "teal", "detail": "本图中的“HBM 中 KV 就绪”表示KV 在 HBM、主机内存与 SSD 之间随热度迁移中的实际数据对象或计算模块。才可执行对应 Attention。输入来自传输带宽预算、KV block 索引。"}], "edges": [{"to": "host", "label": "卸载", "fromPort": "right", "toPort": "left", "kind": "data", "from": "gpu"}, {"to": "ssd", "label": "下沉", "fromPort": "right", "toPort": "left", "kind": "data", "from": "host"}, {"to": "evict", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "control", "from": "gpu", "points": [[155.0, 149], [357, 149], [357, 317.5]]}, {"to": "restore", "label": "后续复用", "fromPort": "right", "toPort": "left", "kind": "control", "from": "evict"}, {"to": "restore", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "ssd"}, {"to": "restore", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "host", "points": [[505.0, 149], [712, 149], [712, 333.0]]}, {"to": "stream", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "restore"}, {"to": "ready", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "stream"}, {"to": "ready", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "index"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>命中收益取决于恢复时间</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_h\approx\frac{Q}{B},\qquad \mathbb E[t]\approx h t_h+(1-h)t_r">t_h\approx\frac{Q}{B},\qquad \mathbb E[t]\approx h t_h+(1-h)t_r</div></div>

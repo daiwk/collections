@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>研究 Agent 委托财务 Agent 分析一份报表。财务端返回任务 ID，随后可能进入处理中、需要补充输入或已完成。调用方应保存任务 ID 并查询或接收更新，拿到产物后再检查口径和来源。</p></div>
       <p class="takeaway">异步任务需要可恢复的标识和状态跟踪，选择更新方式时兼顾延迟与请求量。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>委托另一个 Agent 并跟踪任务的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>发现可用能力</strong><span>读取 Agent Card，检查服务身份、能力和访问要求。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>委托并追踪</strong><span>发送任务输入，保存任务与上下文标识及最新状态。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>接收并验收产物</strong><span>收取结果文件或结构化内容，核对是否满足原始委托。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>发现可用能力</h3><p>Agent Card 帮助选择合作方，不能替代信任与授权判断。调用前核实对方是否能处理任务语言、输入模态和需要的操作。此处固定讨论 A2A v1.0.0。</p></div><div class="step-detail" id="visual-detail-1"><h3>委托并追踪</h3><p>独立系统可能运行很久，也可能请求补充信息。客户端要区分正在处理、需要输入和终态，按协议能力选择轮询、流式更新或通知。</p></div><div class="step-detail" id="visual-detail-2"><h3>接收并验收产物</h3><p>任务报告完成不代表业务结果已经被调用方验收。产物可能缺页、引用失效或口径错误，调用方应按交付约定检查并记录后续动作。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-a2a">
+      <figcaption><h3>跨 Agent 委托、任务状态与产物交付</h3><p id="schematic-caption">依据 A2A v1.0.0 的概念结构，客户端先发现 Agent Card，再向远端发送任务消息。响应中的 task_id 用于持续查询或订阅状态，产物与状态分别返回。远端内部工具不直接暴露为客户端的共享工作状态。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "跨 Agent 委托、任务状态与产物交付", "caption": "依据 A2A v1.0.0 的概念结构，客户端先发现 Agent Card，再向远端发送任务消息。响应中的 task_id 用于持续查询或订阅状态，产物与状态分别返回。远端内部工具不直接暴露为客户端的共享工作状态。", "width": 1000, "height": 775, "nodes": [{"id": "client", "x": 60, "y": 75, "w": 190, "h": 74, "label": "调用方 Agent", "sub": "要完成的子任务", "kind": "op", "tone": "teal", "detail": "调用方 Agent 在这个例子中表示 要完成的子任务。它接收任务状态的输入或状态。其结果沿图中所标的数据或控制关系到达Agent Card、委托消息。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "card", "x": 390, "y": 65, "w": 190, "h": 74, "label": "Agent Card", "sub": "能力 / 端点 / 认证", "kind": "store", "tone": "plain", "detail": "Agent Card 在这个例子中表示 能力 / 端点 / 认证。它接收调用方 Agent的输入或状态。其结果沿图中所标的数据或控制关系到达远端 Agent 服务。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "server", "x": 735, "y": 75, "w": 190, "h": 74, "label": "远端 Agent 服务", "sub": "接收委托与处理任务", "kind": "op", "tone": "plain", "detail": "远端 Agent 服务 在这个例子中表示 接收委托与处理任务。它接收Agent Card的输入或状态。其结果沿图中所标的数据或控制关系到达任务状态、远端内部执行。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "message", "x": 60, "y": 275, "w": 190, "h": 74, "label": "委托消息", "sub": "context_id + parts", "kind": "tensor", "tone": "plain", "detail": "委托消息 在这个例子中表示 context_id + parts。它接收调用方 Agent的输入或状态。其结果沿图中所标的数据或控制关系到达任务句柄。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "task", "x": 390, "y": 270, "w": 190, "h": 74, "label": "任务句柄", "sub": "task_id=task-42", "kind": "store", "tone": "plain", "detail": "任务句柄 在这个例子中表示 task_id=task-42。它接收委托消息的输入或状态。其结果沿图中所标的数据或控制关系到达任务状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "status", "x": 735, "y": 275, "w": 190, "h": 74, "label": "任务状态", "sub": "working / input-required", "kind": "tensor", "tone": "amber", "detail": "任务状态 在这个例子中表示 working / input-required。它接收任务句柄、远端 Agent 服务的输入或状态。其结果沿图中所标的数据或控制关系到达调用方 Agent。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "internal", "x": 735, "y": 465, "w": 190, "h": 74, "label": "远端内部执行", "sub": "模型 + 本地工具", "kind": "op", "tone": "plain", "detail": "远端内部执行 在这个例子中表示 模型 + 本地工具。它接收远端 Agent 服务的输入或状态。其结果沿图中所标的数据或控制关系到达任务产物。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "artifact", "x": 390, "y": 465, "w": 190, "h": 74, "label": "任务产物", "sub": "artifact_id + parts", "kind": "store", "tone": "plain", "detail": "任务产物 在这个例子中表示 artifact_id + parts。它接收远端内部执行的输入或状态。其结果沿图中所标的数据或控制关系到达调用方验收。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "accept", "x": 60, "y": 475, "w": 190, "h": 100, "label": "调用方验收", "sub": "产物满足委托目标", "kind": "decision", "tone": "plain", "detail": "调用方验收 在这个例子中表示 产物满足委托目标。它接收任务产物的输入或状态。其结果沿图中所标的数据或控制关系到达接回主任务。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "finish", "x": 60, "y": 650, "w": 190, "h": 74, "label": "接回主任务", "sub": "归档 task_id 与证据", "kind": "output", "tone": "plain", "detail": "接回主任务 在这个例子中表示 归档 task_id 与证据。它接收调用方验收的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "client", "to": "card", "fromPort": "right", "toPort": "left", "kind": "data", "label": "发现能力"}, {"from": "card", "to": "server", "fromPort": "right", "toPort": "left", "kind": "data", "label": "目标端点"}, {"from": "client", "to": "message", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "委托内容"}, {"from": "message", "to": "task", "fromPort": "right", "toPort": "left", "kind": "data", "label": "Send Message"}, {"from": "task", "to": "status", "fromPort": "right", "toPort": "left", "kind": "data", "label": "Get / Subscribe"}, {"from": "server", "to": "status", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "更新状态"}, {"from": "server", "to": "internal", "fromPort": "right", "toPort": "right", "kind": "data", "label": "任务执行", "points": [[975, 112], [975, 502]]}, {"from": "internal", "to": "artifact", "fromPort": "right", "toPort": "left", "kind": "data", "label": "产物", "points": [[933, 502.0], [933, 548], [382, 548], [382, 502.0]]}, {"from": "artifact", "to": "accept", "fromPort": "left", "toPort": "right", "kind": "data", "label": "返回产物"}, {"from": "accept", "to": "finish", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "验收通过"}, {"from": "status", "to": "client", "fromPort": "right", "toPort": "top", "kind": "return", "label": "需要补充输入", "points": [[975, 312], [975, 25], [155, 25]]}], "groups": [{"x": 690, "y": 30, "w": 265, "h": 570, "label": "远端 Agent 责任边界"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="D_{\max}&lt;\Delta,\qquad N_{\mathrm{poll}}=\left\lceil\frac{T}{\Delta}\right\rceil">D_{\max}&lt;\Delta,\qquad N_{\mathrm{poll}}=\left\lceil\frac{T}{\Delta}\right\rceil</div></div>

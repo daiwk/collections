@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>若缺失 4096 token 状态，重算速率为 100000 token/s，回放约需 41 毫秒。若这些状态占 512 MiB，搬出再搬回要跨链路传两遍，带宽、固定开销和能否重叠决定哪种更合适。</p></div>
       <p class="takeaway">KV 抢占用暂停和恢复换取容量，重算与换入都影响流式尾延迟。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一条被暂停请求的生命周期</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>容量不足</strong><span>下一 token 申请不到块，调度器选择暂停请求回收一部分状态。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>移走或丢弃</strong><span>可把 KV 搬到 CPU，也可只留 token ID 并丢弃可重建的 KV。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>恢复后继续</strong><span>空间足够时换回或回放历史，恢复后只发送新增输出。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>容量不足</h3><p>选择策略影响公平性和重做成本。经常选择同一请求会造成饥饿，暂停期间仍要保留 token 序列、采样状态与位置元数据。</p></div><div class="step-detail" id="visual-detail-1"><h3>移走或丢弃</h3><p>换出占用链路和主机空间，丢弃则留下未来重算成本。部分前缀仍在 GPU 或共享缓存时，只应计算真正缺失的那部分。</p></div><div class="step-detail" id="visual-detail-2"><h3>恢复后继续</h3><p>已发给用户的 token 需要保持一致，回放应使用已采样 token，而非再次采样一段不同答案。恢复点与缓存位置必须正确对齐。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="pages">
-              <figcaption><h3>逻辑序列与物理显存块</h3></figcaption>
-              <canvas role="img" aria-label="逻辑序列与物理显存块" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>当前保存的 token 数 <output>7</output><input type="range" min="1" max="12" step="1" value="7"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-kv-preemption">
+      <figcaption><h3>KV 不够时，暂停请求并决定怎样恢复历史</h3><p id="schematic-caption">显存块池是共享约束。被暂停请求可通过交换或重计算恢复，但两条路径都消耗资源，恢复后才能继续 Decode。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "KV 不够时，暂停请求并决定怎样恢复历史", "caption": "显存块池是共享约束。被暂停请求可通过交换或重计算恢复，但两条路径都消耗资源，恢复后才能继续 Decode。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 635, "nodes": [{"id": "reqs", "x": 25, "y": 65, "w": 220, "h": 76, "label": "活跃请求 A/B/C", "sub": "各自持有 KV block", "kind": "tensor", "tone": "plain", "detail": "本图中的“活跃请求 A/B/C”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。各自持有 KV block。它的结果或状态供HBM KV 块池继续消费。"}, {"id": "pool", "x": 315, "y": 65, "w": 240, "h": 76, "label": "HBM KV 块池", "sub": "空闲块不足", "kind": "store", "tone": "amber", "detail": "本图中的“HBM KV 块池”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。空闲块不足。输入来自活跃请求 A/B/C。它的结果或状态供选择暂停请求 B继续消费。"}, {"id": "decision", "x": 650, "y": 65, "w": 260, "h": 110, "label": "选择暂停请求 B", "sub": "调度策略决定", "kind": "decision", "tone": "red", "detail": "本图中的“选择暂停请求 B”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。调度策略决定。输入来自HBM KV 块池。它的结果或状态供Swap 到主机、丢弃 KV 后重算继续消费。"}, {"id": "swap", "x": 650, "y": 285, "w": 260, "h": 76, "label": "Swap 到主机", "sub": "保存 B 的已有 KV", "kind": "store", "tone": "blue", "detail": "本图中的“Swap 到主机”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。保存 B 的已有 KV。输入来自选择暂停请求 B。它的结果或状态供释放 HBM block、恢复 B 的 KV继续消费。"}, {"id": "drop", "x": 315, "y": 285, "w": 240, "h": 76, "label": "丢弃 KV 后重算", "sub": "保留 B 的 token 历史", "kind": "op", "tone": "blue", "detail": "本图中的“丢弃 KV 后重算”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。保留 B 的 token 历史。输入来自选择暂停请求 B。它的结果或状态供释放 HBM block、恢复 B 的 KV继续消费。"}, {"id": "free", "x": 25, "y": 285, "w": 220, "h": 76, "label": "释放 HBM block", "sub": "A/C 可继续执行", "kind": "output", "tone": "teal", "detail": "本图中的“释放 HBM block”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。A/C 可继续执行。输入来自丢弃 KV 后重算、Swap 到主机。"}, {"id": "restore", "x": 315, "y": 520, "w": 260, "h": 76, "label": "恢复 B 的 KV", "sub": "搬回 / Prefill 重算", "kind": "op", "tone": "amber", "detail": "本图中的“恢复 B 的 KV”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。搬回 / Prefill 重算。输入来自Swap 到主机、丢弃 KV 后重算。它的结果或状态供B 继续 Decode继续消费。"}, {"id": "decode", "x": 650, "y": 520, "w": 260, "h": 76, "label": "B 继续 Decode", "sub": "已恢复可用缓存", "kind": "output", "tone": "teal", "detail": "本图中的“B 继续 Decode”表示KV 不够时，暂停请求并决定怎样恢复历史中的实际数据对象或计算模块。已恢复可用缓存。输入来自恢复 B 的 KV。"}], "edges": [{"to": "pool", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "reqs"}, {"to": "decision", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "pool"}, {"to": "swap", "label": "交换路径", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "decision"}, {"to": "drop", "label": "重算路径", "fromPort": "left", "toPort": "top", "kind": "data", "from": "decision", "points": [[642, 120.0], [642, 277], [435.0, 277]]}, {"to": "free", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "drop"}, {"to": "free", "label": "释放设备缓存", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "swap", "points": [[918, 323.0], [918, 369], [135.0, 369]]}, {"to": "restore", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "swap", "points": [[780.0, 369], [583, 369], [583, 558.0]]}, {"to": "restore", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "drop"}, {"to": "decode", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "restore"}], "groups": [], "notes": []}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{swap}}\approx\frac{2Q}{B}+a,\qquad t_{\mathrm{recompute}}\approx\frac{N_{\mathrm{missing}}}{R}">t_{\mathrm{swap}}\approx\frac{2Q}{B}+a,\qquad t_{\mathrm{recompute}}\approx\frac{N_{\mathrm{missing}}}{R}</div></div>
           <dl class="symbol-list"><div><dt>Q</dt><dd>需搬出的 KV 字节数</dd></div><div><dt>B</dt><dd>换出换入有效带宽</dd></div><div><dt>a</dt><dd>固定传输开销</dd></div><div><dt>Nmissing</dt><dd>需要回放的缺失 token 数</dd></div><div><dt>R</dt><dd>有效回放 token/s</dd></div><div><dt>tswap、trecompute</dt><dd>两种恢复路径的简化成本</dd></div></dl><p>换出和换入各传一次相同状态，因此简化成本含两倍字节。重算按缺失 token 与回放速率估计。实际路径可能与其他工作重叠，主机内存、带宽争用和已命中前缀也会改变比较结果。</p></section></section>

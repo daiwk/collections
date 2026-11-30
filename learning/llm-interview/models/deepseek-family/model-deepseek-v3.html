@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一条序列有 8 个有效 token。预测下一 token 有 7 个位置对，预测下两步有 6 个，再下一步有 5 个。若三个预测头平均损失分别为 1、1.5、2，改变辅助权重会改变总训练目标。</p></div>
       <p class="takeaway">MTP 增加未来位置的监督，辅助权重控制其在总目标中的作用。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DeepSeek-V3 · 多 token 预测怎样增加学习信号的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>主任务接下一词</strong><span>保留普通自回归的下一 token 监督，作为生成模型的核心目标。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>增加未来预测</strong><span>附加后续位置监督，让中间表示获得更远未来的学习信号。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>平衡辅助目标</strong><span>用辅助权重控制额外损失，观察其梯度与主任务质量的关系。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>主任务接下一词</h3><p>主路径定义正常生成行为。辅助训练头是否保留在部署中、如何用于草稿生成，需要按具体模型与服务实现处理。</p></div><div class="step-detail" id="visual-detail-1"><h3>增加未来预测</h3><p>本页用三个监督距离的计数帮助理解。真实 MTP 模块可包含顺序依赖与专门结构，不能简单视为三个互不相关的最终答案。</p></div><div class="step-detail" id="visual-detail-2"><h3>平衡辅助目标</h3><p>辅助信号增加训练工作量，也可能帮助表示学习。最终效果必须在主任务和实际推理中验证，不能只看训练目标项变多。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-deepseek-v3">
+      <figcaption><h3>DeepSeek-V3 MTP 把主干隐藏状态与后续 token 表示融合</h3><p id="schematic-caption">依据 2024-12 报告绘制一层 MTP 的训练截面。训练时后续 token 是已知输入，MTP block 预测更远一个目标。Embedding 与输出头共享表示为同名模块，省略 RMSNorm 的展开。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener noreferrer">DeepSeek-V3 技术报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "DeepSeek-V3 MTP 把主干隐藏状态与后续 token 表示融合", "caption": "依据 2024-12 报告绘制一层 MTP 的训练截面。训练时后续 token 是已知输入，MTP block 预测更远一个目标。Embedding 与输出头共享表示为同名模块，省略 RMSNorm 的展开。", "width": 1000, "height": 850, "nodes": [{"id": "input", "x": 35, "y": 55, "w": 220, "h": 80, "label": "训练输入 token xₜ", "kind": "tensor", "tone": "plain", "sub": "teacher forcing", "detail": "训练输入 token xₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "embed", "x": 350, "y": 55, "w": 240, "h": 80, "label": "共享 Embedding E", "kind": "param", "tone": "amber", "sub": "词向量", "detail": "共享 Embedding E。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "backbone", "x": 700, "y": 55, "w": 260, "h": 80, "label": "MLA + MoE 主干", "kind": "op", "tone": "plain", "sub": "得到 hₜ", "detail": "MLA + MoE 主干。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "main", "x": 700, "y": 245, "w": 260, "h": 80, "label": "共享 LM head", "kind": "op", "tone": "plain", "sub": "预测 xₜ₊₁", "detail": "共享 LM head。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "next", "x": 35, "y": 330, "w": 220, "h": 80, "label": "后续真实 token xₜ₊₁", "kind": "tensor", "tone": "plain", "sub": "训练输入已知", "detail": "后续真实 token xₜ₊₁。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "enext", "x": 350, "y": 330, "w": 240, "h": 80, "label": "同一 Embedding E", "kind": "param", "tone": "amber", "sub": "E(xₜ₊₁)", "detail": "同一 Embedding E。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "fusion", "x": 350, "y": 525, "w": 240, "h": 80, "label": "Concat + Linear", "kind": "op", "tone": "teal", "sub": "融合 hₜ 与 E(xₜ₊₁)", "detail": "Concat + Linear。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "mtp", "x": 700, "y": 525, "w": 260, "h": 80, "label": "MTP Transformer block", "kind": "op", "tone": "plain", "sub": "得到更远预测的表示", "detail": "MTP Transformer block。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "future", "x": 700, "y": 720, "w": 260, "h": 80, "label": "共享 LM head", "kind": "op", "tone": "plain", "sub": "预测 xₜ₊₂", "detail": "共享 LM head。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "loss", "x": 350, "y": 720, "w": 240, "h": 80, "label": "主损失 + λ×MTP 损失", "kind": "output", "tone": "plain", "sub": "分别与对应标签比较", "detail": "主损失 + λ×MTP 损失。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "embed", "fromPort": "right", "toPort": "left", "kind": "data", "from": "input"}, {"to": "backbone", "fromPort": "right", "toPort": "left", "kind": "data", "from": "embed"}, {"to": "main", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "backbone"}, {"to": "enext", "fromPort": "right", "toPort": "left", "kind": "data", "from": "next"}, {"to": "fusion", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "enext"}, {"to": "fusion", "fromPort": "right", "toPort": "right", "kind": "data", "from": "backbone", "label": "hₜ", "points": [[985, 95], [985, 465], [625, 465], [625, 565]]}, {"to": "mtp", "fromPort": "right", "toPort": "left", "kind": "data", "from": "fusion"}, {"to": "future", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "mtp"}, {"to": "loss", "fromPort": "left", "toPort": "right", "kind": "data", "from": "future"}, {"to": "loss", "fromPort": "left", "toPort": "top", "kind": "data", "from": "main", "label": "主预测损失", "points": [[692, 285.0], [692, 712], [470.0, 712]]}], "groups": [], "notes": [{"x": 30, "y": 832, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DeepSeek-V3 技术报告", "https://arxiv.org/abs/2412.19437"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathcal L=\mathcal L_1+\lambda\frac1H\sum_{h=1}^{H}\mathcal L_{h+1},\qquad n_h=\max(0,T-h)">\mathcal L=\mathcal L_1+\lambda\frac1H\sum_{h=1}^{H}\mathcal L_{h+1},\qquad n_h=\max(0,T-h)</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>要从发票提取金额和币种。文本“约一百美元”很容易读懂，但程序要明确 amount=100、currency=USD，并保留发票来源。金额类型正确却读错小数点，也会通过结构校验，所以还要核对原图或原文。</p></div>
       <p class="takeaway">有限修正可提高格式通过率，同时增加调用量。事实核对仍需独立检查。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>把文本变成可检查的数据的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>声明输出形状</strong><span>要求 amount 是数字，currency 只能来自给定的币种列表。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>校验并修复</strong><span>校验器返回具体错误，让模型在有限次数内修正。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查业务事实</strong><span>将格式正确的字段与来源、权限和业务规则继续核对。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>声明输出形状</h3><p>Schema 表达字段结构。可以明确哪些字段必填、是否允许额外字段，以及数组长度等约束。调用前检查当前服务实际支持的 Schema 子集。</p></div><div class="step-detail" id="visual-detail-1"><h3>校验并修复</h3><p>修正请求应携带原始任务和校验错误，例如币种不在允许列表。若缺少原文证据，应标记未知或补问，避免为了过校验而编造字段。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查业务事实</h3><p>通过结构校验意味着程序可以解析结果。完成支付、建单等动作前，还需核验收款人、金额和操作权限，并保留真正执行后的结果记录。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-structured-output">
+      <figcaption><h3>JSON 格式、结构规则与业务约束三道检查</h3><p id="schematic-caption">三道验证分别检查能否解析、字段是否符合 schema、业务含义是否成立。示例记录中的价格格式正确，也可能因金额为负而被业务规则拒绝。错误码送入修复回路，只有全部通过的对象进入数据库。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "JSON 格式、结构规则与业务约束三道检查", "caption": "三道验证分别检查能否解析、字段是否符合 schema、业务含义是否成立。示例记录中的价格格式正确，也可能因金额为负而被业务规则拒绝。错误码送入修复回路，只有全部通过的对象进入数据库。", "width": 1000, "height": 655, "nodes": [{"id": "raw", "x": 45, "y": 80, "w": 260, "h": 74, "label": "模型输出文本", "sub": "{\"sku\":\"A\",\"price\":-2}", "kind": "tensor", "tone": "plain", "detail": "模型输出文本 在这个例子中表示 {\"sku\":\"A\",\"price\":-2}。它接收受限修复的输入或状态。其结果沿图中所标的数据或控制关系到达JSON 解析。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "parse", "x": 390, "y": 80, "w": 190, "h": 74, "label": "JSON 解析", "sub": "语法与编码", "kind": "op", "tone": "plain", "detail": "JSON 解析 在这个例子中表示 语法与编码。它接收模型输出文本的输入或状态。其结果沿图中所标的数据或控制关系到达Schema 验证、解析错误。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "schema", "x": 735, "y": 80, "w": 190, "h": 74, "label": "Schema 验证", "sub": "sku:string · price:number", "kind": "op", "tone": "plain", "detail": "Schema 验证 在这个例子中表示 sku:string · price:number。它接收JSON 解析的输入或状态。其结果沿图中所标的数据或控制关系到达业务规则、结构错误。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "business", "x": 735, "y": 280, "w": 190, "h": 95, "label": "业务规则", "sub": "price ≥ 0", "kind": "decision", "tone": "amber", "detail": "业务规则 在这个例子中表示 price ≥ 0。它接收Schema 验证的输入或状态。其结果沿图中所标的数据或控制关系到达合格记录、业务拒绝。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "accepted", "x": 735, "y": 500, "w": 190, "h": 74, "label": "合格记录", "sub": "可存储的业务对象", "kind": "store", "tone": "teal", "detail": "合格记录 在这个例子中表示 可存储的业务对象。它接收业务规则的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "syntaxerr", "x": 45, "y": 280, "w": 190, "h": 74, "label": "解析错误", "sub": "非法 JSON / 截断", "kind": "tensor", "tone": "plain", "detail": "解析错误 在这个例子中表示 非法 JSON / 截断。它接收JSON 解析的输入或状态。其结果沿图中所标的数据或控制关系到达受限修复。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "typeerr", "x": 390, "y": 280, "w": 190, "h": 74, "label": "结构错误", "sub": "缺字段 / 类型不符", "kind": "tensor", "tone": "plain", "detail": "结构错误 在这个例子中表示 缺字段 / 类型不符。它接收Schema 验证的输入或状态。其结果沿图中所标的数据或控制关系到达受限修复。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "repair", "x": 390, "y": 500, "w": 190, "h": 74, "label": "受限修复", "sub": "错误字段 + 原始请求", "kind": "op", "tone": "plain", "detail": "受限修复 在这个例子中表示 错误字段 + 原始请求。它接收解析错误、结构错误、业务拒绝的输入或状态。其结果沿图中所标的数据或控制关系到达模型输出文本。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "reject", "x": 45, "y": 500, "w": 190, "h": 74, "label": "业务拒绝", "sub": "负金额 / ID 不存在", "kind": "tensor", "tone": "plain", "detail": "业务拒绝 在这个例子中表示 负金额 / ID 不存在。它接收业务规则的输入或状态。其结果沿图中所标的数据或控制关系到达受限修复。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "raw", "to": "parse", "fromPort": "right", "toPort": "left", "kind": "data", "label": "原始字节"}, {"from": "parse", "to": "schema", "fromPort": "right", "toPort": "left", "kind": "data", "label": "解析对象"}, {"from": "schema", "to": "business", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "字段合法"}, {"from": "business", "to": "accepted", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "业务合法"}, {"from": "parse", "to": "syntaxerr", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "语法失败", "points": [[485, 230], [330, 230], [330, 317]]}, {"from": "schema", "to": "typeerr", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "结构失败", "points": [[830, 210], [485, 210]]}, {"from": "business", "to": "reject", "fromPort": "left", "toPort": "top", "kind": "data", "label": "业务失败", "points": [[665, 327.5], [665, 450], [140, 450]]}, {"from": "syntaxerr", "to": "repair", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "错误信息", "points": [[140, 420], [330, 420], [330, 537]]}, {"from": "typeerr", "to": "repair", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "字段差异"}, {"from": "reject", "to": "repair", "fromPort": "right", "toPort": "left", "kind": "data", "label": "约束反馈"}, {"from": "repair", "to": "raw", "fromPort": "left", "toPort": "bottom", "kind": "return", "label": "重新生成", "points": [[330, 537], [330, 220], [175, 220]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{valid}}=1-(1-p)^k">P_{\mathrm{valid}}=1-(1-p)^k</div></div>

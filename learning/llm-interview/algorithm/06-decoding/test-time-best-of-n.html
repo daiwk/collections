@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>单次成功率为 0.4，若四次独立，至少一条成功的概率约为 1−0.6⁴=87%。这只是理想候选上界。若验证器看不出正确答案，真正交付的准确率会低于这个数。下面分别调共同难度和验证器的识别能力。</p></div>
       <p class="takeaway">增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>多想几份答案，怎样把额外计算变成正确率的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>生成多条路径</strong><span>在相同提示和预算下采样多份候选，记录任务和候选的差异。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>验证候选结果</strong><span>使用代码测试、答案规则或独立评分器，识别正确与错误候选。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>交付并算成本</strong><span>选择最终回答，计算真实成功率、token 数和用户等待时间。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>生成多条路径</h3><p>推理时可增加并行候选、单条推理长度、验证或搜索预算。按同一题集和 FLOPs、token 或延迟预算比较，按难度分桶看收益。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></div><div class="step-detail" id="visual-detail-1"><h3>验证候选结果</h3><p>候选往往共享提示、能力盲区和常见误解。用边际单样本通过率代入独立公式可能高估 oracle 覆盖。选择器还会受到假阳性、假阴性和长度偏差影响。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></div><div class="step-detail" id="visual-detail-2"><h3>交付并算成本</h3><p>候选层报告有正确解的比例，部署层报告选择后准确率。两者的差可用于定位生成不足、verifier 误判与候选重复。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="test-time-best-of-n">
+      <figcaption><h3>候选生成的覆盖率与验证器选择能力分别检查</h3><p id="schematic-caption">同一题的 N 份候选经过验证后选择一个。候选可能共享错误，验证器也可能误判，所以候选集合有正确解与最终选中正确解是两项指标。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a> · <a href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener noreferrer">Scaling LLM Test-Time Compute Optimally</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "候选生成的覆盖率与验证器选择能力分别检查", "caption": "同一题的 N 份候选经过验证后选择一个。候选可能共享错误，验证器也可能误判，所以候选集合有正确解与最终选中正确解是两项指标。", "width": 1000, "height": 755, "nodes": [{"id": "q", "x": 35, "y": 245, "w": 210, "h": 80, "label": "同一 prompt", "kind": "tensor", "tone": "plain", "sub": "固定任务与采样预算", "detail": "同一 prompt。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "g1", "x": 350, "y": 50, "w": 220, "h": 75, "label": "候选路径 1", "kind": "op", "tone": "plain", "sub": "答案 y₁", "detail": "候选路径 1。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "g2", "x": 350, "y": 245, "w": 220, "h": 75, "label": "候选路径 2", "kind": "op", "tone": "plain", "sub": "答案 y₂", "detail": "候选路径 2。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "g3", "x": 350, "y": 440, "w": 220, "h": 75, "label": "候选路径 N", "kind": "op", "tone": "plain", "sub": "答案 y_N", "detail": "候选路径 N。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "verifier", "x": 705, "y": 245, "w": 250, "h": 95, "label": "验证器 / 评分器", "kind": "op", "tone": "teal", "sub": "测试结果或奖励分数", "detail": "验证器 / 评分器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "oracle", "x": 705, "y": 50, "w": 250, "h": 75, "label": "候选覆盖率", "kind": "output", "tone": "amber", "sub": "至少有一个正确答案？", "detail": "候选覆盖率。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "select", "x": 705, "y": 465, "w": 250, "h": 80, "label": "选择最终答案", "kind": "output", "tone": "plain", "sub": "真实选择成功率", "detail": "选择最终答案。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "cost", "x": 350, "y": 635, "w": 450, "h": 70, "label": "总预算账", "kind": "output", "tone": "plain", "sub": "生成 token + 验证调用 + 等待时间", "detail": "总预算账。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "g1", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "g2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "g3", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "verifier", "fromPort": "right", "toPort": "left", "kind": "data", "from": "g1"}, {"to": "verifier", "fromPort": "right", "toPort": "left", "kind": "data", "from": "g2"}, {"to": "verifier", "fromPort": "right", "toPort": "left", "kind": "data", "from": "g3"}, {"to": "oracle", "fromPort": "top", "toPort": "bottom", "kind": "control", "from": "verifier"}, {"to": "select", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "verifier"}, {"to": "cost", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "select"}], "groups": [], "notes": [{"x": 30, "y": 737, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Training Verifiers to Solve Math Word Problems", "https://arxiv.org/abs/2110.14168"], ["Scaling LLM Test-Time Compute Optimally", "https://arxiv.org/abs/2408.03314"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{oracle}}=1-(1-p)^N,\qquad P_{\mathrm{selected}}\le P_{\mathrm{oracle}}">P_{\mathrm{oracle}}=1-(1-p)^N,\qquad P_{\mathrm{selected}}\le P_{\mathrm{oracle}}</div></div>

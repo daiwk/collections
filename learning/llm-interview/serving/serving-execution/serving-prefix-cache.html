@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>100 个请求都带 2000 token 文档，但只有 60 个真的拥有可复用前缀。若块大小为 16，2000 刚好是完整块，可复用约 120000 token。请求命中率是 60%，token 命中率还取决于各请求总长度。</p></div>
       <p class="takeaway">前缀缓存通过复用同条件下的历史 KV 减少重复输入处理，命中率要明确分母。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一段共享输入如何转为可复用 KV</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>形成缓存身份</strong><span>把父块身份、当前 token 与影响计算的模型条件一起编码。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>找到完整前缀</strong><span>从开头依次查匹配块，命中的完整前缀直接复用历史状态。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>只读新增部分</strong><span>未命中后续 token 继续 Prefill，再把新完整块纳入缓存。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>形成缓存身份</h3><p>相同片段若前文不同，内部 KV 也可能不同。身份通常还需区分模型版本、适配器与多模态条件，跨租户复用应遵守明确隔离策略。</p></div><div class="step-detail" id="visual-detail-1"><h3>找到完整前缀</h3><p>某些实现只复用完整块，尾部不足一块要重算。最后一个输入位置还可能需要重新计算以得到 logits，细节要核对引擎约定。</p></div><div class="step-detail" id="visual-detail-2"><h3>只读新增部分</h3><p>缓存会在压力下驱逐，路由器索引也可能滞后。请求命中一次不代表后续一定命中，需观察真实可复用 token 和首 token 时间。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-prefix-cache">
+      <figcaption><h3>相同前缀共享 KV，分叉后的 token 各自保存</h3><p id="schematic-caption">两条请求共享完整前缀块，后缀开始分叉。缓存身份还需绑定模型、适配器及隔离空间。只有满足相同计算条件的块才可复用。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "相同前缀共享 KV，分叉后的 token 各自保存", "caption": "两条请求共享完整前缀块，后缀开始分叉。缓存身份还需绑定模型、适配器及隔离空间。只有满足相同计算条件的块才可复用。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 575, "nodes": [{"id": "a", "x": 25, "y": 75, "w": 240, "h": 76, "label": "请求 A", "sub": "system + doc_A + question", "kind": "tensor", "tone": "plain", "detail": "本图中的“请求 A”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。system + doc_A + question。它的结果或状态供父块哈希 + 当前 tokens、A 的后缀 KV继续消费。"}, {"id": "b", "x": 25, "y": 400, "w": 240, "h": 76, "label": "请求 B", "sub": "system + doc_B + question", "kind": "tensor", "tone": "plain", "detail": "本图中的“请求 B”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。system + doc_B + question。它的结果或状态供父块哈希 + 当前 tokens、B 的后缀 KV继续消费。"}, {"id": "hash", "x": 330, "y": 240, "w": 280, "h": 76, "label": "父块哈希 + 当前 tokens", "sub": "加模型 / adapter / namespace", "kind": "op", "tone": "amber", "detail": "本图中的“父块哈希 + 当前 tokens”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。加模型 / adapter / namespace。输入来自请求 A、请求 B。它的结果或状态供共享前缀块 KV、完整块命中、分叉块 miss继续消费。"}, {"id": "shared", "x": 700, "y": 240, "w": 245, "h": 76, "label": "共享前缀块 KV", "sub": "refcount = 2", "kind": "store", "tone": "teal", "detail": "本图中的“共享前缀块 KV”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。refcount = 2。输入来自父块哈希 + 当前 tokens。"}, {"id": "suffixA", "x": 700, "y": 55, "w": 245, "h": 76, "label": "A 的后缀 KV", "sub": "doc_A …，私有新块", "kind": "store", "tone": "blue", "detail": "本图中的“A 的后缀 KV”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。doc_A …，私有新块。输入来自请求 A、分叉块 miss。"}, {"id": "suffixB", "x": 700, "y": 435, "w": 245, "h": 76, "label": "B 的后缀 KV", "sub": "doc_B …，私有新块", "kind": "store", "tone": "blue", "detail": "本图中的“B 的后缀 KV”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。doc_B …，私有新块。输入来自请求 B、分叉块 miss。"}, {"id": "hit", "x": 330, "y": 55, "w": 245, "h": 76, "label": "完整块命中", "sub": "跳过已缓存前缀计算", "kind": "output", "tone": "teal", "detail": "本图中的“完整块命中”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。跳过已缓存前缀计算。输入来自父块哈希 + 当前 tokens。"}, {"id": "miss", "x": 330, "y": 435, "w": 245, "h": 76, "label": "分叉块 miss", "sub": "为不同后缀进行 Prefill", "kind": "op", "tone": "amber", "detail": "本图中的“分叉块 miss”表示相同前缀共享 KV，分叉后的 token 各自保存中的实际数据对象或计算模块。为不同后缀进行 Prefill。输入来自父块哈希 + 当前 tokens。它的结果或状态供A 的后缀 KV、B 的后缀 KV继续消费。"}], "edges": [{"to": "hash", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a"}, {"to": "hash", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b"}, {"to": "shared", "label": "相同 key", "fromPort": "right", "toPort": "left", "kind": "data", "from": "hash"}, {"to": "hit", "label": "", "fromPort": "top", "toPort": "bottom", "kind": "control", "from": "hash"}, {"to": "miss", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "hash"}, {"to": "suffixA", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a", "points": [[273, 113.0], [273, 140], [692, 140], [692, 93.0]]}, {"to": "suffixB", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b", "points": [[273, 438.0], [273, 426], [692, 426], [692, 473.0]]}, {"to": "suffixA", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "miss"}, {"to": "suffixB", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "miss"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="h_{\mathrm{token}}=\frac{N_{\mathrm{reused}}}{N_{\mathrm{prompt}}},\qquad h_{\mathrm{request}}=\frac{N_{\mathrm{hit\ requests}}}{N_{\mathrm{requests}}}">h_{\mathrm{token}}=\frac{N_{\mathrm{reused}}}{N_{\mathrm{prompt}}},\qquad h_{\mathrm{request}}=\frac{N_{\mathrm{hit\ requests}}}{N_{\mathrm{requests}}}</div></div>

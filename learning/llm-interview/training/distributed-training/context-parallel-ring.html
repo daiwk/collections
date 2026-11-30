@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>8192 个 token 分给 4 张卡，每张保留 2048 个 query 和起始 KV 块。每轮计算一个 KV 块后向邻居转发，共经历 4 个块。因果掩码会让靠前和靠后的 query 看到不同范围，因此实际还要平衡负载。</p></div>
       <p class="takeaway">上下文并行让各卡负责一段序列，通过交换 KV 完成长上下文注意力。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>Q 留在原地，KV 沿环流动</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>本地保存</strong><span>四张卡各存 2048 个 token 的激活，Q 留在所属设备上。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>接力传 KV</strong><span>每轮读取当前 KV 块，计算局部注意力，同时向下一张卡转发。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>合并局部统计</strong><span>按共同的最大分数刻度合并指数和与加权和，得到完整输出。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>本地保存</h3><p>逐 token 的 MLP 可以处理本地序列。注意力则依赖远端历史，不能仅用本地 KV 完成，否则计算的模型语义发生变化。</p></div><div class="step-detail" id="visual-detail-1"><h3>接力传 KV</h3><p>当链路足够快时，传下一块可与算当前块重叠。若块太小，启动开销占比上升。若块太大，通信和局部缓冲又更重。</p></div><div class="step-detail" id="visual-detail-2"><h3>合并局部统计</h3><p>因果 mask 会让部分块无效或计算量不同，需要考虑序列重排和工作平衡。环形传输只是一种实现，真实系统可以选不同通信布局。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="context-parallel-ring">
+      <figcaption><h3>Q 留在本 rank，其他 rank 的 KV 沿 ring 到来</h3><p id="schematic-caption">用 4 个上下文分片展示单向环。每轮把本地 Q 与当前 KV 块计算，使用 Online Softmax 合并局部结果，保留因果掩码语义。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Q 留在本 rank，其他 rank 的 KV 沿 ring 到来", "caption": "用 4 个上下文分片展示单向环。每轮把本地 Q 与当前 KV 块计算，使用 Online Softmax 合并局部结果，保留因果掩码语义。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 665, "nodes": [{"id": "r0", "x": 90, "y": 70, "w": 220, "h": 76, "label": "rank 0", "sub": "Q₀ 固定，KV₀ 初始", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 0”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。Q₀ 固定，KV₀ 初始。输入来自rank 3。它的结果或状态供rank 1、局部 QᵢKⱼᵀ / PV继续消费。"}, {"id": "r1", "x": 650, "y": 70, "w": 220, "h": 76, "label": "rank 1", "sub": "Q₁ 固定，KV₁ 初始", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 1”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。Q₁ 固定，KV₁ 初始。输入来自rank 0。它的结果或状态供rank 2继续消费。"}, {"id": "r2", "x": 650, "y": 395, "w": 220, "h": 76, "label": "rank 2", "sub": "Q₂ 固定，KV₂ 初始", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 2”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。Q₂ 固定，KV₂ 初始。输入来自rank 1。它的结果或状态供rank 3继续消费。"}, {"id": "r3", "x": 90, "y": 395, "w": 220, "h": 76, "label": "rank 3", "sub": "Q₃ 固定，KV₃ 初始", "kind": "tensor", "tone": "blue", "detail": "本图中的“rank 3”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。Q₃ 固定，KV₃ 初始。输入来自rank 2。它的结果或状态供rank 0继续消费。"}, {"id": "tile", "x": 365, "y": 220, "w": 270, "h": 76, "label": "局部 QᵢKⱼᵀ / PV", "sub": "查询不移动，KV 逐块轮转", "kind": "op", "tone": "teal", "detail": "本图中的“局部 QᵢKⱼᵀ / PV”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。查询不移动，KV 逐块轮转。输入来自rank 0。它的结果或状态供合并 m、ℓ、u继续消费。"}, {"id": "state", "x": 365, "y": 395, "w": 270, "h": 76, "label": "合并 m、ℓ、u", "sub": "Online Softmax 跨块累计", "kind": "store", "tone": "amber", "detail": "本图中的“合并 m、ℓ、u”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。Online Softmax 跨块累计。输入来自局部 QᵢKⱼᵀ / PV。它的结果或状态供Oᵢ = uᵢ / ℓᵢ继续消费。"}, {"id": "out", "x": 365, "y": 550, "w": 270, "h": 76, "label": "Oᵢ = uᵢ / ℓᵢ", "sub": "当前 rank 的输出 token 分片", "kind": "output", "tone": "teal", "detail": "本图中的“Oᵢ = uᵢ / ℓᵢ”表示Q 留在本 rank，其他 rank 的 KV 沿 ring 到来中的实际数据对象或计算模块。当前 rank 的输出 token 分片。输入来自合并 m、ℓ、u。"}], "edges": [{"to": "r1", "label": "KV₀ →", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r0"}, {"to": "r2", "label": "KV₁ ↓", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r1"}, {"to": "r3", "label": "← KV₂", "fromPort": "left", "toPort": "right", "kind": "data", "from": "r2", "points": [[642, 433.0], [642, 386], [318, 386], [318, 433.0]]}, {"to": "r0", "label": "↑ KV₃", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "r3"}, {"to": "tile", "label": "Qᵢ 与当前 KV", "fromPort": "right", "toPort": "top", "kind": "data", "from": "r0"}, {"to": "state", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "tile"}, {"to": "out", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "state"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F_{\mathrm{rank}}\approx\frac{4S^2 H_q}{P},\qquad Q_{\mathrm{block}}=2\frac{S}{P}H_{kv}b">F_{\mathrm{rank}}\approx\frac{4S^2 H_q}{P},\qquad Q_{\mathrm{block}}=2\frac{S}{P}H_{kv}b</div></div>

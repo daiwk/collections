@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一次迭代取数 10ms，计算 100ms，等慢卡 50ms，真正通信 20ms，总计 180ms。把通信优化一半只省 10ms。若修复慢卡的数据读取，等待降到 0，可以省 50ms。两者对完整迭代的价值不同。</p></div>
       <p class="takeaway">先定位等待来源再优化，阶段比例和硬件利用率需要分别测量。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>GPU 等得更久，是计算变慢还是有人迟到了？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>对齐同一段迭代</strong><span>固定输入长度、批量和精度，采集各卡的统一时间轴。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>分开等待与执行</strong><span>比较各进程进入通信的时间，找出最后到达者。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>做定向对照</strong><span>只改变怀疑的环节，比较完整迭代与有效吞吐。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>对齐同一段迭代</h3><p>先排除工作量变大的情况，例如这一批序列更长。采样应覆盖预热后稳定区间，并记录主机取数、GPU 算子、同步点与通信调用。</p></div><div class="step-detail" id="visual-detail-1"><h3>分开等待与执行</h3><p>rank 是分布式进程编号。collective 是多进程共同参与的通信。早到的进程可能把等待计入通信区间，因此要看所有参与者何时真正到齐。</p></div><div class="step-detail" id="visual-detail-2"><h3>做定向对照</h3><p>用固定输入验证 kernel 是否回归，用预加载数据验证取数瓶颈，再检查网络与通信。一次改多个配置会妨碍归因，改善后还要确认数值和收敛一致性。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="diagnose-gpu-step">
+      <figcaption><h3>同一迭代里的输入、计算、晚到与通信时间</h3><p id="schematic-caption">上方框按时间顺序组成一个串行教学迭代，下方展示两个 rank 进入同一 collective 的时刻。rank 0 的通信调用中包含等待 rank 1 的时间，网络执行只对应两者到齐后的部分。实际并行 trace 应按区间重叠和关键路径分析。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一迭代里的输入、计算、晚到与通信时间", "caption": "上方框按时间顺序组成一个串行教学迭代，下方展示两个 rank 进入同一 collective 的时刻。rank 0 的通信调用中包含等待 rank 1 的时间，网络执行只对应两者到齐后的部分。实际并行 trace 应按区间重叠和关键路径分析。", "width": 1000, "height": 760, "nodes": [{"id": "input", "x": 35, "y": 75, "w": 160, "h": 74, "label": "输入等待", "sub": "0–10 ms", "kind": "op", "tone": "plain", "detail": "输入等待 在这个例子中表示 0–10 ms。其结果沿图中所标的数据或控制关系到达计算 Kernel。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "compute", "x": 220, "y": 75, "w": 210, "h": 74, "label": "计算 Kernel", "sub": "10–110 ms", "kind": "op", "tone": "teal", "detail": "计算 Kernel 在这个例子中表示 10–110 ms。它接收输入等待的输入或状态。其结果沿图中所标的数据或控制关系到达等待晚到 Rank。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "wait", "x": 455, "y": 75, "w": 240, "h": 74, "label": "等待晚到 Rank", "sub": "110–160 ms", "kind": "op", "tone": "amber", "detail": "等待晚到 Rank 在这个例子中表示 110–160 ms。它接收计算 Kernel的输入或状态。其结果沿图中所标的数据或控制关系到达通信执行。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "comm", "x": 725, "y": 75, "w": 240, "h": 74, "label": "通信执行", "sub": "160–180 ms", "kind": "op", "tone": "plain", "detail": "通信执行 在这个例子中表示 160–180 ms。它接收等待晚到 Rank的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "r0", "x": 40, "y": 315, "w": 270, "h": 74, "label": "Rank 0", "sub": "t=110 进入 collective", "kind": "tensor", "tone": "plain", "detail": "Rank 0 在这个例子中表示 t=110 进入 collective。其结果沿图中所标的数据或控制关系到达全部 Rank 已到齐、诊断数据。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "r1", "x": 40, "y": 515, "w": 270, "h": 74, "label": "Rank 1", "sub": "t=160 进入 collective", "kind": "tensor", "tone": "plain", "detail": "Rank 1 在这个例子中表示 t=160 进入 collective。其结果沿图中所标的数据或控制关系到达全部 Rank 已到齐、诊断数据。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "barrier", "x": 410, "y": 410, "w": 250, "h": 74, "label": "全部 Rank 已到齐", "sub": "t=160", "kind": "op", "tone": "plain", "detail": "全部 Rank 已到齐 在这个例子中表示 t=160。它接收Rank 0、Rank 1的输入或状态。其结果沿图中所标的数据或控制关系到达实际通信。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "network", "x": 755, "y": 410, "w": 210, "h": 74, "label": "实际通信", "sub": "20 ms", "kind": "op", "tone": "plain", "detail": "实际通信 在这个例子中表示 20 ms。它接收全部 Rank 已到齐的输入或状态。其结果沿图中所标的数据或控制关系到达迭代墙钟。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "evidence", "x": 410, "y": 620, "w": 300, "h": 74, "label": "诊断数据", "sub": "每 rank 的 enter / exit", "kind": "store", "tone": "plain", "detail": "诊断数据 在这个例子中表示 每 rank 的 enter / exit。它接收Rank 0、Rank 1的输入或状态。其结果沿图中所标的数据或控制关系到达迭代墙钟。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "result", "x": 755, "y": 620, "w": 210, "h": 74, "label": "迭代墙钟", "sub": "180 ms", "kind": "output", "tone": "plain", "detail": "迭代墙钟 在这个例子中表示 180 ms。它接收实际通信、诊断数据的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "input", "to": "compute", "fromPort": "right", "toPort": "left", "kind": "data"}, {"from": "compute", "to": "wait", "fromPort": "right", "toPort": "left", "kind": "data"}, {"from": "wait", "to": "comm", "fromPort": "right", "toPort": "left", "kind": "data"}, {"from": "r0", "to": "barrier", "fromPort": "right", "toPort": "top", "kind": "data", "label": "先到后等待", "points": [[535, 352]]}, {"from": "r1", "to": "barrier", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "晚到", "points": [[535, 552]]}, {"from": "barrier", "to": "network", "fromPort": "right", "toPort": "left", "kind": "data", "label": "启动数据交换"}, {"from": "network", "to": "result", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "通信结束"}, {"from": "r0", "to": "evidence", "fromPort": "left", "toPort": "left", "kind": "data", "label": "调用时间", "points": [[15, 352], [15, 657]]}, {"from": "r1", "to": "evidence", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "调用时间", "points": [[175, 600], [560, 600]]}, {"from": "evidence", "to": "result", "fromPort": "right", "toPort": "left", "kind": "data", "label": "重建关键路径"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>串行教学迭代</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=T_i+T_k+T_w+T_c,\qquad r_k=\frac{T_k}{T}">T=T_i+T_k+T_w+T_c,\qquad r_k=\frac{T_k}{T}</div></div>

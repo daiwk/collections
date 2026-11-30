@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>反向计算共 100 毫秒。若某个 20 MB bucket 在第 30 毫秒就准备好，通信可以提前开始。若把所有 200 MB 梯度放在一个 bucket，最早的梯度也要等到第 100 毫秒才能发送。</p></div>
       <p class="takeaway">DDP 用梯度分桶提前通信，在保持副本更新一致的同时隐藏部分同步开销。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>梯度从就绪到同步更新</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>各自做题</strong><span>每张卡用不同样本计算 loss，并从输出层向输入层做反向传播。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>装满就发</strong><span>一个 bucket 内的梯度全部就绪后，按统一顺序发起 AllReduce。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>尾部收齐</strong><span>其余反向继续执行，最终等待尚未完成的通信，再做统一更新。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>各自做题</h3><p>每个进程称为一个 rank。各 rank 的权重起点相同，样本不同，所以局部梯度不同。一次更新前需要把同一参数的梯度按约定聚合。</p></div><div class="step-detail" id="visual-detail-1"><h3>装满就发</h3><p>AllReduce 让所有 rank 获得同一归约结果。bucket 不能只看某个参数先就绪，还要等待同桶其他参数，否则会发送未完成的数据。</p></div><div class="step-detail" id="visual-detail-2"><h3>尾部收齐</h3><p>只有超过反向结束的通信尾部直接增加单步耗时。参数使用不一致或 collective 顺序不同可能造成等待甚至挂起，需要检查图与调用约定。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="ddp-gradient-buckets">
+      <figcaption><h3>梯度就绪后发起通信，下一层反向继续执行</h3><p id="schematic-caption">示例两张数据并行卡各持完整参数，输入样本不同。每个 bucket 收齐梯度后进行 AllReduce。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "梯度就绪后发起通信，下一层反向继续执行", "caption": "示例两张数据并行卡各持完整参数，输入样本不同。每个 bucket 收齐梯度后进行 AllReduce。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 620, "nodes": [{"id": "data0", "x": 25, "y": 70, "w": 170, "h": 76, "label": "样本批 A", "sub": "rank 0 输入", "kind": "tensor", "tone": "plain", "detail": "本图中的“样本批 A”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。rank 0 输入。它的结果或状态供模型副本 W继续消费。"}, {"id": "data1", "x": 25, "y": 330, "w": 170, "h": 76, "label": "样本批 B", "sub": "rank 1 输入", "kind": "tensor", "tone": "plain", "detail": "本图中的“样本批 B”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。rank 1 输入。它的结果或状态供模型副本 W继续消费。"}, {"id": "model0", "x": 250, "y": 70, "w": 210, "h": 76, "label": "模型副本 W", "sub": "Backward L3→L2→L1", "kind": "op", "tone": "blue", "detail": "本图中的“模型副本 W”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。Backward L3→L2→L1。输入来自样本批 A。它的结果或状态供Bucket 0继续消费。"}, {"id": "model1", "x": 250, "y": 330, "w": 210, "h": 76, "label": "模型副本 W", "sub": "Backward L3→L2→L1", "kind": "op", "tone": "blue", "detail": "本图中的“模型副本 W”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。Backward L3→L2→L1。输入来自样本批 B。它的结果或状态供Bucket 1、继续计算 g₁继续消费。"}, {"id": "b0", "x": 535, "y": 70, "w": 170, "h": 76, "label": "Bucket 0", "sub": "g₃、g₂ 已就绪", "kind": "tensor", "tone": "teal", "detail": "本图中的“Bucket 0”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。g₃、g₂ 已就绪。输入来自模型副本 W。它的结果或状态供AllReduce继续消费。"}, {"id": "b1", "x": 535, "y": 330, "w": 170, "h": 76, "label": "Bucket 1", "sub": "g₃、g₂ 已就绪", "kind": "tensor", "tone": "teal", "detail": "本图中的“Bucket 1”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。g₃、g₂ 已就绪。输入来自模型副本 W。它的结果或状态供AllReduce继续消费。"}, {"id": "reduce", "x": 770, "y": 200, "w": 200, "h": 76, "label": "AllReduce", "sub": "(g⁽⁰⁾+g⁽¹⁾)/2", "kind": "op", "tone": "amber", "detail": "本图中的“AllReduce”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。(g⁽⁰⁾+g⁽¹⁾)/2。输入来自Bucket 0、Bucket 1。它的结果或状态供相同优化器更新继续消费。"}, {"id": "next0", "x": 535, "y": 490, "w": 170, "h": 76, "label": "继续计算 g₁", "sub": "与 Bucket 通信重叠", "kind": "op", "tone": "blue", "detail": "本图中的“继续计算 g₁”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。与 Bucket 通信重叠。输入来自模型副本 W。它的结果或状态供相同优化器更新继续消费。"}, {"id": "update", "x": 770, "y": 450, "w": 200, "h": 76, "label": "相同优化器更新", "sub": "两卡继续保持一致 W", "kind": "output", "tone": "teal", "detail": "本图中的“相同优化器更新”表示梯度就绪后发起通信，下一层反向继续执行中的实际数据对象或计算模块。两卡继续保持一致 W。输入来自AllReduce、继续计算 g₁。"}], "edges": [{"to": "model0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "data0"}, {"to": "model1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "data1"}, {"to": "b0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "model0"}, {"to": "b1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "model1"}, {"to": "reduce", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b0"}, {"to": "reduce", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b1"}, {"to": "update", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "reduce"}, {"to": "next0", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "model1"}, {"to": "update", "label": "下个 bucket", "fromPort": "right", "toPort": "left", "kind": "data", "from": "next0"}], "groups": [{"x": 225, "y": 25, "w": 505, "h": 160, "label": "rank 0"}, {"x": 225, "y": 285, "w": 505, "h": 290, "label": "rank 1"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{exposed}}=\max(0,T_{\mathrm{last\ comm}}-T_{\mathrm{backward}})">T_{\mathrm{exposed}}=\max(0,T_{\mathrm{last\ comm}}-T_{\mathrm{backward}})</div></div>

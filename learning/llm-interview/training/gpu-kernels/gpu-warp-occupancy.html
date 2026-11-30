@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>同一个 kernel 每个线程要占 128 个寄存器，可能只能在 SM 放下少数 block。把寄存器降到 64 后能多放几组线程，但如果编译器把溢出的临时值写进显存，等待反而可能更多。</p></div>
       <p class="takeaway">Occupancy 描述可驻留线程组的比例，要结合就绪线程和资源消耗判断性能。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一个 SM 怎样安排线程组</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先编成组</strong><span>一个 block 有 256 个线程，按 32 个线程一组，共得到 8 个 warp。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>检查座位</strong><span>如果线程数上限允许 8 个 block，但寄存器只够 2 个，就只能驻留 2 个。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>轮换执行</strong><span>2 个 block 提供 16 个 warp，与该 SM 的 warp 容量比较即可计算占用率。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先编成组</h3><p>一个 block 只能整体放到一个 SM。线程在逻辑上分成 warp，硬件从满足依赖的 warp 发射指令，等待数据的 warp 暂时让出机会。</p></div><div class="step-detail" id="visual-detail-1"><h3>检查座位</h3><p>寄存器和共享内存由驻留 block 分摊。实际硬件还有分配粒度和分区限制，因此手算结果是帮助理解的估计，精确值应查看编译器与硬件工具。</p></div><div class="step-detail" id="visual-detail-2"><h3>轮换执行</h3><p>驻留不等于就绪。若 16 个 warp 都依赖同一次慢访存，调度器仍无事可做。需同时观察可发射 warp、访存等待与指令依赖。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="gpu-warp-occupancy">
+      <figcaption><h3>SM 资源限制怎样决定驻留 warp</h3><p id="schematic-caption">示例一 block 有 256 线程，即 8 个 warp。两份 block 争用 SM 的寄存器与共享内存。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "SM 资源限制怎样决定驻留 warp", "caption": "示例一 block 有 256 线程，即 8 个 warp。两份 block 争用 SM 的寄存器与共享内存。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 560, "nodes": [{"id": "grid", "x": 20, "y": 245, "w": 170, "h": 76, "label": "Grid", "sub": "2 个驻留 block", "kind": "tensor", "tone": "plain", "detail": "本图中的“Grid”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。2 个驻留 block。它的结果或状态供Block 0、Block 1继续消费。"}, {"id": "b0", "x": 235, "y": 95, "w": 170, "h": 76, "label": "Block 0", "sub": "256 threads = 8 warps", "kind": "tensor", "tone": "teal", "detail": "本图中的“Block 0”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。256 threads = 8 warps。输入来自Grid。它的结果或状态供寄存器池、Warp Scheduler、共享内存池继续消费。"}, {"id": "b1", "x": 235, "y": 375, "w": 170, "h": 76, "label": "Block 1", "sub": "256 threads = 8 warps", "kind": "tensor", "tone": "teal", "detail": "本图中的“Block 1”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。256 threads = 8 warps。输入来自Grid。它的结果或状态供共享内存池、Warp Scheduler、寄存器池继续消费。"}, {"id": "reg", "x": 480, "y": 70, "w": 170, "h": 76, "label": "寄存器池", "sub": "每 block 用量 × 驻留数", "kind": "store", "tone": "amber", "detail": "本图中的“寄存器池”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。每 block 用量 × 驻留数。输入来自Block 0、Block 1。"}, {"id": "shared", "x": 480, "y": 225, "w": 170, "h": 76, "label": "共享内存池", "sub": "每 block 用量 × 驻留数", "kind": "store", "tone": "amber", "detail": "本图中的“共享内存池”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。每 block 用量 × 驻留数。输入来自Block 1、Block 0。"}, {"id": "sched", "x": 480, "y": 390, "w": 220, "h": 76, "label": "Warp Scheduler", "sub": "从 16 个驻留 warp 中选 ready warp", "kind": "op", "tone": "blue", "detail": "本图中的“Warp Scheduler”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。从 16 个驻留 warp 中选 ready warp。输入来自Block 0、Block 1。它的结果或状态供执行管线、Occupancy继续消费。"}, {"id": "issue", "x": 760, "y": 225, "w": 210, "h": 76, "label": "执行管线", "sub": "Tensor / CUDA / Load-Store", "kind": "output", "tone": "blue", "detail": "本图中的“执行管线”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。Tensor / CUDA / Load-Store。输入来自Warp Scheduler。"}, {"id": "occ", "x": 760, "y": 390, "w": 210, "h": 76, "label": "Occupancy", "sub": "16 / 64 = 25%", "kind": "tensor", "tone": "teal", "detail": "本图中的“Occupancy”表示SM 资源限制怎样决定驻留 warp中的实际数据对象或计算模块。16 / 64 = 25%。输入来自Warp Scheduler。"}], "edges": [{"to": "b0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "grid"}, {"to": "b1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "grid"}, {"to": "reg", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b0"}, {"to": "shared", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b1"}, {"to": "sched", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b0"}, {"to": "sched", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b1"}, {"to": "issue", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sched"}, {"to": "occ", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sched"}, {"from": "b0", "to": "shared", "fromPort": "right", "toPort": "left", "label": "", "kind": "data"}, {"from": "b1", "to": "reg", "fromPort": "right", "toPort": "left", "label": "", "kind": "data"}], "groups": [{"x": 215, "y": 35, "w": 510, "h": 470, "label": "一个 SM 的驻留资源与调度"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="W_b=\left\lceil\frac{T_b}{32}\right\rceil,\qquad O=\frac{n_b W_b}{W_{\mathrm{SM}}}">W_b=\left\lceil\frac{T_b}{32}\right\rceil,\qquad O=\frac{n_b W_b}{W_{\mathrm{SM}}}</div></div>

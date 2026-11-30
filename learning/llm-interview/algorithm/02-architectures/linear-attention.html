@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,21 +36,35 @@
       <div class="everyday-example"><p>特征维度为 64 时，状态矩阵有 64×64 个数。历史从 1,000 token 增到 10,000 token，状态形状仍不变。下面用小向量比较直接计算和先累计状态的结果，再看多个相似 key 写入后怎样互相影响。</p></div>
       <p class="takeaway">可分解的相似度允许先累计状态，再按查询读取。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>历史越来越长，能只维护一张固定笔记吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>把键值写入状态</strong><span>每来一个 token，把键特征与内容的外积加到固定矩阵上。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>把查询投向笔记</strong><span>新查询只与状态相乘，同时用累计键特征做归一化。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查记忆干扰</strong><span>多个相似键会写进相近方向，读取时可能混合彼此内容。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>把键值写入状态</h3><p>若权重可写成 φ(q)ᵀφ(k)，先用历史 key 特征和 value 外积累计状态，再与 query 相乘。对归一化版本，分母由单独的 key 特征和 z 得到。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></div><div class="step-detail" id="visual-detail-1"><h3>把查询投向笔记</h3><p>自回归解码更新 S、z 的存储规模与序列长度无关。训练可用扫描或分块并行，具体速度对状态维度、内核与访存敏感。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查记忆干扰</h3><p>该计算适用于这里定义的可分离核。普通 softmax 注意力使用 exp(qᵀk) 核，有限维特征可做近似或更换核。压缩历史会产生容量和串扰问题。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></div></div>
-    </figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="linear-attention">
+      <figcaption><h3>固定矩阵状态与归一化状态共同参与读取</h3><p id="schematic-caption">本图使用 S 为 key×value 方向的归一化核注意力。外积写入 S，键特征写入 z，查询读取两个状态后相除。根本计算是可分离核，具体状态维度为教学符号。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2006.16236" target="_blank" rel="noopener noreferrer">Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "固定矩阵状态与归一化状态共同参与读取", "caption": "本图使用 S 为 key×value 方向的归一化核注意力。外积写入 S，键特征写入 z，查询读取两个状态后相除。根本计算是可分离核，具体状态维度为教学符号。", "width": 1000, "height": 760, "nodes": [{"id": "k", "x": 35, "y": 65, "w": 175, "h": 70, "label": "φ(kₜ)", "kind": "tensor", "tone": "plain", "sub": "d_k × 1", "detail": "φ(kₜ)。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "v", "x": 35, "y": 240, "w": 175, "h": 70, "label": "vₜ", "kind": "tensor", "tone": "plain", "sub": "d_v × 1", "detail": "vₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "outer", "x": 300, "y": 145, "w": 215, "h": 85, "label": "φ(kₜ) vₜᵀ", "kind": "op", "tone": "plain", "sub": "d_k × d_v", "detail": "φ(kₜ) vₜᵀ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "sp", "x": 300, "y": 330, "w": 215, "h": 80, "label": "Sₜ₋₁", "kind": "store", "tone": "amber", "sub": "d_k × d_v", "detail": "Sₜ₋₁。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "s", "x": 640, "y": 145, "w": 260, "h": 85, "label": "Sₜ = Sₜ₋₁ + 外积", "kind": "store", "tone": "teal", "sub": "d_k × d_v", "detail": "Sₜ = Sₜ₋₁ + 外积。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "z", "x": 35, "y": 440, "w": 250, "h": 80, "label": "zₜ = zₜ₋₁ + φ(kₜ)", "kind": "store", "tone": "plain", "sub": "d_k × 1", "detail": "zₜ = zₜ₋₁ + φ(kₜ)。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "q", "x": 350, "y": 565, "w": 215, "h": 75, "label": "φ(qₜ)", "kind": "tensor", "tone": "plain", "sub": "d_k × 1", "detail": "φ(qₜ)。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "num", "x": 640, "y": 330, "w": 260, "h": 80, "label": "分子 φ(qₜ)ᵀSₜ", "kind": "op", "tone": "plain", "sub": "1 × d_v", "detail": "分子 φ(qₜ)ᵀSₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "den", "x": 640, "y": 485, "w": 260, "h": 80, "label": "分母 φ(qₜ)ᵀzₜ+ε", "kind": "op", "tone": "plain", "sub": "标量", "detail": "分母 φ(qₜ)ᵀzₜ+ε。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 640, "y": 645, "w": 260, "h": 65, "label": "yₜ = 分子 / 分母", "kind": "output", "tone": "plain", "sub": "1 × d_v", "detail": "yₜ = 分子 / 分母。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "outer", "fromPort": "right", "toPort": "top", "kind": "data", "from": "k"}, {"to": "outer", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "v"}, {"to": "s", "fromPort": "right", "toPort": "left", "kind": "data", "from": "outer"}, {"to": "s", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "sp", "points": [[523, 370.0], [523, 238], [770.0, 238]]}, {"to": "z", "fromPort": "left", "toPort": "left", "kind": "data", "from": "k", "points": [[15, 100], [15, 480]]}, {"to": "num", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "s"}, {"to": "num", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "den", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "den", "fromPort": "right", "toPort": "left", "kind": "data", "from": "z"}, {"to": "out", "fromPort": "right", "toPort": "right", "kind": "data", "from": "num", "points": [[950, 370], [950, 677.5]]}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "den"}], "groups": [], "notes": [{"x": 30, "y": 742, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention", "https://arxiv.org/abs/2006.16236"]]}</script>
+    </figure><section class="state-laboratory" data-state-matrix>
+      <h3>逐个 token 观察矩阵怎么变</h3>
+      <p>用 4 维 key 和 value 查看每一步的数值。每步以当前 key 作为 query，读取刚写入的方向。统一用 M 表示 value × key 方向的状态矩阵。线性累加版本同时维护归一化向量，其矩阵方向对应本页公式中状态的转置。</p>
+      <form class="state-parameters">
+        <label>写入规则<select name="rule"><option value="linear" selected>线性累加写入</option><option value="delta">Delta 残差改写</option><option value="gated-delta">Gated Delta · 衰减与改写</option></select></label>
+        <label>key 的关系<select name="keys"><option value="overlap">相似 key · 会相互影响</option><option value="orthogonal">正交 key · 方向独立</option></select></label>
+        <label for="state-alpha">α 旧状态保留 <output for="state-alpha">0.85</output><input id="state-alpha" name="alpha" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+        <label for="state-beta">β 本次改写 <output for="state-beta">1.00</output><input id="state-beta" name="beta" type="range" min="0" max="1" step="0.01" value="1"></label>
+      </form>
+      <div class="state-tokens" data-tokens></div>
+      <div class="state-actions"><button type="button" data-state-next>下一个 token</button><button type="button" data-state-prev>上一个 token</button><button type="button" data-state-reset>重置序列</button></div>
+      <div class="state-matrices" data-matrices></div>
+      <p class="matrix-legend">行对应 value 维度，列对应 key 维度。青色为正，琥珀色为负，颜色越深表示绝对值越大。</p>
+      <div class="state-vectors" data-vectors></div>
+      <p data-state-status class="state-status" role="status"></p>
+      <p class="muted">参数变动会重放已读前缀。数据固定，key 已归一化，便于比较正交与相似方向。数值展示保留两位小数，内部以双精度计算。</p>
+    </section></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="S_t=S_{t-1}+\phi(k_t)v_t^{\mathsf T},\quad z_t=z_{t-1}+\phi(k_t),\quad y_t=\frac{\phi(q_t)^{\mathsf T}S_t}{\phi(q_t)^{\mathsf T}z_t+\epsilon}">S_t=S_{t-1}+\phi(k_t)v_t^{\mathsf T},\quad z_t=z_{t-1}+\phi(k_t),\quad y_t=\frac{\phi(q_t)^{\mathsf T}S_t}{\phi(q_t)^{\mathsf T}z_t+\epsilon}</div></div>
           <dl class="symbol-list"><div><dt>φ</dt><dd>指定的特征映射</dd></div><div><dt>qₜ、kₜ、vₜ</dt><dd>当前查询、键和内容</dd></div><div><dt>Sₜ</dt><dd>累积的键与内容外积状态</dd></div><div><dt>zₜ</dt><dd>用于归一化的累积键特征</dd></div><div><dt>ε</dt><dd>稳定分母的小常数</dd></div></dl><p>可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></section></section>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>容量为 3，先访问 A、B、C，顺序从旧到新为 A→B→C。再次访问 A，变成 B→C→A。接着访问 D，需要淘汰 B，留下 C→A→D。若采用先进先出，命中 A 不刷新顺序，就会淘汰 A。</p></div>
       <p class="takeaway">LRU 必须在命中后刷新顺序，缓存策略还需要结合真实访问分布选择。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>桌上只能放三本书，新来一本该收走哪本？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>查找是否命中</strong><span>先用 key 查询缓存。命中取值，缺失才需要回源加载。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>刷新访问顺序</strong><span>每次命中或覆盖旧键，都将条目移动到最近使用的一端。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>超限就淘汰</strong><span>插入新键后检查容量，从最久未使用端移除条目。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>查找是否命中</h3><p>哈希表让查找不必从头扫描顺序。实验为便于展示使用小列表，参考实现用 OrderedDict。生产缓存还要区分不存在的键与合法的空值。</p></div><div class="step-detail" id="visual-detail-1"><h3>刷新访问顺序</h3><p>LRU 的顺序反映最近一次使用。若只在插入时排队，行为会变成先进先出。手写双向链表时需保证前后指针与哈希索引始终一致。</p></div><div class="step-detail" id="visual-detail-2"><h3>超限就淘汰</h3><p>容量按条数时淘汰一个可能就足够。对象大小差异大时应按字节计量，并可能连续淘汰多个条目。零容量仍应安全执行，始终不保留条目。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="implement-lru">
+      <figcaption><h3>Hash 索引与双向链表共同维护 LRU 状态</h3><p id="schematic-caption">上方链表按从 LRU 到 MRU 排列，下方为一次 get(A) 后的顺序。哈希索引用键定位节点，摘链与移尾改变相邻指针。图中箭头旁的 prev/next 表达双向链表关系，索引表保存的是节点引用而非复制一份链表值。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Hash 索引与双向链表共同维护 LRU 状态", "caption": "上方链表按从 LRU 到 MRU 排列，下方为一次 get(A) 后的顺序。哈希索引用键定位节点，摘链与移尾改变相邻指针。图中箭头旁的 prev/next 表达双向链表关系，索引表保存的是节点引用而非复制一份链表值。", "width": 1000, "height": 790, "nodes": [{"id": "hash", "x": 45, "y": 75, "w": 255, "h": 200, "label": "Hash 索引", "sub": "key → node reference", "kind": "matrix", "tone": "teal", "detail": "Hash 索引 在这个例子中表示 key → node reference。其结果沿图中所标的数据或控制关系到达nodeA、get(A)。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [["A", "nodeA"], ["B", "nodeB"], ["C", "nodeC"]]}, {"id": "a", "x": 390, "y": 80, "w": 150, "h": 74, "label": "nodeA", "sub": "key=A · LRU", "kind": "tensor", "tone": "plain", "detail": "nodeA 在这个例子中表示 key=A · LRU。它接收Hash 索引、nodeB的输入或状态。其结果沿图中所标的数据或控制关系到达nodeB。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "b", "x": 600, "y": 80, "w": 150, "h": 74, "label": "nodeB", "sub": "key=B", "kind": "tensor", "tone": "plain", "detail": "nodeB 在这个例子中表示 key=B。它接收nodeA、nodeC的输入或状态。其结果沿图中所标的数据或控制关系到达nodeC、nodeA。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "c", "x": 810, "y": 80, "w": 150, "h": 74, "label": "nodeC", "sub": "key=C · MRU", "kind": "tensor", "tone": "plain", "detail": "nodeC 在这个例子中表示 key=C · MRU。它接收nodeB的输入或状态。其结果沿图中所标的数据或控制关系到达nodeB。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "get", "x": 390, "y": 305, "w": 240, "h": 74, "label": "get(A)", "sub": "命中并返回 valueA", "kind": "op", "tone": "amber", "detail": "get(A) 在这个例子中表示 命中并返回 valueA。它接收Hash 索引的输入或状态。其结果沿图中所标的数据或控制关系到达摘链 + 移尾。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "unlink", "x": 730, "y": 305, "w": 240, "h": 74, "label": "摘链 + 移尾", "sub": "修改固定数量的指针", "kind": "op", "tone": "plain", "detail": "摘链 + 移尾 在这个例子中表示 修改固定数量的指针。它接收get(A)的输入或状态。其结果沿图中所标的数据或控制关系到达nodeA。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "b2", "x": 390, "y": 535, "w": 150, "h": 74, "label": "nodeB", "sub": "LRU", "kind": "tensor", "tone": "plain", "detail": "nodeB 在这个例子中表示 LRU。它接收nodeC的输入或状态。其结果沿图中所标的数据或控制关系到达nodeC、新键到来且已满。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "c2", "x": 600, "y": 535, "w": 150, "h": 74, "label": "nodeC", "sub": "中间", "kind": "tensor", "tone": "plain", "detail": "nodeC 在这个例子中表示 中间。它接收nodeB、nodeA的输入或状态。其结果沿图中所标的数据或控制关系到达nodeA、nodeB。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "a2", "x": 810, "y": 535, "w": 150, "h": 74, "label": "nodeA", "sub": "MRU", "kind": "tensor", "tone": "teal", "detail": "nodeA 在这个例子中表示 MRU。它接收摘链 + 移尾、nodeC的输入或状态。其结果沿图中所标的数据或控制关系到达nodeC。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "evict", "x": 45, "y": 525, "w": 255, "h": 74, "label": "新键到来且已满", "sub": "淘汰当前 LRU=nodeB", "kind": "output", "tone": "plain", "detail": "新键到来且已满 在这个例子中表示 淘汰当前 LRU=nodeB。它接收nodeB的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "hash", "to": "a", "fromPort": "right", "toPort": "left", "kind": "data", "label": "A 的节点"}, {"from": "a", "to": "b", "fromPort": "right", "toPort": "left", "kind": "data", "label": "next"}, {"from": "b", "to": "c", "fromPort": "right", "toPort": "left", "kind": "data", "label": "next"}, {"from": "b", "to": "a", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "prev", "points": [[675, 195], [465, 195]], "labelX": 570, "labelY": 190}, {"from": "c", "to": "b", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "prev", "points": [[885, 225], [675, 225]], "labelX": 780, "labelY": 220}, {"from": "hash", "to": "get", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "O(1) 定位", "points": [[172.5, 342]]}, {"from": "get", "to": "unlink", "fromPort": "right", "toPort": "left", "kind": "data", "label": "已定位 nodeA"}, {"from": "unlink", "to": "a2", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "放到 MRU", "points": [[850, 465], [885, 465]]}, {"from": "b2", "to": "c2", "fromPort": "right", "toPort": "left", "kind": "data", "label": "next"}, {"from": "c2", "to": "a2", "fromPort": "right", "toPort": "left", "kind": "data", "label": "next"}, {"from": "c2", "to": "b2", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "prev", "points": [[675, 660], [465, 660]]}, {"from": "a2", "to": "c2", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "prev", "points": [[885, 690], [675, 690]]}, {"from": "b2", "to": "evict", "fromPort": "left", "toPort": "right", "kind": "control", "label": "需淘汰时"}], "groups": [{"x": 350, "y": 35, "w": 630, "h": 240, "label": "访问前 / LRU → MRU"}, {"x": 350, "y": 485, "w": 630, "h": 250, "label": "访问 A 后 / 同一组节点"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>命中率</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathrm{HitRate}=\frac{N_{\mathrm{hit}}}{N_{\mathrm{request}}},\qquad |C|\le K">\mathrm{HitRate}=\frac{N_{\mathrm{hit}}}{N_{\mathrm{request}}},\qquad |C|\le K</div></div>

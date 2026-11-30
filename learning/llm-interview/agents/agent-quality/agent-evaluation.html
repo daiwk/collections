@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>单次成功率 70% 的任务，试三次至少一次成功的概率约 97.3%。但三次全部成功的概率只有 34.3%。如果产品要求用户每次请求都可靠，前一个漂亮数字会掩盖大量不稳定。</p></div>
       <p class="takeaway">评测应说明用户是否能重试、是否有验证器选择结果，以及错误的实际后果。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>偶尔成功与稳定成功的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>定义可观察结果</strong><span>把订票、退款或修复任务配上状态检查与正确性条件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>在重置环境重复</strong><span>多次运行同一任务，记录成功、失败、成本与轨迹。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按目标选择指标</strong><span>分别报告单次成功、至少一次成功和重复全成功。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>定义可观察结果</h3><p>评测器不能只读最终语气。订票要查订单，退款要核对金额与规则，代码要检查补丁和测试。任务说明与验收脚本应使用相同约定。</p></div><div class="step-detail" id="visual-detail-1"><h3>在重置环境重复</h3><p>每次试验重置数据库或沙箱，固定依赖与工具版本。否则前一次残留订单或文件可能帮助下一次，也可能造成冲突，污染结果。</p></div><div class="step-detail" id="visual-detail-2"><h3>按目标选择指标</h3><p>能力探索和稳定性回归需要不同指标。任务难度与失败相关性会影响聚合，报告时按任务计算并说明样本数与随机性。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-evaluation">
+      <figcaption><h3>同一任务多次独立运行形成成功矩阵</h3><p id="schematic-caption">固定任务集与环境快照为每次运行提供共同起点，重复执行后由外部验收器判断成功。矩阵每行是任务、每列是一次运行，单元格展示教学成功记录。汇总同时保留任务切片，避免把多次尝试混成一次稳定成功。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一任务多次独立运行形成成功矩阵", "caption": "固定任务集与环境快照为每次运行提供共同起点，重复执行后由外部验收器判断成功。矩阵每行是任务、每列是一次运行，单元格展示教学成功记录。汇总同时保留任务切片，避免把多次尝试混成一次稳定成功。", "width": 1000, "height": 750, "nodes": [{"id": "tasks", "x": 45, "y": 65, "w": 190, "h": 74, "label": "固定任务集", "sub": "task A / B / C", "kind": "store", "tone": "plain", "detail": "固定任务集 在这个例子中表示 task A / B / C。其结果沿图中所标的数据或控制关系到达重复执行。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "env", "x": 45, "y": 275, "w": 190, "h": 74, "label": "可复现环境", "sub": "相同数据与初始状态", "kind": "store", "tone": "plain", "detail": "可复现环境 在这个例子中表示 相同数据与初始状态。其结果沿图中所标的数据或控制关系到达重复执行。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "runs", "x": 355, "y": 160, "w": 230, "h": 74, "label": "重复执行", "sub": "3 tasks × 4 runs", "kind": "op", "tone": "teal", "detail": "重复执行 在这个例子中表示 3 tasks × 4 runs。它接收固定任务集、可复现环境的输入或状态。其结果沿图中所标的数据或控制关系到达外部验收器、完整运行轨迹。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "validator", "x": 725, "y": 160, "w": 190, "h": 74, "label": "外部验收器", "sub": "最终状态 / 可执行测试", "kind": "op", "tone": "plain", "detail": "外部验收器 在这个例子中表示 最终状态 / 可执行测试。它接收重复执行的输入或状态。其结果沿图中所标的数据或控制关系到达任务 × 运行。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "matrix", "x": 690, "y": 365, "w": 270, "h": 180, "label": "任务 × 运行", "sub": ["1=成功，0=失败", "固定教学记录"], "kind": "matrix", "tone": "teal", "detail": "任务 × 运行 在这个例子中表示 1=成功，0=失败 / 固定教学记录。它接收外部验收器的输入或状态。其结果沿图中所标的数据或控制关系到达统计与切片。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [[1, 1, 1, 1], [1, 0, 1, 0], [0, 0, 1, 0]]}, {"id": "trace", "x": 355, "y": 380, "w": 230, "h": 74, "label": "完整运行轨迹", "sub": "动作 / 工具 / 错误", "kind": "store", "tone": "plain", "detail": "完整运行轨迹 在这个例子中表示 动作 / 工具 / 错误。它接收重复执行的输入或状态。其结果沿图中所标的数据或控制关系到达统计与切片。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "stats", "x": 355, "y": 610, "w": 270, "h": 74, "label": "统计与切片", "sub": "成功率 + 波动 + 成本", "kind": "output", "tone": "plain", "detail": "统计与切片 在这个例子中表示 成功率 + 波动 + 成本。它接收任务 × 运行、完整运行轨迹、对照系统的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "baseline", "x": 45, "y": 590, "w": 190, "h": 74, "label": "对照系统", "sub": "同任务与预算", "kind": "tensor", "tone": "plain", "detail": "对照系统 在这个例子中表示 同任务与预算。其结果沿图中所标的数据或控制关系到达统计与切片。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "tasks", "to": "runs", "fromPort": "right", "toPort": "top", "kind": "data", "label": "任务输入", "points": [[470, 102]]}, {"from": "env", "to": "runs", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "重置状态", "points": [[470, 312]]}, {"from": "runs", "to": "validator", "fromPort": "right", "toPort": "left", "kind": "data", "label": "运行结果"}, {"from": "validator", "to": "matrix", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "成功标签"}, {"from": "runs", "to": "trace", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "保留事件"}, {"from": "matrix", "to": "stats", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "按任务汇总", "points": [[825, 647]]}, {"from": "trace", "to": "stats", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "定位失败"}, {"from": "baseline", "to": "stats", "fromPort": "right", "toPort": "left", "kind": "data", "label": "比较基线"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\ge1}=1-(1-p)^k,\qquad P_{\mathrm{all}}=p^k">P_{\ge1}=1-(1-p)^k,\qquad P_{\mathrm{all}}=p^k</div></div>

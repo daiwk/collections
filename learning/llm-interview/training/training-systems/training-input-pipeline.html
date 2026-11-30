@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>三条文本长度为 100、200、500，直接补齐到 500 要处理 1500 个位置，其中只有 800 个有效，利用率为 53.3%。如果按长度组织或合理拼接，能减少填充，但跨文档注意力要按训练定义设置。</p></div>
       <p class="takeaway">数据管线要同时提高供给速度和有效 token 比例，避免 GPU 等数据或计算填充。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从磁盘到有效训练 token</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>提前准备</strong><span>CPU 读取、解码和分词下一批，缓冲区与当前 GPU 计算并行。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>减少空位置</strong><span>按长度分桶，或将多条短文本装入同一长序列，降低 padding。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>稳定交付</strong><span>用 H2D 把批送入 GPU，记录有效 token 和等待，并保存数据游标。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>提前准备</h3><p>预取能覆盖平均准备时间，却无法无限吸收慢存储或极端长尾。过多 worker 还可能争抢 I/O 和内存，需要观察批次 ready 时间。</p></div><div class="step-detail" id="visual-detail-1"><h3>减少空位置</h3><p>Packing 要同时设置文档边界、位置编号、注意力掩码和 loss mask。不能只把 token 拼起来就认为训练目标仍与原来一致。</p></div><div class="step-detail" id="visual-detail-2"><h3>稳定交付</h3><p>恢复训练时要知道哪些数据已消费。多卡分片与 shuffle 应避免无意重复或遗漏，尤其在 worker 数或拓扑改变之后。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-input-pipeline">
+      <figcaption><h3>CPU 多 worker 产出 batch，GPU 同时消费上一批</h3><p id="schematic-caption">数据经过读取、分词与拼批，再由固定内存经 H2D 进入 GPU。示例展示 padding/packing 两种布局，队列用来吸收生产时间波动。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "CPU 多 worker 产出 batch，GPU 同时消费上一批", "caption": "数据经过读取、分词与拼批，再由固定内存经 H2D 进入 GPU。示例展示 padding/packing 两种布局，队列用来吸收生产时间波动。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 620, "nodes": [{"id": "files", "x": 30, "y": 220, "w": 170, "h": 76, "label": "训练数据分片", "sub": "文本 / token records", "kind": "store", "tone": "blue", "detail": "本图中的“训练数据分片”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。文本 / token records。它的结果或状态供CPU Worker 0、CPU Worker 1继续消费。"}, {"id": "w0", "x": 265, "y": 65, "w": 170, "h": 76, "label": "CPU Worker 0", "sub": "读取 + 分词", "kind": "op", "tone": "blue", "detail": "本图中的“CPU Worker 0”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。读取 + 分词。输入来自训练数据分片。它的结果或状态供Collate / Packing继续消费。"}, {"id": "w1", "x": 265, "y": 390, "w": 170, "h": 76, "label": "CPU Worker 1", "sub": "读取 + 分词", "kind": "op", "tone": "blue", "detail": "本图中的“CPU Worker 1”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。读取 + 分词。输入来自训练数据分片。它的结果或状态供Collate / Packing继续消费。"}, {"id": "collate", "x": 515, "y": 220, "w": 200, "h": 76, "label": "Collate / Packing", "sub": "样本边界 + loss mask", "kind": "op", "tone": "amber", "detail": "本图中的“Collate / Packing”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。样本边界 + loss mask。输入来自CPU Worker 0、CPU Worker 1。它的结果或状态供Batch token 布局、预取队列继续消费。"}, {"id": "layout", "x": 515, "y": 430, "w": 220, "h": 130, "label": "Batch token 布局", "sub": "■有效 □padding", "kind": "matrix", "tone": "teal", "detail": "本图中的“Batch token 布局”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。■有效 □padding。输入来自Collate / Packing。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [["■", "■", "□", "□"], ["■", "■", "■", "■"]]}, {"id": "queue", "x": 785, "y": 65, "w": 190, "h": 76, "label": "预取队列", "sub": "Pinned CPU buffers", "kind": "store", "tone": "amber", "detail": "本图中的“预取队列”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。Pinned CPU buffers。输入来自Collate / Packing。它的结果或状态供H2D Copy继续消费。"}, {"id": "h2d", "x": 785, "y": 220, "w": 190, "h": 76, "label": "H2D Copy", "sub": "异步搬运到设备", "kind": "op", "tone": "teal", "detail": "本图中的“H2D Copy”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。异步搬运到设备。输入来自预取队列。它的结果或状态供GPU Compute继续消费。"}, {"id": "gpu", "x": 785, "y": 390, "w": 190, "h": 76, "label": "GPU Compute", "sub": "消费 batch i，预取 i+1", "kind": "output", "tone": "teal", "detail": "本图中的“GPU Compute”表示CPU 多 worker 产出 batch，GPU 同时消费上一批中的实际数据对象或计算模块。消费 batch i，预取 i+1。输入来自H2D Copy。"}], "edges": [{"to": "w0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "files"}, {"to": "w1", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "files"}, {"to": "collate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "w0"}, {"to": "collate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "w1"}, {"to": "layout", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "collate"}, {"to": "queue", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "collate"}, {"to": "h2d", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "queue"}, {"to": "gpu", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "h2d"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\eta_{\mathrm{token}}=\frac{N_{\mathrm{valid}}}{N_{\mathrm{processed}}},\qquad t_{i,\mathrm{start}}=\max(t_{i-1,\mathrm{end}},t_{i,\mathrm{ready}})">\eta_{\mathrm{token}}=\frac{N_{\mathrm{valid}}}{N_{\mathrm{processed}}},\qquad t_{i,\mathrm{start}}=\max(t_{i-1,\mathrm{end}},t_{i,\mathrm{ready}})</div></div>

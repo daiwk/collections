@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>两条样本分别长 300 和 500。各自补到 1,024 时总共占 2,048 个位置，有效比例约 39%。拼在一个 1,024 容器里，有效比例约 78%。下面观察不同装箱策略和文档边界怎样影响有效利用率。</p></div>
       <p class="takeaway">Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>短作业能拼在一张纸上，少浪费空白吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先量每条样本</strong><span>统计有效长度，选择顺序装箱或更紧凑的长度分组策略。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>拼装并画边界</strong><span>将样本接到容器中，保存文档编号、位置和损失掩码。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>隔离上下文</strong><span>用分块因果掩码防止后一个样本偷看前一个样本的无关内容。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先量每条样本</h3><p>把短序列放进固定长度 pack 降低填充。按长度分桶、顺序装箱与 first-fit decreasing 会改变利用率和样本顺序。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></div><div class="step-detail" id="visual-detail-1"><h3>拼装并画边界</h3><p>保持独立样本语义时，用 block-diagonal causal mask 限制跨样本注意力，准确处理各样本的起始和位置编码，并屏蔽跨样本 next-token 标签。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></div><div class="step-detail" id="visual-detail-2"><h3>隔离上下文</h3><p>有效 token / 分配 slot 衡量填充利用率。逻辑合法的注意力配对数可单独计算，实际计算量依 kernel 是否跳过掩码区域而变化。 Packing 能提高有效位置占比，独立样本还需正确隔离注意力与标签。利用率提升不能直接当作吞吐等比例提升，内核、边界元数据和长度分布都会影响结果。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="sequence-packing">
+      <figcaption><h3>多个短样本共享存储，同时用块掩码隔开注意力</h3><p id="schematic-caption">将 2-token 与 3-token 两条样本放入一条 5-token 序列的教学例子。下三角块允许样本内部看历史，跨样本区域为 0。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2107.02027" target="_blank" rel="noopener noreferrer">Efficient Sequence Packing without Cross-contamination</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "多个短样本共享存储，同时用块掩码隔开注意力", "caption": "将 2-token 与 3-token 两条样本放入一条 5-token 序列的教学例子。下三角块允许样本内部看历史，跨样本区域为 0。", "width": 1000, "height": 680, "nodes": [{"id": "a", "x": 35, "y": 70, "w": 240, "h": 75, "label": "样本 A", "kind": "tensor", "tone": "teal", "sub": "[A₁, A₂]，长度 2", "detail": "样本 A。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "b", "x": 35, "y": 270, "w": 240, "h": 75, "label": "样本 B", "kind": "tensor", "tone": "amber", "sub": "[B₁, B₂, B₃]，长度 3", "detail": "样本 B。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "pack", "x": 360, "y": 70, "w": 280, "h": 90, "label": "紧凑拼接", "kind": "op", "tone": "plain", "sub": "[A₁,A₂,B₁,B₂,B₃]", "detail": "紧凑拼接。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "positions", "x": 705, "y": 70, "w": 250, "h": 85, "label": "位置 / 样本边界", "kind": "tensor", "tone": "plain", "sub": "按训练方案构造", "detail": "位置 / 样本边界。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "mask", "x": 360, "y": 300, "w": 280, "h": 245, "label": "分块因果 mask", "kind": "matrix", "tone": "teal", "sub": "行=query，列=key", "detail": "分块因果 mask。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [[1, 0, 0, 0, 0], [1, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 1, 1, 0], [0, 0, 1, 1, 1]]}, {"id": "attention", "x": 705, "y": 350, "w": 250, "h": 85, "label": "Attention", "kind": "op", "tone": "plain", "sub": "跨样本位置不可读", "detail": "Attention。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "loss", "x": 705, "y": 555, "w": 250, "h": 65, "label": "Loss mask", "kind": "output", "tone": "plain", "sub": "排除 padding / 边界项", "detail": "Loss mask。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "pack", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a"}, {"to": "pack", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "b", "points": [[283, 307.5], [283, 168], [500.0, 168]]}, {"to": "positions", "fromPort": "right", "toPort": "left", "kind": "data", "from": "pack"}, {"to": "mask", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "pack"}, {"to": "attention", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "positions"}, {"to": "attention", "fromPort": "right", "toPort": "left", "kind": "data", "from": "mask"}, {"to": "loss", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "attention"}], "groups": [], "notes": [{"x": 30, "y": 662, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Efficient Sequence Packing without Cross-contamination", "https://arxiv.org/abs/2107.02027"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{utilization}=\frac{\sum_i l_i}{n_{mathrm{packs}}S},\qquad M_{ij}=\begin{cases}0&amp;\operatorname{doc}(i)=\operatorname{doc}(j),\ j\le i\\-\infty&amp;\text{otherwise}\end{cases}">\operatorname{utilization}=\frac{\sum_i l_i}{n_{mathrm{packs}}S},\qquad M_{ij}=\begin{cases}0&amp;\operatorname{doc}(i)=\operatorname{doc}(j),\ j\le i\\-\infty&amp;\text{otherwise}\end{cases}</div></div>

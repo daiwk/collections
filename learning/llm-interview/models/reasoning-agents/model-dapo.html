@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>短回答 4 token，每 token 的目标贡献为 1。长回答 12 token，每 token 贡献为 3。先各自平均再对回答平均，得到 2。将所有 token 合在一起平均，得到 (4×1+12×3)/16=2.5。下面调长回答长度与贡献值。</p></div>
       <p class="takeaway">平均分母决定不同长度回答的权重。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DAPO · 长回答在强化学习里怎样计权的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>明确有效 token</strong><span>先应用回答与 padding 掩码，记录每条完成部分的有效长度。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>选择平均层级</strong><span>回答级平均使每条回答等权，token 级平均使每个有效位置等权。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>联动看训练动态</strong><span>同时观察奖励、长度、熵、裁剪和有效样本比例，避免只改一项就归因全部效果。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>明确有效 token</h3><p>截断、超长和格式异常需要按训练定义处理。分母若包含无效 token，就会改变不同长度回答的实际训练权重。</p></div><div class="step-detail" id="visual-detail-1"><h3>选择平均层级</h3><p>两种方式表达不同目标，不存在脱离任务的统一正确选择。长推理数据会放大它们的差异，因此算法实现必须写清归一化口径。</p></div><div class="step-detail" id="visual-detail-2"><h3>联动看训练动态</h3><p>DAPO 是一组具体算法与系统设计。本页仅演示其中的权重关系，其他机制仍需按原文和代码核对，特别是动态采样改变的数据分布。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-dapo">
+      <figcaption><h3>按 token 汇总的目标让长短回答使用同一个分母</h3><p id="schematic-caption">依据 2025-03 DAPO 报告，聚焦 token-level policy gradient 的计权机制。动态采样、裁剪上界与超长处理在相应节点标出；图中两条回答长度为教学数值。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2503.14476" target="_blank" rel="noopener noreferrer">DAPO 原论文</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "按 token 汇总的目标让长短回答使用同一个分母", "caption": "依据 2025-03 DAPO 报告，聚焦 token-level policy gradient 的计权机制。动态采样、裁剪上界与超长处理在相应节点标出；图中两条回答长度为教学数值。", "width": 1000, "height": 845, "nodes": [{"id": "group", "x": 35, "y": 55, "w": 220, "h": 80, "label": "同题采样组", "kind": "tensor", "tone": "plain", "sub": "不同长度的回答", "detail": "同题采样组。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "filter", "x": 350, "y": 55, "w": 260, "h": 85, "label": "奖励与动态采样筛选", "kind": "op", "tone": "plain", "sub": "组内存在有效学习信号", "detail": "奖励与动态采样筛选。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "reward", "x": 710, "y": 55, "w": 255, "h": 85, "label": "结果奖励 / 优势", "kind": "tensor", "tone": "amber", "sub": "超长奖励处理按配置", "detail": "结果奖励 / 优势。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "short", "x": 35, "y": 295, "w": 220, "h": 80, "label": "短回答，ℓ₁=2", "kind": "tensor", "tone": "plain", "sub": "u₁₁、u₁₂", "detail": "短回答，ℓ₁=2。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "long", "x": 35, "y": 500, "w": 220, "h": 80, "label": "长回答，ℓ₂=4", "kind": "tensor", "tone": "plain", "sub": "u₂₁…u₂₄", "detail": "长回答，ℓ₂=4。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "clip", "x": 350, "y": 295, "w": 260, "h": 95, "label": "Token 策略项 uᵢₜ", "kind": "op", "tone": "teal", "sub": "重要性比与非对称裁剪", "detail": "Token 策略项 uᵢₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "sum", "x": 710, "y": 295, "w": 255, "h": 80, "label": "Σᵢ Σₜ uᵢₜ", "kind": "op", "tone": "plain", "sub": "六个有效 token 之和", "detail": "Σᵢ Σₜ uᵢₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "denom", "x": 350, "y": 500, "w": 260, "h": 80, "label": "有效 token 总数", "kind": "op", "tone": "plain", "sub": "ℓ₁+ℓ₂=6", "detail": "有效 token 总数。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "loss", "x": 710, "y": 500, "w": 255, "h": 80, "label": "Token-level 平均目标", "kind": "output", "tone": "plain", "sub": "总策略项 / 6", "detail": "Token-level 平均目标。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "policy", "x": 710, "y": 710, "w": 255, "h": 75, "label": "更新策略参数", "kind": "param", "tone": "plain", "sub": "梯度作用于有效 token", "detail": "更新策略参数。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}], "edges": [{"to": "filter", "fromPort": "right", "toPort": "left", "kind": "data", "from": "group"}, {"to": "reward", "fromPort": "right", "toPort": "left", "kind": "data", "from": "filter"}, {"to": "clip", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "filter"}, {"to": "clip", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "reward", "points": [[837.5, 148], [618, 148], [618, 342.5]]}, {"to": "clip", "fromPort": "right", "toPort": "left", "kind": "data", "from": "short"}, {"to": "clip", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "long", "points": [[263, 540.0], [263, 398], [480.0, 398]]}, {"to": "sum", "fromPort": "right", "toPort": "left", "kind": "data", "from": "clip"}, {"to": "denom", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "short"}, {"to": "denom", "fromPort": "right", "toPort": "left", "kind": "data", "from": "long"}, {"to": "loss", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "sum"}, {"to": "loss", "fromPort": "right", "toPort": "left", "kind": "data", "from": "denom"}, {"to": "policy", "fromPort": "bottom", "toPort": "top", "kind": "gradient", "from": "loss"}], "groups": [], "notes": [{"x": 30, "y": 827, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DAPO 原论文", "https://arxiv.org/abs/2503.14476"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="J_{\mathrm{response}}=\frac1G\sum_i\frac1{l_i}\sum_tu_{it},\qquad J_{\mathrm{token}}=\frac{\sum_i\sum_tu_{it}}{\sum_i l_i}">J_{\mathrm{response}}=\frac1G\sum_i\frac1{l_i}\sum_tu_{it},\qquad J_{\mathrm{token}}=\frac{\sum_i\sum_tu_{it}}{\sum_i l_i}</div></div>

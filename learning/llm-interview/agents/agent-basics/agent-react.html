@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>先验上认为商店营业的可能性是 70%。若官网公告写着闭店，就应明显降低营业判断。再找到相同公告的转载，增量证据很少。独立官网状态和实时电话确认，通常比同一稿件的多次转载更有价值。</p></div>
       <p class="takeaway">观察的质量影响结论。重复转载存在相关性，不能按独立证据重复相乘。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>查到新信息后改变行动的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>提出待查事实</strong><span>先明确要核对的是“今天是否营业”，而非通常营业时间。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>选择信息动作</strong><span>访问官方公告，或拨打可靠的查询接口获取实时状态。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>读观察再决策</strong><span>根据返回结果更新判断，决定回答、补查或说明不确定性。</span>
-          </button></li></ol><p class="cycle-return">↩ 未满足完成条件时，带着新观察进入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>提出待查事实</h3><p>可验证的待查事实会约束搜索词、时间范围和证据要求。模型的既有知识可以给出候选，但本次结论依赖今天的状态。</p></div><div class="step-detail" id="visual-detail-1"><h3>选择信息动作</h3><p>动作要带回能改变判断的信息。本实验用似然比表示一条支持证据在两种真实状态下出现概率的比值，数值由教学假设给定。</p></div><div class="step-detail" id="visual-detail-2"><h3>读观察再决策</h3><p>ReAct 的重点是让行动结果进入后续循环。原论文用文本推理和动作序列实现这一点。实际系统可只保留必要的决策摘要、工具输入和观察，不必展示内部推理细节。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-react">
+      <figcaption><h3>ReAct 中动作与证据的双向依赖</h3><p id="schematic-caption">图中展示“先查网页，再依据新证据改变下一步”的一次检索任务。动作框含实际工具名，观察框含可引用字段。实线表示工具请求和返回，虚线将新证据送回决策，未把模型内部推理文本当作可验证的事实。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "ReAct 中动作与证据的双向依赖", "caption": "图中展示“先查网页，再依据新证据改变下一步”的一次检索任务。动作框含实际工具名，观察框含可引用字段。实线表示工具请求和返回，虚线将新证据送回决策，未把模型内部推理文本当作可验证的事实。", "width": 1000, "height": 665, "nodes": [{"id": "question", "x": 45, "y": 60, "w": 190, "h": 74, "label": "用户问题", "sub": "博物馆周一开放吗？", "kind": "tensor", "tone": "plain", "detail": "用户问题 在这个例子中表示 博物馆周一开放吗？。其结果沿图中所标的数据或控制关系到达证据上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "state", "x": 365, "y": 60, "w": 190, "h": 74, "label": "证据上下文", "sub": "question + citations", "kind": "store", "tone": "teal", "detail": "证据上下文 在这个例子中表示 question + citations。它接收用户问题、搜索观察的输入或状态。其结果沿图中所标的数据或控制关系到达下一步决策。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "choose", "x": 365, "y": 215, "w": 190, "h": 95, "label": "下一步决策", "sub": "search / open / answer", "kind": "decision", "tone": "teal", "detail": "下一步决策 在这个例子中表示 search / open / answer。它接收证据上下文的输入或状态。其结果沿图中所标的数据或控制关系到达搜索工具、打开官方网页。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "search", "x": 735, "y": 200, "w": 190, "h": 74, "label": "搜索工具", "sub": "query=开放时间", "kind": "op", "tone": "plain", "detail": "搜索请求只包含查询条件。它返回候选网页及片段，片段可帮助定位，但未必是当前且完整的开放时间。"}, {"id": "snippet", "x": 735, "y": 345, "w": 190, "h": 74, "label": "搜索观察", "sub": "片段称周一开放", "kind": "tensor", "tone": "amber", "detail": "搜索观察 在这个例子中表示 片段称周一开放。它接收搜索工具的输入或状态。其结果沿图中所标的数据或控制关系到达证据上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "open", "x": 365, "y": 385, "w": 190, "h": 74, "label": "打开官方网页", "sub": "open(official_url)", "kind": "op", "tone": "plain", "detail": "当片段与来源日期不明确时，模型可以选择读取官方页面。这个动作由观察到的证据缺口触发，体现动作随信息变化。"}, {"id": "page", "x": 45, "y": 385, "w": 190, "h": 74, "label": "官方页面", "sub": "周一闭馆 · 页面日期", "kind": "tensor", "tone": "plain", "detail": "官方页面 在这个例子中表示 周一闭馆 · 页面日期。它接收打开官方网页的输入或状态。其结果沿图中所标的数据或控制关系到达证据与问题匹配。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "verify", "x": 365, "y": 540, "w": 190, "h": 74, "label": "证据与问题匹配", "sub": "当前日期 / 官方来源", "kind": "op", "tone": "plain", "detail": "证据与问题匹配 在这个例子中表示 当前日期 / 官方来源。它接收官方页面、打开官方网页的输入或状态。其结果沿图中所标的数据或控制关系到达带来源的回答。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "answer", "x": 735, "y": 540, "w": 190, "h": 74, "label": "带来源的回答", "sub": "周一闭馆 + citation", "kind": "output", "tone": "plain", "detail": "带来源的回答 在这个例子中表示 周一闭馆 + citation。它接收证据与问题匹配的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "question", "to": "state", "fromPort": "right", "toPort": "left", "kind": "data"}, {"from": "state", "to": "choose", "fromPort": "bottom", "toPort": "top", "kind": "data"}, {"from": "choose", "to": "search", "fromPort": "right", "toPort": "left", "kind": "data", "label": "先搜索"}, {"from": "search", "to": "snippet", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "返回"}, {"from": "snippet", "to": "state", "fromPort": "right", "toPort": "right", "kind": "return", "label": "新观察", "points": [[965, 382], [965, 97]], "labelX": 952, "labelY": 280}, {"from": "choose", "to": "open", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "继续核实"}, {"from": "open", "to": "page", "fromPort": "left", "toPort": "right", "kind": "data", "label": "页面内容"}, {"from": "page", "to": "verify", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "来源证据", "points": [[140, 577]]}, {"from": "open", "to": "verify", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "已知缺口"}, {"from": "verify", "to": "answer", "fromPort": "right", "toPort": "left", "kind": "data", "label": "证据充分"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="O_{\mathrm{new}}=O_{\mathrm{old}}\,L^k,\qquad P=\frac{O}{1+O}">O_{\mathrm{new}}=O_{\mathrm{old}}\,L^k,\qquad P=\frac{O}{1+O}</div></div>

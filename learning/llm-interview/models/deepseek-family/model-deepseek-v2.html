@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>本页用教学配置把 8 个专家中每次激活 2 个，与 4,096 字节的普通 KV 压到 1,152 字节放在一起看。调专家比例只改变激活计算指示，调上下文长度只放大缓存账，二者不能混算成同一个加速比。</p></div>
       <p class="takeaway">稀疏专家与低维 KV 分别处理计算路径与历史存储。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DeepSeek-V2 · 同时压缩历史与稀疏计算的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>分开两类成本</strong><span>先列出全量权重、每 token 激活权重和每 token 历史缓存三个数字。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>按 token 选专家</strong><span>MoE 路由器仅调用一部分专家完成前馈加工，扩大总容量的同时保持稀疏路径。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>压紧历史表示</strong><span>MLA 将内容 KV 写入低维表示，位置相关部分另行保存。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>分开两类成本</h3><p>全量权重需要存储或可访问，激活权重决定部分计算，KV 则随活跃上下文增长。三者共享 GPU 资源，却有不同的增长变量。</p></div><div class="step-detail" id="visual-detail-1"><h3>按 token 选专家</h3><p>稀疏选择仍有路由与通信成本，专家负载也可能不均。实际激活参数还含注意力和共享模块，不能只用专家比例替代整模型计数。</p></div><div class="step-detail" id="visual-detail-2"><h3>压紧历史表示</h3><p>缓存能否转化为实际延迟收益，依赖内核是否直接利用压缩状态。本页只做两种逻辑资源量的独立对照，不估算整模型吞吐。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-deepseek-v2">
+      <figcaption><h3>DeepSeek-V2 的 MLA 缓存与 MoE 计算分工</h3><p id="schematic-caption">依据 2024-05 报告绘制两个核心子层的机制截面，省略 RMSNorm 和残差细节。MLA 的低维历史缓存与 MoE 的稀疏专家激活发生在不同位置，二者账目应分开核算。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 技术报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "DeepSeek-V2 的 MLA 缓存与 MoE 计算分工", "caption": "依据 2024-05 报告绘制两个核心子层的机制截面，省略 RMSNorm 和残差细节。MLA 的低维历史缓存与 MoE 的稀疏专家激活发生在不同位置，二者账目应分开核算。", "width": 1000, "height": 930, "nodes": [{"id": "x", "x": 35, "y": 70, "w": 220, "h": 80, "label": "隐藏表示 X", "kind": "tensor", "tone": "plain", "sub": "T × d", "detail": "隐藏表示 X。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "mla", "x": 365, "y": 70, "w": 240, "h": 85, "label": "MLA 子层", "kind": "op", "tone": "teal", "sub": "内容 latent + 位置分支", "detail": "MLA 子层。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "cache", "x": 710, "y": 70, "w": 250, "h": 85, "label": "紧凑历史缓存", "kind": "store", "tone": "amber", "sub": "cᴷⱽ 与 kᴿ", "detail": "紧凑历史缓存。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "h", "x": 365, "y": 265, "w": 240, "h": 80, "label": "Attention 输出 h", "kind": "tensor", "tone": "plain", "sub": "T × d", "detail": "Attention 输出 h。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "router", "x": 60, "y": 440, "w": 225, "h": 80, "label": "Router / Top-k", "kind": "op", "tone": "plain", "sub": "选择路由专家", "detail": "Router / Top-k。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "experts", "x": 365, "y": 440, "w": 240, "h": 80, "label": "选中专家 FFN", "kind": "op", "tone": "teal", "sub": "只执行被选路径", "detail": "选中专家 FFN。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "shared", "x": 710, "y": 440, "w": 250, "h": 80, "label": "共享专家 FFN", "kind": "op", "tone": "plain", "sub": "每 token 执行", "detail": "共享专家 FFN。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "sum", "x": 365, "y": 630, "w": 240, "h": 80, "label": "路由加权和 + 共享和", "kind": "op", "tone": "plain", "sub": "T × d", "detail": "路由加权和 + 共享和。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 365, "y": 815, "w": 240, "h": 65, "label": "子层输出", "kind": "output", "tone": "plain", "sub": "进入后续层", "detail": "子层输出。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "mla", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "cache", "fromPort": "right", "toPort": "left", "kind": "data", "from": "mla"}, {"to": "mla", "fromPort": "bottom", "toPort": "bottom", "kind": "return", "from": "cache", "label": "历史读取", "points": [[835, 190], [485, 190]]}, {"to": "h", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "mla"}, {"to": "router", "fromPort": "left", "toPort": "top", "kind": "data", "from": "h"}, {"to": "experts", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "h"}, {"to": "experts", "fromPort": "right", "toPort": "left", "kind": "control", "from": "router", "label": "专家 ID / 权重"}, {"to": "shared", "fromPort": "right", "toPort": "top", "kind": "data", "from": "h"}, {"to": "sum", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "experts"}, {"to": "sum", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "shared"}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "sum"}], "groups": [], "notes": [{"x": 30, "y": 912, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DeepSeek-V2 技术报告", "https://arxiv.org/abs/2405.04434"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="f_{\mathrm{expert}}=\frac{k}{E},\qquad B_{\mathrm{history}}=LT(d_c+d_r)b">f_{\mathrm{expert}}=\frac{k}{E},\qquad B_{\mathrm{history}}=LT(d_c+d_r)b</div></div>

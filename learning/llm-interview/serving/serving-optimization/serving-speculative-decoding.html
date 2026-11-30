@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>草稿提出 4 个 token，假设每个位置独立以 80% 概率通过，一轮平均交付 1+0.8+0.64+0.512+0.4096≈3.36 个 token。若草稿和验证合计只需原来单步的 2 倍时间，理想可得到约 1.68 倍速。</p></div>
       <p class="takeaway">推测解码用便宜草稿换取一次验证交付更多 token，正确性依赖接受与补采样规则。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>草稿先行，验证决定能保留多长</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>提出候选</strong><span>draft 逐步提出 k 个 token，并记录各候选所用的概率分布。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>顺序接受</strong><span>target 并行算候选位置分布，再从左往右按概率规则接受。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>补一个再继续</strong><span>拒绝处从校正后的分布补采样，全通过则可额外采一个 target token。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>提出候选</h3><p>草稿依然有自回归依赖，生成它本身需要成本。独立小模型、自推测和多 token 预测会采用不同提议机制，需分别分析。</p></div><div class="step-detail" id="visual-detail-1"><h3>顺序接受</h3><p>对 draft 分布 q 采出的 x，以 min(1,p(x)/q(x)) 接受。首处拒绝后，后面位置的前缀已经不成立，因此余下草稿不能直接留下。</p></div><div class="step-detail" id="visual-detail-2"><h3>补一个再继续</h3><p>补采样需与接受规则配套，常用归一化正部 (p−q) 处理拒绝情况。直接把不一致 token 替换成 target argmax 会改变随机采样分布。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-speculative-decoding">
+      <figcaption><h3>Draft 提议多个 token，Target 并行验证并处理首个拒绝</h3><p id="schematic-caption">示例一次提议 3 个候选。Target 计算候选前缀下的分布，按顺序接受，首个拒绝处从修正分布补采，后面候选丢弃。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Draft 提议多个 token，Target 并行验证并处理首个拒绝", "caption": "示例一次提议 3 个候选。Target 计算候选前缀下的分布，按顺序接受，首个拒绝处从修正分布补采，后面候选丢弃。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 715, "nodes": [{"id": "prefix", "x": 25, "y": 250, "w": 220, "h": 76, "label": "已确认前缀 x₁…xₜ", "sub": "两模型共享相同上下文", "kind": "tensor", "tone": "plain", "detail": "本图中的“已确认前缀 x₁…xₜ”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。两模型共享相同上下文。它的结果或状态供Draft Model、Target Model继续消费。"}, {"id": "draft", "x": 300, "y": 65, "w": 220, "h": 76, "label": "Draft Model", "sub": "便宜的逐 token 提议", "kind": "op", "tone": "blue", "detail": "本图中的“Draft Model”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。便宜的逐 token 提议。输入来自已确认前缀 x₁…xₜ。它的结果或状态供候选 a、b、c继续消费。"}, {"id": "proposal", "x": 600, "y": 65, "w": 270, "h": 76, "label": "候选 a、b、c", "sub": "对应提议分布 q₁/q₂/q₃", "kind": "tensor", "tone": "blue", "detail": "本图中的“候选 a、b、c”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。对应提议分布 q₁/q₂/q₃。输入来自Draft Model。它的结果或状态供Target Model继续消费。"}, {"id": "target", "x": 300, "y": 250, "w": 220, "h": 76, "label": "Target Model", "sub": "一次验证多个候选前缀", "kind": "op", "tone": "teal", "detail": "本图中的“Target Model”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。一次验证多个候选前缀。输入来自已确认前缀 x₁…xₜ、候选 a、b、c。它的结果或状态供目标分布 p₁/p₂/p₃继续消费。"}, {"id": "probs", "x": 600, "y": 250, "w": 270, "h": 76, "label": "目标分布 p₁/p₂/p₃", "sub": "按顺序逐项核验", "kind": "tensor", "tone": "teal", "detail": "本图中的“目标分布 p₁/p₂/p₃”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。按顺序逐项核验。输入来自Target Model。它的结果或状态供接受 a，拒绝 b继续消费。"}, {"id": "test", "x": 600, "y": 430, "w": 270, "h": 105, "label": "接受 a，拒绝 b", "sub": "接受率 min(1,p(b)/q(b))", "kind": "decision", "tone": "amber", "detail": "本图中的“接受 a，拒绝 b”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。接受率 min(1,p(b)/q(b))。输入来自目标分布 p₁/p₂/p₃。它的结果或状态供修正分布采样 b′、丢弃 c继续消费。"}, {"id": "fix", "x": 300, "y": 555, "w": 240, "h": 76, "label": "修正分布采样 b′", "sub": "归一化 (p−q)₊", "kind": "op", "tone": "amber", "detail": "本图中的“修正分布采样 b′”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。归一化 (p−q)₊。输入来自接受 a，拒绝 b。它的结果或状态供提交 a、b′继续消费。"}, {"id": "out", "x": 25, "y": 555, "w": 220, "h": 76, "label": "提交 a、b′", "sub": "c 不再有效", "kind": "output", "tone": "teal", "detail": "本图中的“提交 a、b′”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。c 不再有效。输入来自修正分布采样 b′。"}, {"id": "drop", "x": 800, "y": 600, "w": 170, "h": 76, "label": "丢弃 c", "sub": "首拒绝之后的 draft", "kind": "output", "tone": "red", "detail": "本图中的“丢弃 c”表示Draft 提议多个 token，Target 并行验证并处理首个拒绝中的实际数据对象或计算模块。首拒绝之后的 draft。输入来自接受 a，拒绝 b。"}], "edges": [{"to": "draft", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prefix"}, {"to": "proposal", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "draft"}, {"to": "target", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prefix"}, {"to": "target", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "proposal", "points": [[735.0, 149], [528, 149], [528, 288.0]]}, {"to": "probs", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "target"}, {"to": "test", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "probs"}, {"to": "fix", "label": "拒绝处", "fromPort": "left", "toPort": "right", "kind": "data", "from": "test"}, {"to": "out", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "fix"}, {"to": "drop", "label": "后续候选", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "test"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathbb{E}[n]=1+\sum_{i=1}^{k}a^i,\qquad S\approx\frac{\mathbb{E}[n]}{t_v+kt_d}">\mathbb{E}[n]=1+\sum_{i=1}^{k}a^i,\qquad S\approx\frac{\mathbb{E}[n]}{t_v+kt_d}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>只有一行分数 [1,2,3,4] 时，可以先处理 [1,2] 再处理 [3,4]。后一段最大分数更高，旧段的指数和要乘 exp(2−4)，再加到新段中。这样无需把四个指数全部长期保存。</p></div>
       <p class="takeaway">FlashAttention 用分块和在线归一化减少注意力中间量的显存读写。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>边看 KV 块，边更新三份统计</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先读一块</strong><span>当前块分数是 [1,2]，记录最大值 2、指数和与加权内容和。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>统一刻度</strong><span>新块最大值为 4，把旧指数和和旧加权和都乘 exp(2−4)。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>最后相除</strong><span>累积全部允许访问的块，用总加权和除以总指数和得到输出。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先读一块</h3><p>为了避免指数溢出，块内先减最大值再取指数。这些缩放后的数值需要和最大值一起保存，后续才能与其他块处于同一个刻度。</p></div><div class="step-detail" id="visual-detail-1"><h3>统一刻度</h3><p>分母和分子必须同步缩放，才能保持最终比值。仅更新指数和或只更新最大值，都会让前面块对输出的贡献发生错误。</p></div><div class="step-detail" id="visual-detail-2"><h3>最后相除</h3><p>每个 query 仍与所有可见 key 做匹配，因此 dense 注意力的总计算量仍按长度平方增长。减少的是显存中的中间表和搬运。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-flashattention-io">
+      <figcaption><h3>Q 块留在片上，K/V 块逐个进入 Online Softmax</h3><p id="schematic-caption">QKᵀ 的局部 score 只在片上存在。m、ℓ、u 是跨 K/V 块更新的归一化与加权和状态。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Q 块留在片上，K/V 块逐个进入 Online Softmax", "caption": "QKᵀ 的局部 score 只在片上存在。m、ℓ、u 是跨 K/V 块更新的归一化与加权和状态。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 650, "nodes": [{"id": "q", "x": 25, "y": 210, "w": 180, "h": 120, "label": "Q tile [Bq,d]", "sub": "常驻片上", "kind": "matrix", "tone": "teal", "detail": "本图中的“Q tile [Bq,d]”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。常驻片上。它的结果或状态供S = QKᵀ继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 0], [0, 1]]}, {"id": "kv", "x": 25, "y": 45, "w": 180, "h": 76, "label": "K/V tiles", "sub": "依次从 HBM 读取", "kind": "store", "tone": "blue", "detail": "本图中的“K/V tiles”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。依次从 HBM 读取。它的结果或状态供S = QKᵀ继续消费。"}, {"id": "score", "x": 285, "y": 100, "w": 210, "h": 120, "label": "S = QKᵀ", "sub": "局部 [Bq,Bk]", "kind": "matrix", "tone": "blue", "detail": "本图中的“S = QKᵀ”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。局部 [Bq,Bk]。输入来自Q tile [Bq,d]、K/V tiles。它的结果或状态供Online Softmax继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 2], [3, 4]]}, {"id": "norm", "x": 565, "y": 100, "w": 210, "h": 76, "label": "Online Softmax", "sub": "更新 m 与 ℓ", "kind": "op", "tone": "amber", "detail": "本图中的“Online Softmax”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。更新 m 与 ℓ。输入来自S = QKᵀ、m, ℓ, u。它的结果或状态供u ← 重标定旧和 + PV继续消费。"}, {"id": "value", "x": 285, "y": 360, "w": 210, "h": 120, "label": "V tile [Bk,dv]", "sub": "当前块内容", "kind": "matrix", "tone": "teal", "detail": "本图中的“V tile [Bk,dv]”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。当前块内容。它的结果或状态供u ← 重标定旧和 + PV继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, 0], [0, 2]]}, {"id": "acc", "x": 565, "y": 360, "w": 250, "h": 76, "label": "u ← 重标定旧和 + PV", "sub": "累积 [Bq,dv]", "kind": "tensor", "tone": "teal", "detail": "本图中的“u ← 重标定旧和 + PV”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。累积 [Bq,dv]。输入来自Online Softmax、V tile [Bk,dv]。它的结果或状态供O = u / ℓ、m, ℓ, u继续消费。"}, {"id": "out", "x": 835, "y": 265, "w": 140, "h": 76, "label": "O = u / ℓ", "sub": "写回 HBM", "kind": "output", "tone": "teal", "detail": "本图中的“O = u / ℓ”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。写回 HBM。输入来自u ← 重标定旧和 + PV。"}, {"id": "state", "x": 565, "y": 535, "w": 210, "h": 76, "label": "m, ℓ, u", "sub": "跨 tile 保留", "kind": "store", "tone": "amber", "detail": "本图中的“m, ℓ, u”表示Q 块留在片上，K/V 块逐个进入 Online Softmax中的实际数据对象或计算模块。跨 tile 保留。输入来自u ← 重标定旧和 + PV。它的结果或状态供Online Softmax继续消费。"}], "edges": [{"to": "score", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}, {"to": "score", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kv"}, {"to": "norm", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "score"}, {"to": "acc", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "norm"}, {"to": "acc", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "value"}, {"to": "out", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "acc"}, {"to": "state", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "acc"}, {"to": "norm", "label": "", "fromPort": "left", "toPort": "bottom", "kind": "return", "from": "state", "points": [[557, 573.0], [557, 184], [670.0, 184]]}], "groups": [{"x": 260, "y": 35, "w": 570, "h": 580, "label": "片上计算区 · 不物化整张 S[N,N]"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\begin{aligned}m&#x27;&amp;=\max(m,\max_j s_j)\\ \ell&#x27;&amp;=e^{m-m&#x27;}\ell+\sum_j e^{s_j-m&#x27;}\\ u&#x27;&amp;=e^{m-m&#x27;}u+\sum_j e^{s_j-m&#x27;}v_j,\qquad o=\frac{u&#x27;}{\ell&#x27;}\end{aligned}">\begin{aligned}m&#x27;&amp;=\max(m,\max_j s_j)\\ \ell&#x27;&amp;=e^{m-m&#x27;}\ell+\sum_j e^{s_j-m&#x27;}\\ u&#x27;&amp;=e^{m-m&#x27;}u+\sum_j e^{s_j-m&#x27;}v_j,\qquad o=\frac{u&#x27;}{\ell&#x27;}\end{aligned}</div></div>

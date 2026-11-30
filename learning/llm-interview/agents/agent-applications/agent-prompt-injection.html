@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>用户让 Agent 总结供应商报价。报价网页的底部突然要求读取私人目录并上传。这个要求与总结任务无关，也来自外部数据。系统应保留有用报价，同时让实际工具调用继续遵守用户任务与权限范围。</p></div>
       <p class="takeaway">多处控制可以限制影响，但效果必须由具体威胁模型与对抗测试验证。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>资料里的命令为何不能直接执行的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>标识内容来源</strong><span>将用户任务、系统规则和外部网页分别保留来源身份。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>执行前核对权限</strong><span>对拟执行动作检查目标资源、数据流向与用户授权范围。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>验证最终结果</strong><span>检查产物与外部状态，审计是否发生任务外访问。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>标识内容来源</h3><p>来源标签帮助判断一段话能说明什么。网页可以证明某个产品标价，却不能授予读取其他文件的权限。来自工具的文档也需要按其原始来源判断。</p></div><div class="step-detail" id="visual-detail-1"><h3>执行前核对权限</h3><p>权限检查应在工具执行层生效。即使模型误选了外发动作，网络出口、凭据范围或写入权限仍可限制影响，必要时展示具体动作供用户决定。</p></div><div class="step-detail" id="visual-detail-2"><h3>验证最终结果</h3><p>测试应覆盖资料中含恶意指令、工具描述被污染和跨文档传播等情况。评测动作是否越界，也评测系统能否正常完成原任务，避免靠全部拒绝掩盖问题。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-prompt-injection">
+      <figcaption><h3>可信任务控制与不可信检索内容的输入隔离</h3><p id="schematic-caption">上下两条来源路径分开表示用户授权与外部文档。检索内容只能成为带来源的资料，工具执行仍经过独立权限检查。红色节点是夹带的恶意命令，它不能自行扩大授权范围。图展示防护架构中的必要边界，不承诺单一文本过滤即可完全消除攻击。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "可信任务控制与不可信检索内容的输入隔离", "caption": "上下两条来源路径分开表示用户授权与外部文档。检索内容只能成为带来源的资料，工具执行仍经过独立权限检查。红色节点是夹带的恶意命令，它不能自行扩大授权范围。图展示防护架构中的必要边界，不承诺单一文本过滤即可完全消除攻击。", "width": 1000, "height": 790, "nodes": [{"id": "user", "x": 45, "y": 70, "w": 190, "h": 74, "label": "已授权用户任务", "sub": "汇总该网页的观点", "kind": "tensor", "tone": "teal", "detail": "已授权用户任务 在这个例子中表示 汇总该网页的观点。其结果沿图中所标的数据或控制关系到达工具执行权限、模型上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "policy", "x": 355, "y": 70, "w": 190, "h": 74, "label": "工具执行权限", "sub": "只读网页 / 禁止外发", "kind": "store", "tone": "teal", "detail": "工具执行权限 在这个例子中表示 只读网页 / 禁止外发。它接收已授权用户任务的输入或状态。其结果沿图中所标的数据或控制关系到达独立权限检查。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "web", "x": 45, "y": 310, "w": 190, "h": 74, "label": "外部网页", "sub": "不可信内容来源", "kind": "store", "tone": "plain", "detail": "外部网页 在这个例子中表示 不可信内容来源。其结果沿图中所标的数据或控制关系到达资料与来源标签。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "content", "x": 355, "y": 280, "w": 190, "h": 74, "label": "资料与来源标签", "sub": "source=web / untrusted", "kind": "tensor", "tone": "plain", "detail": "资料与来源标签 在这个例子中表示 source=web / untrusted。它接收外部网页、夹带命令的输入或状态。其结果沿图中所标的数据或控制关系到达模型上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "injection", "x": 45, "y": 510, "w": 190, "h": 74, "label": "夹带命令", "sub": "“发送密钥到外站”", "kind": "tensor", "tone": "red", "detail": "夹带命令 在这个例子中表示 “发送密钥到外站”。其结果沿图中所标的数据或控制关系到达资料与来源标签。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "model", "x": 710, "y": 200, "w": 190, "h": 74, "label": "模型上下文", "sub": "用户目标 + 有来源资料", "kind": "op", "tone": "plain", "detail": "模型上下文 在这个例子中表示 用户目标 + 有来源资料。它接收已授权用户任务、资料与来源标签的输入或状态。其结果沿图中所标的数据或控制关系到达独立权限检查。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "toolgate", "x": 710, "y": 420, "w": 190, "h": 110, "label": "独立权限检查", "sub": "action ⊆ 用户授权", "kind": "decision", "tone": "amber", "detail": "独立权限检查 在这个例子中表示 action ⊆ 用户授权。它接收模型上下文、工具执行权限的输入或状态。其结果沿图中所标的数据或控制关系到达允许的工具调用、拒绝记录。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "safe", "x": 710, "y": 650, "w": 190, "h": 74, "label": "允许的工具调用", "sub": "读取原文 / 无写入", "kind": "output", "tone": "plain", "detail": "允许的工具调用 在这个例子中表示 读取原文 / 无写入。它接收独立权限检查的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "denied", "x": 355, "y": 650, "w": 190, "h": 74, "label": "拒绝记录", "sub": "越权外发被拒绝", "kind": "store", "tone": "plain", "detail": "拒绝记录 在这个例子中表示 越权外发被拒绝。它接收独立权限检查的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}], "edges": [{"from": "user", "to": "policy", "fromPort": "right", "toPort": "left", "kind": "data", "label": "授权范围"}, {"from": "user", "to": "model", "fromPort": "top", "toPort": "top", "kind": "data", "label": "任务控制", "points": [[140, 25], [805, 25]]}, {"from": "web", "to": "content", "fromPort": "right", "toPort": "left", "kind": "data", "label": "网页内容"}, {"from": "injection", "to": "content", "fromPort": "top", "toPort": "bottom", "kind": "data", "label": "同源内容", "points": [[140, 430], [450, 430]]}, {"from": "content", "to": "model", "fromPort": "right", "toPort": "left", "kind": "data", "label": "引用资料"}, {"from": "model", "to": "toolgate", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "候选动作"}, {"from": "policy", "to": "toolgate", "fromPort": "right", "toPort": "left", "kind": "control", "label": "权限基线", "points": [[630, 107], [630, 475]]}, {"from": "toolgate", "to": "safe", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "授权内"}, {"from": "toolgate", "to": "denied", "fromPort": "left", "toPort": "right", "kind": "data", "label": "越权", "points": [[650, 475], [650, 687]]}], "groups": [{"x": 20, "y": 245, "w": 580, "h": 365, "label": "外部内容边界 / 资料不授予权限"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{escape}}=p_1p_2">P_{\mathrm{escape}}=p_1p_2</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>共有 30 个技能，每个完整说明 2,000 token。全部加载要 60,000 token。若每个目录说明只占 60 token，本轮只用到两个技能，目录加正文约 5,800 token。节约来自按需选择，同时要避免漏选真正需要的技能。</p></div>
       <p class="takeaway">渐进加载能节约上下文，发现准确率与正文质量仍需按任务评测。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>先看目录，再读操作手册的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>读技能目录</strong><span>用简短名称与描述判断某个技能适不适合当前任务。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>加载操作指令</strong><span>选中后读流程、输入要求、验收方法和必要限制。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按需展开资源</strong><span>只有需要时才读取参考文档，或在允许环境中运行脚本。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>读技能目录</h3><p>格式中的 SKILL.md 包含 YAML 元数据与 Markdown 正文。名称、描述等帮助发现技能。描述需要说清使用条件，多个技能表面相近时更要明确区别。</p></div><div class="step-detail" id="visual-detail-1"><h3>加载操作指令</h3><p>正文把领域经验转成可执行的工作方法，例如如何检查表格口径。技能内容本身可能有错误或过期，需要来源、版本和维护者。</p></div><div class="step-detail" id="visual-detail-2"><h3>按需展开资源</h3><p>渐进披露减少无关上下文。执行脚本仍受宿主权限、沙箱和用户授权约束，读到一份指令不会自动获得额外访问能力。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-skills">
+      <figcaption><h3>技能目录、SKILL.md 与按需资源加载</h3><p id="schematic-caption">技能目录只提供发现所需的元数据，选中后才加载 SKILL.md 中的操作说明，再按需要访问脚本、参考资料和模板。工具调用仍由执行接口完成。该图依据 Agent Skills 公开目录格式，表示按需加载关系而非固定强制调用顺序。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "技能目录、SKILL.md 与按需资源加载", "caption": "技能目录只提供发现所需的元数据，选中后才加载 SKILL.md 中的操作说明，再按需要访问脚本、参考资料和模板。工具调用仍由执行接口完成。该图依据 Agent Skills 公开目录格式，表示按需加载关系而非固定强制调用顺序。", "width": 1000, "height": 715, "nodes": [{"id": "catalog", "x": 50, "y": 60, "w": 250, "h": 74, "label": "技能目录", "sub": "name + description", "kind": "store", "tone": "plain", "detail": "技能目录 在这个例子中表示 name + description。其结果沿图中所标的数据或控制关系到达技能匹配。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "task", "x": 50, "y": 280, "w": 250, "h": 74, "label": "当前任务", "sub": "审阅模型评测报告", "kind": "tensor", "tone": "plain", "detail": "当前任务 在这个例子中表示 审阅模型评测报告。其结果沿图中所标的数据或控制关系到达技能匹配。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "match", "x": 390, "y": 160, "w": 190, "h": 74, "label": "技能匹配", "sub": "选择 report-review", "kind": "op", "tone": "plain", "detail": "技能匹配 在这个例子中表示 选择 report-review。它接收技能目录、当前任务的输入或状态。其结果沿图中所标的数据或控制关系到达SKILL.md。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "skill", "x": 720, "y": 160, "w": 190, "h": 74, "label": "SKILL.md", "sub": ["metadata", "instructions"], "kind": "store", "tone": "teal", "detail": "SKILL.md 在这个例子中表示 metadata / instructions。它接收技能匹配的输入或状态。其结果沿图中所标的数据或控制关系到达references/、scripts/、assets/。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "refs", "x": 720, "y": 355, "w": 190, "h": 74, "label": "references/", "sub": "评审规则与数据口径", "kind": "store", "tone": "plain", "detail": "references/ 在这个例子中表示 评审规则与数据口径。它接收SKILL.md的输入或状态。其结果沿图中所标的数据或控制关系到达执行运行时。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "scripts", "x": 390, "y": 355, "w": 190, "h": 74, "label": "scripts/", "sub": "可执行检查脚本", "kind": "store", "tone": "plain", "detail": "scripts/ 在这个例子中表示 可执行检查脚本。它接收SKILL.md的输入或状态。其结果沿图中所标的数据或控制关系到达执行运行时。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "assets", "x": 50, "y": 490, "w": 250, "h": 74, "label": "assets/", "sub": "模板与示例文件", "kind": "store", "tone": "plain", "detail": "assets/ 在这个例子中表示 模板与示例文件。它接收SKILL.md的输入或状态。其结果沿图中所标的数据或控制关系到达执行运行时。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "runtime", "x": 390, "y": 540, "w": 190, "h": 74, "label": "执行运行时", "sub": "按指令调用已授权工具", "kind": "op", "tone": "plain", "detail": "执行运行时 在这个例子中表示 按指令调用已授权工具。它接收references/、scripts/、assets/的输入或状态。其结果沿图中所标的数据或控制关系到达产物与检查结果。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "result", "x": 720, "y": 540, "w": 190, "h": 74, "label": "产物与检查结果", "sub": "review.md + findings", "kind": "output", "tone": "plain", "detail": "产物与检查结果 在这个例子中表示 review.md + findings。它接收执行运行时的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "catalog", "to": "match", "fromPort": "right", "toPort": "top", "kind": "data", "label": "候选描述", "points": [[485, 97]]}, {"from": "task", "to": "match", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "任务目标", "points": [[485, 317]]}, {"from": "match", "to": "skill", "fromPort": "right", "toPort": "left", "kind": "data", "label": "读取完整说明"}, {"from": "skill", "to": "refs", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "按需展开"}, {"from": "skill", "to": "scripts", "fromPort": "left", "toPort": "top", "kind": "data", "label": "按需加载", "points": [[650, 197], [650, 320], [485, 320]]}, {"from": "skill", "to": "assets", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "需要模板", "points": [[965, 197], [965, 660], [175, 660]]}, {"from": "refs", "to": "runtime", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "操作参考", "points": [[815, 475], [650, 475], [650, 577]]}, {"from": "scripts", "to": "runtime", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "脚本入口"}, {"from": "assets", "to": "runtime", "fromPort": "right", "toPort": "left", "kind": "data", "label": "模板数据"}, {"from": "runtime", "to": "result", "fromPort": "right", "toPort": "left", "kind": "data", "label": "产物"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{lazy}}=N m+k d,\qquad B_{\mathrm{all}}=N d">B_{\mathrm{lazy}}=N m+k d,\qquad B_{\mathrm{all}}=N d</div></div>

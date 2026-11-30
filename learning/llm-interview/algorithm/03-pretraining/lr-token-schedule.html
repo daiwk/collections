@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>每步 8 个序列、每序列 1,024 token，再累积 4 次梯度，一次优化器更新处理 32,768 token。若一半位置是 padding，有效量只有 16,384。相同步数下，这两种口径会把学习进度判断得很不一样。</p></div>
       <p class="takeaway">调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>训练进度应该看第几步，还是已经读了多少内容的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>确定一次更新量</strong><span>将每卡样本、长度、累积和数据并行数换算成一次优化器更新的 token。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>安排预热与衰减</strong><span>在统一的进度轴上规定何时到达峰值，何时进入低学习率精修。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>核对实际阅读量</strong><span>从有效掩码累计真实 token，检查变长、packing 和重启后进度是否一致。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>确定一次更新量</h3><p>microstep 运行一次小批前向和反向，积累多轮后形成 optimizer step。真正的有效监督 token 又受 padding、样本边界和 loss mask 影响。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></div><div class="step-detail" id="visual-detail-1"><h3>安排预热与衰减</h3><p>warmup 让学习率逐步升高，余弦阶段向设定下限变化。按 token 预算设计时，在跨度变化和恢复训练时维护实际 token 计数。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></div><div class="step-detail" id="visual-detail-2"><h3>核对实际阅读量</h3><p>DP 各数据副本处理独立样本。TP、PP 等模型并行方式协作处理相同逻辑样本，世界卡数通常不能直接当成 DP 副本数。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="lr-token-schedule">
+      <figcaption><h3>已训练 token 决定学习率曲线上的位置</h3><p id="schematic-caption">按 token 进度调度的教学结构。全局每步 token 与 optimizer step 相乘得到已处理量，warmup 与余弦两路由阶段条件选择。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2404.10630" target="_blank" rel="noopener noreferrer">采用 warmup 与 cosine 的 HLAT 技术报告</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html" target="_blank" rel="noopener noreferrer">PyTorch CosineAnnealingLR</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "已训练 token 决定学习率曲线上的位置", "caption": "按 token 进度调度的教学结构。全局每步 token 与 optimizer step 相乘得到已处理量，warmup 与余弦两路由阶段条件选择。", "width": 1000, "height": 680, "nodes": [{"id": "batch", "x": 35, "y": 70, "w": 230, "h": 85, "label": "全局每步 token", "kind": "tensor", "tone": "plain", "sub": "micro × accum × DP", "detail": "全局每步 token。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "step", "x": 35, "y": 325, "w": 230, "h": 75, "label": "Optimizer step t", "kind": "tensor", "tone": "plain", "sub": "完成更新的次数", "detail": "Optimizer step t。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "seen", "x": 360, "y": 70, "w": 250, "h": 85, "label": "已处理 token s", "kind": "op", "tone": "plain", "sub": "t × global_tokens_per_step", "detail": "已处理 token s。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "warm", "x": 720, "y": 70, "w": 235, "h": 85, "label": "Warmup 支路", "kind": "op", "tone": "plain", "sub": "η_max × s / s_warm", "detail": "Warmup 支路。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "cos", "x": 720, "y": 325, "w": 235, "h": 95, "label": "Cosine 支路", "kind": "op", "tone": "plain", "sub": "随剩余 token 预算衰减", "detail": "Cosine 支路。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "select", "x": 360, "y": 325, "w": 250, "h": 95, "label": "按 s 与 warmup 比较", "kind": "decision", "tone": "amber", "sub": "选择当前阶段的 η", "detail": "按 s 与 warmup 比较。此处依据节点标出的配置或条件选择后续路径。图中分支代表可区分的执行条件，查看每条箭头上的标签，可以确认哪些张量进入该次计算以及何时结束。"}, {"id": "optimizer", "x": 360, "y": 545, "w": 250, "h": 75, "label": "AdamW 更新", "kind": "output", "tone": "teal", "sub": "使用当前 η 与梯度", "detail": "AdamW 更新。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "seen", "fromPort": "right", "toPort": "left", "kind": "data", "from": "batch"}, {"to": "seen", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "step", "points": [[273, 362.5], [273, 163], [485.0, 163]]}, {"to": "warm", "fromPort": "right", "toPort": "left", "kind": "data", "from": "seen"}, {"to": "cos", "fromPort": "right", "toPort": "top", "kind": "data", "from": "seen", "points": [[618, 112.5], [618, 317], [837.5, 317]]}, {"to": "select", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "seen"}, {"to": "select", "fromPort": "left", "toPort": "right", "kind": "data", "from": "warm"}, {"to": "select", "fromPort": "left", "toPort": "right", "kind": "data", "from": "cos"}, {"to": "optimizer", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "select"}], "groups": [], "notes": [{"x": 30, "y": 662, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["采用 warmup 与 cosine 的 HLAT 技术报告", "https://arxiv.org/abs/2404.10630"], ["PyTorch CosineAnnealingLR", "https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{step}}=B_{\mathrm{micro}}SA P_{\mathrm{DP}},\qquad\eta(u)=\begin{cases}\eta_{\max}u/u_w&amp;u&lt;u_w\\\eta_{\min}+\frac{\eta_{\max}-\eta_{\min}}2\left[1+\cos\frac{\pi(u-u_w)}{u_f-u_w}\right]&amp;u_w\le u\le u_f\end{cases}">T_{\mathrm{step}}=B_{\mathrm{micro}}SA P_{\mathrm{DP}},\qquad\eta(u)=\begin{cases}\eta_{\max}u/u_w&amp;u&lt;u_w\\\eta_{\min}+\frac{\eta_{\max}-\eta_{\min}}2\left[1+\cos\frac{\pi(u-u_w)}{u_f-u_w}\right]&amp;u_w\le u\le u_f\end{cases}</div></div>

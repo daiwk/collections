@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>教学系统有 32 层。部分层每 4 个历史位置保留一个压缩槽，其他层每 16 个保留一个。每槽固定 1 KiB，历史为 65,536 token。下面改变两类层的比例，观察逻辑槽数与缓存量。这个配置用于说明，未复现 V4 的实际层配置。</p></div>
       <p class="takeaway">混合压缩结构要按各类状态分别核算，再以任务检验细节损失。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>DeepSeek-V4 · 混合压缩注意力的资源账的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>分别定义压缩路径</strong><span>为不同层安排不同粒度的历史表示，明确每个槽覆盖多少原始位置。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>累计各层资源</strong><span>按每条路径的层数和历史槽数，分别算缓存后再求总和。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查长程细节</strong><span>用需要远程精确查找与多段推理的任务，验证压缩之后保留了什么。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>分别定义压缩路径</h3><p>压缩粒度改变了保留的信息与存储量。真实模型还需要训练压缩表示、保留必要局部信息并支持高效计算，本页不把均匀压缩当作完整结构。</p></div><div class="step-detail" id="visual-detail-1"><h3>累计各层资源</h3><p>模型会在各层保存不同状态。资源估算必须沿实际层布局与缓存类型逐项累加，不能只拿某一层的压缩比例乘全部内存。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查长程细节</h3><p>长窗口支持说明允许输入长度，实际有效利用能力仍需任务测量。模型结构、训练数据和服务实现共同决定可用性。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-deepseek-v4">
+      <figcaption><h3>CSA 与 HCA 层分别保留不同粒度的压缩历史</h3><p id="schematic-caption">依据 2026-04 DeepSeek-V4 报告，只展开混合压缩注意力的缓存分类。两组区域代表不同层类型，层间前向顺序由模型配置决定，图中不会把 CSA 与 HCA 误当作同层并行相加。mHC、MoE 与优化器在本图省略。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener noreferrer">DeepSeek-V4 技术报告</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "CSA 与 HCA 层分别保留不同粒度的压缩历史", "caption": "依据 2026-04 DeepSeek-V4 报告，只展开混合压缩注意力的缓存分类。两组区域代表不同层类型，层间前向顺序由模型配置决定，图中不会把 CSA 与 HCA 误当作同层并行相加。mHC、MoE 与优化器在本图省略。", "width": 1000, "height": 905, "nodes": [{"id": "history", "x": 35, "y": 260, "w": 205, "h": 90, "label": "历史 token 表示", "kind": "tensor", "tone": "plain", "sub": "每层各自的隐藏表示", "detail": "历史 token 表示。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "csa_comp", "x": 350, "y": 85, "w": 240, "h": 80, "label": "CSA 压缩器", "kind": "op", "tone": "plain", "sub": "保留压缩历史表示", "detail": "CSA 压缩器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "csa_store", "x": 700, "y": 85, "w": 260, "h": 85, "label": "CSA 状态 / 索引", "kind": "store", "tone": "amber", "sub": "压缩槽与选择信息", "detail": "CSA 状态 / 索引。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "csa_attn", "x": 700, "y": 270, "w": 260, "h": 80, "label": "CSA 查询读取", "kind": "op", "tone": "teal", "sub": "选择压缩历史参与注意力", "detail": "CSA 查询读取。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "hca_comp", "x": 350, "y": 505, "w": 240, "h": 80, "label": "HCA 压缩器", "kind": "op", "tone": "plain", "sub": "更高压缩粒度的路径", "detail": "HCA 压缩器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "hca_store", "x": 700, "y": 505, "w": 260, "h": 85, "label": "HCA 历史状态", "kind": "store", "tone": "amber", "sub": "按该层配置保留", "detail": "HCA 历史状态。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "hca_attn", "x": 700, "y": 690, "w": 260, "h": 80, "label": "HCA 查询读取", "kind": "op", "tone": "plain", "sub": "消费本层压缩状态", "detail": "HCA 查询读取。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "ledger", "x": 350, "y": 770, "w": 240, "h": 80, "label": "按层类型累计内存", "kind": "output", "tone": "plain", "sub": "Σ 各层状态字节数", "detail": "按层类型累计内存。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "csa_comp", "fromPort": "right", "toPort": "left", "kind": "data", "from": "history"}, {"to": "csa_store", "fromPort": "right", "toPort": "left", "kind": "data", "from": "csa_comp"}, {"to": "csa_attn", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "csa_store"}, {"to": "hca_comp", "fromPort": "right", "toPort": "left", "kind": "data", "from": "history"}, {"to": "hca_store", "fromPort": "right", "toPort": "left", "kind": "data", "from": "hca_comp"}, {"to": "hca_attn", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "hca_store"}, {"to": "ledger", "fromPort": "right", "toPort": "right", "kind": "control", "from": "csa_store", "label": "层数 × 字节", "points": [[985, 127.5], [985, 810]]}, {"to": "ledger", "fromPort": "left", "toPort": "right", "kind": "control", "from": "hca_store", "label": "层数 × 字节"}], "groups": [{"x": 300, "y": 35, "w": 680, "h": 340, "label": "CSA 层类型（机制截面）"}, {"x": 300, "y": 455, "w": 680, "h": 325, "label": "HCA 层类型（机制截面）"}], "notes": [{"x": 30, "y": 887, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["DeepSeek-V4 技术报告", "https://arxiv.org/abs/2606.19348"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B=L_1\left\lceil\frac{T}{r_1}\right\rceil s+L_2\left\lceil\frac{T}{r_2}\right\rceil s">B=L_1\left\lceil\frac{T}{r_1}\right\rceil s+L_2\left\lceil\frac{T}{r_2}\right\rceil s</div></div>

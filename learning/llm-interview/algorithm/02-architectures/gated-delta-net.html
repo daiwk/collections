@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,21 +36,35 @@
       <div class="everyday-example"><p>只看一个数字的状态。旧预测为 6，新目标为 10。若写入门 β=1，就补上差值 4，得到 10。若先遗忘一半，预测先变为 3，再补上 7。这个先衰减再校正的顺序决定了实际更新结果。</p></div>
       <p class="takeaway">Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>笔记里的同一个事实更新了，怎样擦掉旧答案的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>整体褪色</strong><span>先让上一时刻的状态乘以保留门 α，调节旧话题还保留多少。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>读出旧预测</strong><span>用当前 key 读取衰减后的状态，与当前 value 比较得到差量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>沿键方向改写</strong><span>把差量乘以 β 写回，让当前方向接近新内容，同时保留其他方向。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>整体褪色</h3><p>在状态矩阵采用 value×key 方向时，先计算当前衰减状态对 key 的预测，再把目标 value 预测残差沿 key 写入。 Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></div><div class="step-detail" id="visual-detail-1"><h3>读出旧预测</h3><p>衰减 α 缩放整个旧状态，写入 β 决定当前 key 上校正多少。单位 key 且 β=1 时，写完后当前 key 的读取与目标相等。 Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></div><div class="step-detail" id="visual-detail-2"><h3>沿键方向改写</h3><p>key 重叠会导致一个方向的更新改变另一个方向上的预测。长序列训练可用分块并行，decode 可做逐步状态更新。 Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></div></div>
-    </figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="gated-delta-net">
+      <figcaption><h3>衰减、预测残差与外积更新如何组成一个状态步</h3><p id="schematic-caption">状态采用 value×key 方向，key 已单位化。α 先缩放旧状态，β 只控制沿当前 key 的残差校正。下方单步矩阵实验可逐项核对这些运算。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2412.06464" target="_blank" rel="noopener noreferrer">Gated Delta Networks: Improving Mamba2 with Delta Rule</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "衰减、预测残差与外积更新如何组成一个状态步", "caption": "状态采用 value×key 方向，key 已单位化。α 先缩放旧状态，β 只控制沿当前 key 的残差校正。下方单步矩阵实验可逐项核对这些运算。", "width": 1000, "height": 900, "nodes": [{"id": "sp", "x": 35, "y": 45, "w": 220, "h": 80, "label": "旧状态 Sₜ₋₁", "kind": "store", "tone": "plain", "sub": "d_v × d_k", "detail": "旧状态 Sₜ₋₁。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "alpha", "x": 35, "y": 230, "w": 220, "h": 65, "label": "保留门 αₜ", "kind": "param", "tone": "amber", "sub": "标量", "detail": "保留门 αₜ。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "fade", "x": 345, "y": 50, "w": 250, "h": 80, "label": "Fₜ = αₜ Sₜ₋₁", "kind": "op", "tone": "teal", "sub": "衰减状态", "detail": "Fₜ = αₜ Sₜ₋₁。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "k", "x": 705, "y": 45, "w": 240, "h": 80, "label": "单位键 kₜ", "kind": "tensor", "tone": "plain", "sub": "d_k × 1", "detail": "单位键 kₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "pred", "x": 345, "y": 230, "w": 250, "h": 80, "label": "旧预测 Fₜkₜ", "kind": "op", "tone": "plain", "sub": "d_v × 1", "detail": "旧预测 Fₜkₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "v", "x": 35, "y": 420, "w": 220, "h": 75, "label": "新内容 vₜ", "kind": "tensor", "tone": "plain", "sub": "d_v × 1", "detail": "新内容 vₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "res", "x": 345, "y": 410, "w": 250, "h": 80, "label": "残差 eₜ=vₜ−Fₜkₜ", "kind": "op", "tone": "amber", "sub": "d_v × 1", "detail": "残差 eₜ=vₜ−Fₜkₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "beta", "x": 705, "y": 410, "w": 240, "h": 70, "label": "校正门 βₜ", "kind": "param", "tone": "plain", "sub": "标量", "detail": "校正门 βₜ。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "outer", "x": 345, "y": 590, "w": 250, "h": 80, "label": "ΔS = βₜ eₜ kₜᵀ", "kind": "op", "tone": "plain", "sub": "d_v × d_k", "detail": "ΔS = βₜ eₜ kₜᵀ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "add", "x": 705, "y": 590, "w": 240, "h": 80, "label": "Sₜ = Fₜ + ΔS", "kind": "store", "tone": "teal", "sub": "新状态", "detail": "Sₜ = Fₜ + ΔS。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "q", "x": 345, "y": 780, "w": 250, "h": 70, "label": "查询 qₜ", "kind": "tensor", "tone": "plain", "sub": "d_k × 1", "detail": "查询 qₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "out", "x": 705, "y": 780, "w": 240, "h": 70, "label": "yₜ = Sₜqₜ", "kind": "output", "tone": "plain", "sub": "d_v × 1", "detail": "yₜ = Sₜqₜ。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "fade", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sp"}, {"to": "fade", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "alpha", "points": [[263, 262.5], [263, 138], [470.0, 138]]}, {"to": "pred", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "fade"}, {"to": "pred", "fromPort": "left", "toPort": "right", "kind": "data", "from": "k"}, {"to": "res", "fromPort": "right", "toPort": "left", "kind": "data", "from": "v"}, {"to": "res", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "pred"}, {"to": "outer", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "res"}, {"to": "outer", "fromPort": "left", "toPort": "right", "kind": "data", "from": "beta"}, {"to": "outer", "fromPort": "right", "toPort": "right", "kind": "data", "from": "k", "label": "kₜᵀ", "points": [[985, 85], [985, 550], [630, 550], [630, 630]]}, {"to": "add", "fromPort": "right", "toPort": "left", "kind": "data", "from": "outer"}, {"to": "add", "fromPort": "right", "toPort": "top", "kind": "residual", "from": "fade", "label": "保留 Fₜ", "points": [[645, 90], [645, 530], [825, 530]]}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "add"}, {"to": "out", "fromPort": "right", "toPort": "left", "kind": "data", "from": "q"}], "groups": [], "notes": [{"x": 30, "y": 882, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Gated Delta Networks: Improving Mamba2 with Delta Rule", "https://arxiv.org/abs/2412.06464"]]}</script>
+    </figure><section class="state-laboratory" data-state-matrix>
+      <h3>逐个 token 观察矩阵怎么变</h3>
+      <p>用 4 维 key 和 value 查看每一步的数值。每步以当前 key 作为 query，读取刚写入的方向。统一用 M 表示 value × key 方向的状态矩阵。线性累加版本同时维护归一化向量，其矩阵方向对应本页公式中状态的转置。</p>
+      <form class="state-parameters">
+        <label>写入规则<select name="rule"><option value="linear">线性累加写入</option><option value="delta">Delta 残差改写</option><option value="gated-delta" selected>Gated Delta · 衰减与改写</option></select></label>
+        <label>key 的关系<select name="keys"><option value="overlap">相似 key · 会相互影响</option><option value="orthogonal">正交 key · 方向独立</option></select></label>
+        <label for="state-alpha">α 旧状态保留 <output for="state-alpha">0.85</output><input id="state-alpha" name="alpha" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+        <label for="state-beta">β 本次改写 <output for="state-beta">1.00</output><input id="state-beta" name="beta" type="range" min="0" max="1" step="0.01" value="1"></label>
+      </form>
+      <div class="state-tokens" data-tokens></div>
+      <div class="state-actions"><button type="button" data-state-next>下一个 token</button><button type="button" data-state-prev>上一个 token</button><button type="button" data-state-reset>重置序列</button></div>
+      <div class="state-matrices" data-matrices></div>
+      <p class="matrix-legend">行对应 value 维度，列对应 key 维度。青色为正，琥珀色为负，颜色越深表示绝对值越大。</p>
+      <div class="state-vectors" data-vectors></div>
+      <p data-state-status class="state-status" role="status"></p>
+      <p class="muted">参数变动会重放已读前缀。数据固定，key 已归一化，便于比较正交与相似方向。数值展示保留两位小数，内部以双精度计算。</p>
+    </section></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F_t=\alpha_tS_{t-1},\quad S_t=F_t+\beta_t(v_t-F_tk_t)k_t^{\mathsf T},\quad y_t=S_tq_t">F_t=\alpha_tS_{t-1},\quad S_t=F_t+\beta_t(v_t-F_tk_t)k_t^{\mathsf T},\quad y_t=S_tq_t</div></div>
           <dl class="symbol-list"><div><dt>Sₜ</dt><dd>按内容维×键维排列的状态矩阵</dd></div><div><dt>αₜ</dt><dd>整体保留门</dd></div><div><dt>βₜ</dt><dd>当前方向的校正门</dd></div><div><dt>kₜ</dt><dd>本页假定已单位化的键</dd></div><div><dt>vₜ</dt><dd>要写入的新内容</dd></div><div><dt>qₜ</dt><dd>读取查询</dd></div><div><dt>Fₜ</dt><dd>衰减后的状态</dd></div></dl><p>Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></section></section>

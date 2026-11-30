@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>假设 32 层中 8 层全局、24 层只看最近 1024 token，当前历史长 8192。局部层只保留窗口，缓存位置数与 8×8192+24×1024 成正比，显著小于 32×8192。</p></div>
       <p class="takeaway">滑窗层可回收过旧 KV，混合全局层则保留完整历史，节省量由两类层共同决定。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>同一历史在不同层的保存范围</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>全局层</strong><span>8 个全局层保留全部 8192 个历史位置，后续 query 仍能直接访问。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>局部层</strong><span>24 个局部层各只保留最近 1024 个位置，更旧槽可循环覆盖。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>保持逻辑位置</strong><span>环形槽位重复使用，位置编码仍按文本中的真实位置计算。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>全局层</h3><p>全局层提供直接跨长距离连接。它的缓存不会因为局部层有窗口就自动缩短，应按层类型分别核算，避免只套一个窗口长度。</p></div><div class="step-detail" id="visual-detail-1"><h3>局部层</h3><p>多层局部注意力可以逐层传播远处信息，但路径与直接全局访问不同。模型质量依赖训练时的结构和信息传播，不应简单宣称窗口外完全没有影响。</p></div><div class="step-detail" id="visual-detail-2"><h3>保持逻辑位置</h3><p>物理槽 0 可能先后存放不同 token，RoPE 等处理需要逻辑位置 ID。把环形下标当真实位置会导致错误匹配和不可预期质量下降。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-sliding-window">
+      <figcaption><h3>局部层只保留窗口，少数全局层仍保留全长历史</h3><p id="schematic-caption">图示混合结构的两类层，不把局部窗口长度当成模型总上下文长度。窗口外局部 K/V 可被回收，全局层仍可能读取远处信息。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "局部层只保留窗口，少数全局层仍保留全长历史", "caption": "图示混合结构的两类层，不把局部窗口长度当成模型总上下文长度。窗口外局部 K/V 可被回收，全局层仍可能读取远处信息。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 565, "nodes": [{"id": "hist", "x": 25, "y": 225, "w": 200, "h": 76, "label": "历史 token 0…T", "sub": "相同输入经过多层", "kind": "tensor", "tone": "plain", "detail": "本图中的“历史 token 0…T”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。相同输入经过多层。它的结果或状态供局部层、全局层继续消费。"}, {"id": "local", "x": 300, "y": 65, "w": 210, "h": 76, "label": "局部层", "sub": "只看最近 W 个位置", "kind": "op", "tone": "blue", "detail": "本图中的“局部层”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。只看最近 W 个位置。输入来自历史 token 0…T。它的结果或状态供窗口外局部 KV、局部 KV 窗口继续消费。"}, {"id": "global", "x": 300, "y": 420, "w": 210, "h": 76, "label": "全局层", "sub": "可访问完整历史", "kind": "op", "tone": "blue", "detail": "本图中的“全局层”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。可访问完整历史。输入来自历史 token 0…T。它的结果或状态供全局层 KV继续消费。"}, {"id": "old", "x": 600, "y": 65, "w": 235, "h": 76, "label": "窗口外局部 KV", "sub": "t < T−W，可回收", "kind": "store", "tone": "plain", "detail": "本图中的“窗口外局部 KV”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。t < T−W，可回收。输入来自局部层。它的结果或状态供局部 KV 窗口继续消费。"}, {"id": "win", "x": 600, "y": 245, "w": 235, "h": 76, "label": "局部 KV 窗口", "sub": "[T−W,T]", "kind": "store", "tone": "teal", "detail": "本图中的“局部 KV 窗口”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。[T−W,T]。输入来自局部层、当前 query qₜ、窗口外局部 KV。它的结果或状态供后续层表示继续消费。"}, {"id": "full", "x": 600, "y": 420, "w": 235, "h": 76, "label": "全局层 KV", "sub": "[0,T] 持续增长", "kind": "store", "tone": "amber", "detail": "本图中的“全局层 KV”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。[0,T] 持续增长。输入来自全局层。它的结果或状态供后续层表示继续消费。"}, {"id": "ql", "x": 300, "y": 245, "w": 210, "h": 76, "label": "当前 query qₜ", "sub": "按本层 mask 读取", "kind": "tensor", "tone": "teal", "detail": "本图中的“当前 query qₜ”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。按本层 mask 读取。它的结果或状态供局部 KV 窗口继续消费。"}, {"id": "out", "x": 865, "y": 245, "w": 115, "h": 110, "label": "后续层表示", "sub": "局部与跨层混合", "kind": "output", "tone": "teal", "detail": "本图中的“后续层表示”表示局部层只保留窗口，少数全局层仍保留全长历史中的实际数据对象或计算模块。局部与跨层信息混合。输入来自局部 KV 窗口、全局层 KV。"}], "edges": [{"to": "local", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "hist"}, {"to": "global", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "hist"}, {"to": "old", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "local"}, {"to": "win", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "local"}, {"to": "full", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "global"}, {"to": "win", "label": "允许范围", "fromPort": "right", "toPort": "left", "kind": "data", "from": "ql"}, {"to": "out", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "win"}, {"to": "out", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "full"}, {"to": "win", "label": "滑动后回收", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "old"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M=b_{\ell}\left(L_g T+L_w\min(T,W)\right)">M=b_{\ell}\left(L_g T+L_w\min(T,W)\right)</div></div>

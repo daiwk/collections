@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一篇 8192 token 输入，KV 每 token 128 KiB，需要交接约 1 GiB。有效网络 50 GB/s 时，纯传输至少约 21.5 毫秒。如果原先 Prefill 干扰只增加 5 毫秒，单看这项就未必合算。</p></div>
       <p class="takeaway">P/D 分离隔离两阶段干扰，并用 KV 交接与队列协调换取独立优化空间。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>请求从读输入池交给生成池</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>Prefill 池读完</strong><span>读输入并建立完整历史状态，确认下游具备接收容量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>交接 KV</strong><span>传输 KV、逻辑位置、请求身份和其他必要元数据。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>Decode 池继续</strong><span>确认接收成功后持续生成，结束与异常路径回收两端状态。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>Prefill 池读完</h3><p>两个池可以选不同的并行和批处理。若下游已经满载，上游继续大量产出 KV 会积压在网络与缓存中，需要回压。</p></div><div class="step-detail" id="visual-detail-1"><h3>交接 KV</h3><p>两池 TP 布局不同时，还可能需要重分片或格式重排。首 token 在交接前还是交接后发送由协议决定，应明确端点。</p></div><div class="step-detail" id="visual-detail-2"><h3>Decode 池继续</h3><p>交接失败需要重试或回退策略，避免重复输出与状态泄漏。成功确认、请求取消和超时应有一致生命周期。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-pd-disaggregation">
+      <figcaption><h3>Prefill 和 Decode 分池，通过互联传递 KV</h3><p id="schematic-caption">粗粒度展示 P/D 分离的一次请求。Prefill 处理输入并产生初始 KV，Decode 池接管缓存并生成后续 token，传输时间进入首 token 预算。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Prefill 和 Decode 分池，通过互联传递 KV", "caption": "粗粒度展示 P/D 分离的一次请求。Prefill 处理输入并产生初始 KV，Decode 池接管缓存并生成后续 token，传输时间进入首 token 预算。", "width": 1000, "height": 585, "nodes": [{"id": "user", "x": 25, "y": 250, "w": 200, "h": 76, "label": "用户请求", "sub": "prompt + 输出预算", "kind": "tensor", "tone": "plain", "detail": "本图中的“用户请求”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。prompt + 输出预算。它的结果或状态供P/D Router继续消费。"}, {"id": "router", "x": 290, "y": 250, "w": 225, "h": 76, "label": "P/D Router", "sub": "分配阶段与请求状态", "kind": "op", "tone": "amber", "detail": "本图中的“P/D Router”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。分配阶段与请求状态。输入来自用户请求。它的结果或状态供Prefill GPU Pool、Decode GPU Pool继续消费。"}, {"id": "prefill", "x": 630, "y": 65, "w": 270, "h": 76, "label": "Prefill GPU Pool", "sub": "多 token 并行计算", "kind": "op", "tone": "blue", "detail": "本图中的“Prefill GPU Pool”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。多 token 并行计算。输入来自P/D Router、阶段交接元数据。它的结果或状态供初始 KV Cache继续消费。"}, {"id": "kv", "x": 630, "y": 260, "w": 270, "h": 76, "label": "初始 KV Cache", "sub": "跨全部模型层", "kind": "store", "tone": "amber", "detail": "本图中的“初始 KV Cache”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。跨全部模型层。输入来自Prefill GPU Pool。它的结果或状态供KV Transfer继续消费。"}, {"id": "transfer", "x": 630, "y": 455, "w": 270, "h": 76, "label": "KV Transfer", "sub": "网络带宽 + 启动延迟", "kind": "op", "tone": "blue", "detail": "本图中的“KV Transfer”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。网络带宽 + 启动延迟。输入来自初始 KV Cache。它的结果或状态供Decode GPU Pool继续消费。"}, {"id": "decode", "x": 290, "y": 455, "w": 270, "h": 76, "label": "Decode GPU Pool", "sub": "持续生成 token + 追加 KV", "kind": "op", "tone": "teal", "detail": "本图中的“Decode GPU Pool”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。持续生成 token + 追加 KV。输入来自KV Transfer、P/D Router、阶段交接元数据。它的结果或状态供流式响应继续消费。"}, {"id": "stream", "x": 25, "y": 455, "w": 200, "h": 76, "label": "流式响应", "sub": "逐 token 返回用户", "kind": "output", "tone": "teal", "detail": "本图中的“流式响应”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。逐 token 返回用户。输入来自Decode GPU Pool。"}, {"id": "handoff", "x": 290, "y": 65, "w": 270, "h": 76, "label": "阶段交接元数据", "sub": "request ID、位置、缓存布局", "kind": "tensor", "tone": "plain", "detail": "本图中的“阶段交接元数据”表示Prefill 和 Decode 分池，通过互联传递 KV中的实际数据对象或计算模块。request ID、位置、缓存布局。它的结果或状态供Prefill GPU Pool、Decode GPU Pool继续消费。"}], "edges": [{"to": "router", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "user"}, {"to": "prefill", "label": "prompt", "fromPort": "right", "toPort": "left", "kind": "data", "from": "router"}, {"to": "kv", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "prefill"}, {"to": "transfer", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "kv"}, {"to": "decode", "label": "初始 KV", "fromPort": "left", "toPort": "right", "kind": "data", "from": "transfer"}, {"to": "stream", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "decode"}, {"to": "decode", "label": "decode task", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "router"}, {"to": "prefill", "label": "", "fromPort": "right", "toPort": "left", "kind": "control", "from": "handoff"}, {"to": "decode", "label": "", "fromPort": "left", "toPort": "left", "kind": "control", "from": "handoff", "points": [[282, 103.0], [282, 493.0]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{transfer}}\approx\frac{T b_{kv}}{B}+a,\qquad \Delta t_{\mathrm{saved}}&gt;\Delta t_{\mathrm{added}}">t_{\mathrm{transfer}}\approx\frac{T b_{kv}}{B}+a,\qquad \Delta t_{\mathrm{saved}}&gt;\Delta t_{\mathrm{added}}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>同一 8B 模型读 2000 token 的材料，能把许多位置放进大矩阵运算。单请求生成下一 token 时也要用到整套权重，但这轮只推进一个位置，读取权重和历史缓存的成本很难摊薄。</p></div>
       <p class="takeaway">Prefill 负责读入提示并建立历史，Decode 逐步生成，批处理和长历史会改变各自瓶颈。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一条聊天回复的两个执行阶段</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先读输入</strong><span>整段 prompt 一起进入模型，在因果约束下为各层建立 KV 历史。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>得到首 token</strong><span>从第一个输出分布选出 token，交给客户端并作为下一步输入。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>逐步往后写</strong><span>每轮为活跃请求生成下一 token，复用历史 KV，直到结束或取消。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先读输入</h3><p>模型可以并行处理已知的输入位置，因为这些 token 都已给定。首个输出分布通常由 Prefill 最后的位置产生，后续还需采样和发送。</p></div><div class="step-detail" id="visual-detail-1"><h3>得到首 token</h3><p>用户感受到的首 token 时间还包括排队、网络和缓冲。引擎内部 Prefill 时间只是其中一段，观察产品体验时要统一起点。</p></div><div class="step-detail" id="visual-detail-2"><h3>逐步往后写</h3><p>同一 batch 中多个请求可共享本轮权重读取，但每条请求都有独立历史。增加并发能摊薄权重，过大并发也会增加单步时间和 KV 流量。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-prefill-decode">
+      <figcaption><h3>Prefill 并行处理整段输入，Decode 每次追加一个 token</h3><p id="schematic-caption">两种阶段共享模型权重。输入阶段生成各层历史 K/V，解码阶段只计算当前 token 的 Q/K/V，并读取历史缓存。图中只画一层的前向依赖。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Prefill 并行处理整段输入，Decode 每次追加一个 token", "caption": "两种阶段共享模型权重。输入阶段生成各层历史 K/V，解码阶段只计算当前 token 的 Q/K/V，并读取历史缓存。图中只画一层的前向依赖。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 620, "nodes": [{"id": "prompt", "x": 30, "y": 60, "w": 190, "h": 76, "label": "Prompt tokens [T]", "sub": "整段输入并行进入", "kind": "tensor", "tone": "plain", "detail": "本图中的“Prompt tokens [T]”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。整段输入并行进入。它的结果或状态供Q/K/V 投影继续消费。"}, {"id": "proj", "x": 290, "y": 60, "w": 220, "h": 76, "label": "Q/K/V 投影", "sub": "[T,H] → 各头张量", "kind": "op", "tone": "blue", "detail": "本图中的“Q/K/V 投影”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。[T,H] → 各头张量。输入来自Prompt tokens [T]。它的结果或状态供Causal Attention、KV Cache [T,…]继续消费。"}, {"id": "attn", "x": 585, "y": 60, "w": 230, "h": 76, "label": "Causal Attention", "sub": "多个 query 位置同时计算", "kind": "op", "tone": "teal", "detail": "本图中的“Causal Attention”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。多个 query 位置同时计算。输入来自Q/K/V 投影。它的结果或状态供采样 token xₜ₊₁继续消费。"}, {"id": "cache", "x": 585, "y": 250, "w": 230, "h": 76, "label": "KV Cache [T,…]", "sub": "历史 K 与 V", "kind": "store", "tone": "amber", "detail": "本图中的“KV Cache [T,…]”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。历史 K 与 V。输入来自Q/K/V 投影。它的结果或状态供Qₜ × 历史 K/V继续消费。"}, {"id": "sample", "x": 835, "y": 440, "w": 140, "h": 76, "label": "采样 token xₜ₊₁", "sub": "分布 → token ID", "kind": "output", "tone": "teal", "detail": "本图中的“采样 token xₜ₊₁”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。分布 → token ID。输入来自Causal Attention、Qₜ × 历史 K/V。它的结果或状态供当前 token [1]继续消费。"}, {"id": "token", "x": 30, "y": 440, "w": 190, "h": 76, "label": "当前 token [1]", "sub": "后续每轮一个位置", "kind": "tensor", "tone": "plain", "detail": "本图中的“当前 token [1]”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。后续每轮一个位置。输入来自采样 token xₜ₊₁。它的结果或状态供单 token 投影继续消费。"}, {"id": "dproj", "x": 290, "y": 440, "w": 220, "h": 76, "label": "单 token 投影", "sub": "Qₜ、Kₜ、Vₜ", "kind": "op", "tone": "blue", "detail": "本图中的“单 token 投影”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。Qₜ、Kₜ、Vₜ。输入来自当前 token [1]。它的结果或状态供Qₜ × 历史 K/V继续消费。"}, {"id": "read", "x": 585, "y": 440, "w": 230, "h": 76, "label": "Qₜ × 历史 K/V", "sub": "读取缓存并追加新 K/V", "kind": "op", "tone": "teal", "detail": "本图中的“Qₜ × 历史 K/V”表示Prefill 并行处理整段输入，Decode 每次追加一个 token中的实际数据对象或计算模块。读取缓存并追加新 K/V。输入来自单 token 投影、KV Cache [T,…]。它的结果或状态供采样 token xₜ₊₁继续消费。"}], "edges": [{"to": "proj", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prompt"}, {"to": "attn", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "proj"}, {"to": "cache", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "proj"}, {"to": "dproj", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "token"}, {"to": "read", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "dproj"}, {"to": "read", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "cache"}, {"to": "sample", "label": "", "fromPort": "right", "toPort": "top", "kind": "data", "from": "attn"}, {"to": "sample", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "read"}, {"to": "token", "label": "下一轮", "fromPort": "bottom", "toPort": "bottom", "kind": "return", "from": "sample", "points": [[905.0, 524], [125.0, 524]]}], "groups": [{"x": 10, "y": 25, "w": 840, "h": 150, "label": "Prefill · 多 query"}, {"x": 10, "y": 390, "w": 980, "h": 150, "label": "Decode · 单 query + 历史 KV"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F\approx2PB,\qquad Q\approx Pb_w+BTb_{kv},\qquad t\geq\max\left(\frac{F}{C},\frac{Q}{W}\right)">F\approx2PB,\qquad Q\approx Pb_w+BTb_{kv},\qquad t\geq\max\left(\frac{F}{C},\frac{Q}{W}\right)</div></div>

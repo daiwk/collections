@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>每秒到达 20 个请求，每条平均生成 5 秒，稳态约有 100 条活跃流。若每条平均驻留 4000 token、每 token KV 为 128 KiB，仅逻辑 KV 就约 48.8 GiB，需要与每副本可用缓存和分片布局比较。</p></div>
       <p class="takeaway">容量规划把请求量转换为 token 工作量和活跃 KV，再按最紧约束与故障余量配卡。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从流量走到设备预算</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>按 token 算工作</strong><span>输入长度决定 Prefill 需求，输出长度决定持续生成的工作量。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>估活跃与缓存</strong><span>到达率乘平均生成停留时间，得到平均活跃数，再估每流驻留状态。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>取最大需求</strong><span>计算、缓存和网络分别换算副本数，取约束最大值并加冗余。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>按 token 算工作</h3><p>20 req/s、每条输出 200 token，就需平均 4000 输出 token/s。单池速率必须在对应长度、并发与延迟目标下实测。</p></div><div class="step-detail" id="visual-detail-1"><h3>估活跃与缓存</h3><p>停留更久的长请求在任一时刻出现概率更高，所以活跃流的长度分布可能比入场请求更长。平均乘积只是起点。</p></div><div class="step-detail" id="visual-detail-2"><h3>取最大需求</h3><p>还需预留滚动更新、故障与突发空间。容量刚好覆盖平均到达时，任何波动都可能变成队列，不能据此承诺 P99 延迟。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-capacity">
+      <figcaption><h3>容量由输入计算、输出计算和存活 KV 三条约束共同决定</h3><p id="schematic-caption">平均负载模型把请求数转换为 token 工作量。三条资源路径分别估计副本数，部署取最大约束并添加峰值、故障和滚动更新余量。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "容量由输入计算、输出计算和存活 KV 三条约束共同决定", "caption": "平均负载模型把请求数转换为 token 工作量。三条资源路径分别估计副本数，部署取最大约束并添加峰值、故障和滚动更新余量。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 745, "nodes": [{"id": "rps", "x": 25, "y": 245, "w": 210, "h": 76, "label": "到达率 λ req/s", "sub": "真实长度分布", "kind": "tensor", "tone": "plain", "detail": "本图中的“到达率 λ req/s”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。真实长度分布。它的结果或状态供Prefill 工作量、Decode 工作量、活跃流数 N≈λE[T]继续消费。"}, {"id": "pref", "x": 310, "y": 65, "w": 260, "h": 76, "label": "Prefill 工作量", "sub": "λ × E[input token]", "kind": "op", "tone": "blue", "detail": "本图中的“Prefill 工作量”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。λ × E[input token]。输入来自到达率 λ req/s。它的结果或状态供输入吞吐约束 Np继续消费。"}, {"id": "dec", "x": 310, "y": 245, "w": 260, "h": 76, "label": "Decode 工作量", "sub": "λ × E[output token]", "kind": "op", "tone": "blue", "detail": "本图中的“Decode 工作量”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。λ × E[output token]。输入来自到达率 λ req/s。它的结果或状态供输出吞吐约束 Nd继续消费。"}, {"id": "live", "x": 310, "y": 435, "w": 260, "h": 76, "label": "活跃流数 N≈λE[T]", "sub": "T 为平均服务停留时间", "kind": "op", "tone": "blue", "detail": "本图中的“活跃流数 N≈λE[T]”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。T 为平均服务停留时间。输入来自到达率 λ req/s。它的结果或状态供显存约束 Nk继续消费。"}, {"id": "pNeed", "x": 660, "y": 65, "w": 270, "h": 76, "label": "输入吞吐约束 Np", "sub": "工作量 / 实测单池速率", "kind": "tensor", "tone": "teal", "detail": "本图中的“输入吞吐约束 Np”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。工作量 / 实测单池速率。输入来自Prefill 工作量。它的结果或状态供所需副本 ≥ max(Np,Nd,Nk)继续消费。"}, {"id": "dNeed", "x": 660, "y": 245, "w": 270, "h": 76, "label": "输出吞吐约束 Nd", "sub": "工作量 / 实测单池速率", "kind": "tensor", "tone": "teal", "detail": "本图中的“输出吞吐约束 Nd”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。工作量 / 实测单池速率。输入来自Decode 工作量。它的结果或状态供所需副本 ≥ max(Np,Nd,Nk)继续消费。"}, {"id": "kvNeed", "x": 660, "y": 435, "w": 270, "h": 76, "label": "显存约束 Nk", "sub": "活跃 token × KV bytes/token", "kind": "tensor", "tone": "amber", "detail": "本图中的“显存约束 Nk”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。活跃 token × KV bytes/token。输入来自活跃流数 N≈λE[T]。它的结果或状态供所需副本 ≥ max(Np,Nd,Nk)继续消费。"}, {"id": "max", "x": 330, "y": 620, "w": 580, "h": 76, "label": "所需副本 ≥ max(Np,Nd,Nk)", "sub": "再给故障、突发和升级留余量", "kind": "output", "tone": "amber", "detail": "本图中的“所需副本 ≥ max(Np,Nd,Nk)”表示容量由输入计算、输出计算和存活 KV 三条约束共同决定中的实际数据对象或计算模块。再给故障、突发和升级留余量。输入来自输入吞吐约束 Np、输出吞吐约束 Nd、显存约束 Nk。"}], "edges": [{"to": "pref", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "rps"}, {"to": "dec", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "rps"}, {"to": "live", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "rps"}, {"to": "pNeed", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "pref"}, {"to": "dNeed", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "dec"}, {"to": "kvNeed", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "live"}, {"to": "max", "label": "", "fromPort": "right", "toPort": "right", "kind": "data", "from": "pNeed", "points": [[938, 103.0], [938, 658.0]]}, {"to": "max", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "dNeed", "points": [[795.0, 329], [620.0, 329]]}, {"to": "max", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "kvNeed"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="N_{\mathrm{live}}\approx\lambda\mathbb E[T],\qquad M_{\mathrm{KV}}\approx N_{\mathrm{live}}\mathbb E[L]b_{kv}">N_{\mathrm{live}}\approx\lambda\mathbb E[T],\qquad M_{\mathrm{KV}}\approx N_{\mathrm{live}}\mathbb E[L]b_{kv}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>按简化训练量 6ND，10B 参数读 200B token，与 20B 参数读 100B token 的理论矩阵计算相近。两者的质量未必相同，而且后者在每次推理时通常需要更多权重计算。下面的损失曲线使用教学系数。</p></div>
       <p class="takeaway">固定训练计算时，参数与数据要共同配置。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>同样的训练预算，模型越大越好吗的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>限定可花预算</strong><span>先给训练 FLOPs、GPU 工期或费用设范围，再明确哪一种质量指标最重要。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>拟合容量与数据</strong><span>用小规模实验估计增加参数和增加数据分别带来多大边际收益。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>验证目标组合</strong><span>在预算约束下挑候选，再测训练、推理和具体任务，更新拟合与决策。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>限定可花预算</h3><p>常见可分离拟合将损失分成不可约项、参数不足项与数据不足项。系数依赖数据分布、架构与训练方案，应先用小规模实验拟合。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></div><div class="step-detail" id="visual-detail-1"><h3>拟合容量与数据</h3><p>稠密模型的大矩阵运算常用 6ND 作数量级近似，N 和 D 分别表示参数量与训练 token。长上下文注意力、输出层、重算与实际硬件效率需要分别盘点。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></div><div class="step-detail" id="visual-detail-2"><h3>验证目标组合</h3><p>固定理论训练 FLOPs 的最低验证损失是一种最优。生命周期内的推理量、显存预算和目标任务会改变参数与训练数据的选择。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="scaling-law">
+      <figcaption><h3>参数与数据分别影响损失，同时共同消耗计算预算</h3><p id="schematic-caption">这是经验缩放关系的资源模型，系数必须由同一训练方案的小实验拟合。图中两条损失项和 6ND 预算支路分别计算后再比较。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Chinchilla 与计算最优训练</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "参数与数据分别影响损失，同时共同消耗计算预算", "caption": "这是经验缩放关系的资源模型，系数必须由同一训练方案的小实验拟合。图中两条损失项和 6ND 预算支路分别计算后再比较。", "width": 1000, "height": 675, "nodes": [{"id": "n", "x": 35, "y": 100, "w": 220, "h": 80, "label": "参数规模 N", "kind": "param", "tone": "amber", "sub": "例如 7B → 14B", "detail": "参数规模 N。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "d", "x": 35, "y": 390, "w": 220, "h": 80, "label": "训练 token D", "kind": "tensor", "tone": "plain", "sub": "例如 100B → 200B", "detail": "训练 token D。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "pn", "x": 365, "y": 75, "w": 240, "h": 85, "label": "参数不足项", "kind": "op", "tone": "plain", "sub": "A N^(−α)", "detail": "参数不足项。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "pd", "x": 365, "y": 375, "w": 240, "h": 85, "label": "数据不足项", "kind": "op", "tone": "plain", "sub": "B D^(−β)", "detail": "数据不足项。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "budget", "x": 365, "y": 550, "w": 240, "h": 75, "label": "训练计算近似 C", "kind": "output", "tone": "plain", "sub": "6ND", "detail": "训练计算近似 C。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "loss", "x": 725, "y": 215, "w": 230, "h": 105, "label": "拟合验证损失", "kind": "output", "tone": "teal", "sub": "E + A N^(−α)+B D^(−β)", "detail": "拟合验证损失。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "fit", "x": 725, "y": 480, "w": 230, "h": 85, "label": "固定预算筛选", "kind": "op", "tone": "plain", "sub": "选择满足 C 的 N、D", "detail": "固定预算筛选。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}], "edges": [{"to": "pn", "fromPort": "right", "toPort": "left", "kind": "data", "from": "n"}, {"to": "pd", "fromPort": "right", "toPort": "left", "kind": "data", "from": "d"}, {"to": "budget", "fromPort": "right", "toPort": "top", "kind": "data", "from": "n", "points": [[263, 140.0], [263, 542], [485.0, 542]]}, {"to": "budget", "fromPort": "right", "toPort": "left", "kind": "data", "from": "d"}, {"to": "loss", "fromPort": "right", "toPort": "top", "kind": "data", "from": "pn"}, {"to": "loss", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "pd"}, {"to": "fit", "fromPort": "right", "toPort": "left", "kind": "data", "from": "budget"}, {"to": "fit", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "loss"}], "groups": [], "notes": [{"x": 30, "y": 657, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Chinchilla 与计算最优训练", "https://arxiv.org/abs/2203.15556"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C\approx6ND,\qquad \mathcal L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}}">C\approx6ND,\qquad \mathcal L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}}</div></div>

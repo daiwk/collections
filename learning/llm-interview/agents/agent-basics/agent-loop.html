@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>用户说“找一个三人都方便的时间”。第一次查日历发现周二冲突，Agent 应继续查周三。创建事件后还要读取事件 ID、时间和参与人。只有在日历里核对成功，才能把任务状态改为完成。</p></div>
       <p class="takeaway">流程越长，越需要减少无意义步骤并检查中间结果。独立假设只是教学近似。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从回答到完成任务的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>明确目标</strong><span>把“安排会议”拆成时长、参与人和允许的日期范围。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>行动与观察</strong><span>调用日历工具，将冲突和空闲区间作为下一轮输入。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>验证并停止</strong><span>读取新事件，核对日期、时长和参与人后结束循环。</span>
-          </button></li></ol><p class="cycle-return">↩ 未满足完成条件时，带着新观察进入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>明确目标</h3><p>目标需要可以检查。这里约定三人、30 分钟、下周工作日，并要求日历返回有效事件 ID。缺少参与人时先补齐，避免把一个模糊愿望直接转换成写操作。</p></div><div class="step-detail" id="visual-detail-1"><h3>行动与观察</h3><p>一次工具调用可能成功，也可能返回冲突、超时或权限错误。循环应根据具体返回调整下一步。重复同一请求之前，先确认前一轮是否已创建事件。</p></div><div class="step-detail" id="visual-detail-2"><h3>验证并停止</h3><p>完成判断依赖日历的实际状态。若达到调用预算仍无法找到时间，保存已查范围并说明需要的决策。停止条件可以同时包含成功、预算耗尽和明确失败。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-loop">
+      <figcaption><h3>模型、工具与外部状态组成的执行闭环</h3><p id="schematic-caption">实线为一次工具执行的数据路径，虚线为观察结果进入下一轮的反馈。日历数据库表示真实外部状态，完成判定读取写入后的事件。示例省略权限和网络细节，展示一次会议创建如何从目标走到可核验结果。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "模型、工具与外部状态组成的执行闭环", "caption": "实线为一次工具执行的数据路径，虚线为观察结果进入下一轮的反馈。日历数据库表示真实外部状态，完成判定读取写入后的事件。示例省略权限和网络细节，展示一次会议创建如何从目标走到可核验结果。", "width": 1000, "height": 670, "nodes": [{"id": "goal", "x": 55, "y": 60, "w": 190, "h": 74, "label": "用户目标", "sub": "3 人 · 30 min", "kind": "tensor", "tone": "plain", "detail": "目标包含参与人、会议时长和允许日期。这些约束需要进入工作上下文，后续查日历和创建事件都应使用同一组约束。"}, {"id": "context", "x": 370, "y": 60, "w": 190, "h": 74, "label": "工作上下文", "sub": "目标 + 历史工具结果", "kind": "store", "tone": "teal", "detail": "上下文保存当前任务的约束与已观察事实。每轮把工具返回值加入状态，使模型可以依据新证据更新动作，而非重新假设工具是否执行成功。"}, {"id": "model", "x": 370, "y": 215, "w": 190, "h": 74, "label": "模型决策", "sub": "action / finish", "kind": "op", "tone": "teal", "detail": "模型根据当前上下文选择查询空闲时间、创建会议或交付结果。选择动作之后由运行时执行，模型文本本身不会直接改变日历。"}, {"id": "request", "x": 715, "y": 215, "w": 190, "h": 74, "label": "工具调用", "sub": "create_event(args)", "kind": "tensor", "tone": "plain", "detail": "调用记录含参与人、开始时间、时区及请求 ID。运行时先验证参数，再将调用交给日历工具，保留错误与返回结果。"}, {"id": "calendar", "x": 715, "y": 365, "w": 190, "h": 74, "label": "日历服务", "sub": "event_id = evt-42", "kind": "store", "tone": "plain", "detail": "日历服务写入真实事件并返回稳定 ID。网络成功不等于所有业务约束满足，需要核对保存的时间、参与人和时长。"}, {"id": "observe", "x": 370, "y": 365, "w": 190, "h": 74, "label": "工具观察", "sub": "evt-42 / 09:00–09:30", "kind": "tensor", "tone": "plain", "detail": "观察由真实工具结果构成。它会回到上下文，并供验收节点检查事件存在与字段正确，避免模型只凭自己的计划宣布完成。"}, {"id": "check", "x": 370, "y": 515, "w": 215, "h": 95, "label": "完成条件检查", "sub": "事件存在 ∧ 约束满足", "kind": "decision", "tone": "amber", "detail": "完成条件同时检查事件存在、人员、日期和时长。失败时把具体差异反馈到下一轮，成功时才进入交付。"}, {"id": "done", "x": 715, "y": 525, "w": 190, "h": 74, "label": "完成结果", "sub": "event_id + 已核对字段", "kind": "output", "tone": "plain", "detail": "交付包括可查到的事件 ID 和核对结果。对于最终状态有外部副作用的任务，输出应引用实际完成记录。"}], "edges": [{"from": "goal", "to": "context", "fromPort": "right", "toPort": "left", "kind": "data", "label": "任务约束"}, {"from": "context", "to": "model", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "当前状态"}, {"from": "model", "to": "request", "fromPort": "right", "toPort": "left", "kind": "data", "label": "工具名 + JSON"}, {"from": "request", "to": "calendar", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "执行"}, {"from": "calendar", "to": "observe", "fromPort": "left", "toPort": "right", "kind": "data", "label": "返回值"}, {"from": "observe", "to": "check", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "核对"}, {"from": "check", "to": "done", "fromPort": "right", "toPort": "left", "kind": "data", "label": "通过"}, {"from": "check", "to": "context", "fromPort": "left", "toPort": "left", "kind": "return", "label": "未通过", "points": [[310, 562.5], [310, 97]], "labelX": 265, "labelY": 332}, {"from": "observe", "to": "context", "fromPort": "left", "toPort": "left", "kind": "return", "label": "追加观察", "points": [[335, 402], [335, 97]], "labelX": 292, "labelY": 185}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{all}}=p^n">P_{\mathrm{all}}=p^n</div></div>

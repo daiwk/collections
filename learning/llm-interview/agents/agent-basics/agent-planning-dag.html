@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>设明确指标耗时 2 分钟，查 A、B、C 分别用 4、6、3 分钟，汇总还要 3 分钟。串行需要 18 分钟。三个调查同时开始，最快也要 2+6+3=11 分钟，且尚未加上协调成本。</p></div>
       <p class="takeaway">并行可以缩短独立阶段，关键路径仍限制总工期。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>找到能并行的工作的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>列出交付物</strong><span>先写清比较维度、证据要求和最终报告结构。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>画出依赖图</strong><span>将前置指标接到三条调查，再共同接入汇总。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>更新关键路径</strong><span>观察最慢分支，决定补资源、缩范围或提前处理已就绪内容。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>列出交付物</h3><p>任务节点应该产出能被下一步使用的东西。例如“调查 B 公司”需要输出指标值、口径、来源和时间。只有笼统的“研究一下”，合并时才会发现无法比较。</p></div><div class="step-detail" id="visual-detail-1"><h3>画出依赖图</h3><p>有向无环图简称 DAG。边表示后一个节点需要前一个节点的结果。互不依赖的调查可并行，汇总必须等到其必要输入就绪。</p></div><div class="step-detail" id="visual-detail-2"><h3>更新关键路径</h3><p>计划是随执行更新的。若 B 公司的数据需要人工授权，继续派更多调查者未必有效。需要区分任务耗时、等待外部条件和可以拆开的部分。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-planning-dag">
+      <figcaption><h3>有依赖的并行任务与关键路径</h3><p id="schematic-caption">箭头表示任务必须先于另一项完成，框内时长是教学数据。A、B 可以并行，C 必须等待两者，D 为最终验收。右侧给出串行与并行的完成时间，展示并行受依赖关系及最慢前置任务约束。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "有依赖的并行任务与关键路径", "caption": "箭头表示任务必须先于另一项完成，框内时长是教学数据。A、B 可以并行，C 必须等待两者，D 为最终验收。右侧给出串行与并行的完成时间，展示并行受依赖关系及最慢前置任务约束。", "width": 1000, "height": 610, "nodes": [{"id": "start", "x": 50, "y": 275, "w": 190, "h": 74, "label": "任务输入", "sub": "撰写比较报告", "kind": "tensor", "tone": "plain", "detail": "任务输入 在这个例子中表示 撰写比较报告。其结果沿图中所标的数据或控制关系到达A · 查产品资料、B · 查用户反馈。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "a", "x": 315, "y": 110, "w": 190, "h": 74, "label": "A · 查产品资料", "sub": "6 s", "kind": "op", "tone": "teal", "detail": "A · 查产品资料 在这个例子中表示 6 s。它接收任务输入的输入或状态。其结果沿图中所标的数据或控制关系到达C · 汇总比较。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "b", "x": 315, "y": 410, "w": 190, "h": 74, "label": "B · 查用户反馈", "sub": "9 s", "kind": "op", "tone": "amber", "detail": "B · 查用户反馈 在这个例子中表示 9 s。它接收任务输入的输入或状态。其结果沿图中所标的数据或控制关系到达C · 汇总比较、全部串行。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "join", "x": 590, "y": 260, "w": 190, "h": 74, "label": "C · 汇总比较", "sub": "等待 A、B · 4 s", "kind": "op", "tone": "plain", "detail": "C · 汇总比较 在这个例子中表示 等待 A、B · 4 s。它接收A · 查产品资料、B · 查用户反馈的输入或状态。其结果沿图中所标的数据或控制关系到达D · 核对。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "review", "x": 820, "y": 260, "w": 145, "h": 74, "label": "D · 核对", "sub": "2 s", "kind": "op", "tone": "plain", "detail": "D · 核对 在这个例子中表示 2 s。它接收C · 汇总比较的输入或状态。其结果沿图中所标的数据或控制关系到达依赖允许并行。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "serial", "x": 580, "y": 470, "w": 330, "h": 74, "label": "全部串行", "sub": "6+9+4+2 = 21 s", "kind": "output", "tone": "plain", "detail": "全部串行 在这个例子中表示 6+9+4+2 = 21 s。它接收B · 查用户反馈的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "parallel", "x": 580, "y": 80, "w": 330, "h": 74, "label": "依赖允许并行", "sub": "max(6,9)+4+2 = 15 s", "kind": "output", "tone": "teal", "detail": "依赖允许并行 在这个例子中表示 max(6,9)+4+2 = 15 s。它接收D · 核对的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "start", "to": "a", "fromPort": "top", "toPort": "left", "kind": "data", "label": "资料分支", "points": [[145, 147]]}, {"from": "start", "to": "b", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "反馈分支", "points": [[145, 447]]}, {"from": "a", "to": "join", "fromPort": "right", "toPort": "top", "kind": "data", "label": "A 结果", "points": [[550, 147], [550, 235], [685, 235]]}, {"from": "b", "to": "join", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "B 结果", "points": [[685, 447]]}, {"from": "join", "to": "review", "fromPort": "right", "toPort": "left", "kind": "data", "label": "汇总结果"}, {"from": "review", "to": "parallel", "fromPort": "top", "toPort": "bottom", "kind": "control", "label": "关键路径", "points": [[892.5, 200], [745, 200]]}, {"from": "b", "to": "serial", "fromPort": "right", "toPort": "left", "kind": "control", "label": "串行基线", "points": [[540, 447], [540, 507]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{parallel}}=T_0+\max(T_A,T_B,T_C)+T_m+T_h">T_{\mathrm{parallel}}=T_0+\max(T_A,T_B,T_C)+T_m+T_h</div></div>

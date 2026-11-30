@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>同样处理 1,000 token，简化 dense 权重矩阵计算中，前向约 2N FLOPs/token，训练前向加反向约 6N。下面固定这些教学系数，比较参数量与 token 数怎样影响两种工作量。</p></div>
       <p class="takeaway">训练更新参数，常规推理使用已有参数。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>训练与推理 · 学习和使用怎样区分的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>训练时读取样本</strong><span>给模型提供输入和监督，算出损失后沿计算图求梯度。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>推理时使用权重</strong><span>模型在当前上下文下前向计算，解码器选择下一 token。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>分别核算成本</strong><span>训练看全局 token、反向与优化状态，推理看输入、生成与并发缓存。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>训练时读取样本</h3><p>训练会消耗数据预算，并根据优化器更新权重。完整恢复还需优化器、调度、随机状态和数据位置，只有权重文件不足以复现续训轨迹。</p></div><div class="step-detail" id="visual-detail-1"><h3>推理时使用权重</h3><p>常见推理不修改权重。KV cache 暂存当前请求历史的中间量，服务端是否保留对话或额外记忆属于应用层行为。</p></div><div class="step-detail" id="visual-detail-2"><h3>分别核算成本</h3><p>二者都受硬件效率影响。自回归 decode 的小批量、历史读取与排队可以使时延偏离简单 FLOPs 比例，必须用真实运行测量。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-training-inference">
+      <figcaption><h3>训练保留反向所需状态，推理读取已训练权重</h3><p id="schematic-caption">左右两侧使用相同的前向模块。训练多了标签、梯度和优化器，推理增加生成结果的循环。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Training Compute-Optimal Large Language Models</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "训练保留反向所需状态，推理读取已训练权重", "caption": "左右两侧使用相同的前向模块。训练多了标签、梯度和优化器，推理增加生成结果的循环。", "width": 1000, "height": 875, "nodes": [{"id": "tx", "x": 70, "y": 80, "w": 180, "h": 65, "label": "训练 token", "kind": "tensor", "tone": "plain", "sub": "X 与下一词标签", "detail": "训练 token。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "tw", "x": 70, "y": 260, "w": 180, "h": 70, "label": "权重 θ", "kind": "param", "tone": "amber", "sub": "可更新", "detail": "权重 θ。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "tf", "x": 350, "y": 80, "w": 220, "h": 85, "label": "前向网络", "kind": "op", "tone": "plain", "sub": "激活保存供反向使用", "detail": "前向网络。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "tl", "x": 700, "y": 80, "w": 220, "h": 85, "label": "交叉熵 loss", "kind": "output", "tone": "plain", "sub": "预测对照标签", "detail": "交叉熵 loss。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "tg", "x": 700, "y": 285, "w": 220, "h": 80, "label": "反向传播", "kind": "op", "tone": "plain", "sub": "∇θ L", "detail": "反向传播。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "opt", "x": 350, "y": 455, "w": 220, "h": 80, "label": "优化器状态", "kind": "store", "tone": "amber", "sub": "m、v、step", "detail": "优化器状态。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "ix", "x": 70, "y": 650, "w": 180, "h": 65, "label": "用户前缀", "kind": "tensor", "tone": "plain", "sub": "输入 token", "detail": "用户前缀。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "iw", "x": 350, "y": 650, "w": 220, "h": 65, "label": "Decoder 前向", "kind": "op", "tone": "plain", "sub": "同一组网络算子", "detail": "Decoder 前向。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "if", "x": 700, "y": 650, "w": 220, "h": 65, "label": "前向 → 采样", "kind": "output", "tone": "plain", "sub": "下一 token", "detail": "前向 → 采样。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "ip", "x": 350, "y": 760, "w": 220, "h": 60, "label": "冻结权重 θ*", "kind": "param", "tone": "plain", "sub": "只读模型参数", "detail": "冻结权重 θ*。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}], "edges": [{"to": "tf", "fromPort": "right", "toPort": "left", "kind": "data", "from": "tx"}, {"to": "tf", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "tw"}, {"to": "tl", "fromPort": "right", "toPort": "left", "kind": "data", "from": "tf"}, {"to": "tg", "fromPort": "bottom", "toPort": "top", "kind": "gradient", "from": "tl"}, {"to": "opt", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "tg"}, {"to": "tw", "fromPort": "left", "toPort": "bottom", "kind": "return", "from": "opt"}, {"to": "iw", "fromPort": "right", "toPort": "left", "kind": "data", "from": "ix"}, {"to": "if", "fromPort": "right", "toPort": "left", "kind": "data", "from": "iw"}, {"to": "iw", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "ip"}], "groups": [{"x": 25, "y": 30, "w": 950, "h": 555, "label": "训练 step"}, {"x": 25, "y": 600, "w": 950, "h": 245, "label": "推理 step"}], "notes": [{"x": 30, "y": 857, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Training Compute-Optimal Large Language Models", "https://arxiv.org/abs/2203.15556"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C_{\mathrm{forward}}\approx2ND,\qquad C_{\mathrm{train}}\approx6ND">C_{\mathrm{forward}}\approx2ND,\qquad C_{\mathrm{train}}\approx6ND</div></div>

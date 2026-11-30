@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一次查询最多尝试四次，失败后依次等待 1、2、4 秒。若每次调用还要等待 2 秒，四次全失败会花 15 秒。产品只有 5 秒响应预算时，这种配置会在用户已经离开后继续消耗资源。</p></div>
       <p class="takeaway">重试次数应同时受整体时限约束。等待的时间也属于用户体验的一部分。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>先判断错在哪里的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>识别错误类型</strong><span>将超时、限流、参数错误和权限错误标成不同类别。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>退避与抖动</strong><span>等待时间逐步增加，再为不同客户端加入随机抖动。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>遵守总预算</strong><span>每次重试前检查剩余时限、尝试数和是否仍有成功机会。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>识别错误类型</h3><p>可重试判断需要结合服务契约。某个超时请求可能已在服务端完成写入，所以还应查询请求状态或使用幂等键。权限失败应走授权或结束路径。</p></div><div class="step-detail" id="visual-detail-1"><h3>退避与抖动</h3><p>指数退避可以在服务恢复前减少请求密度。抖动让客户端错开重试时刻，避免固定等待导致一大批请求再次同时到达。实验显示确定性等待上限。</p></div><div class="step-detail" id="visual-detail-2"><h3>遵守总预算</h3><p>如果调用已经超过用户等待预算，就保存请求状态或返回可追踪的异步任务。多层系统都独自重试会成倍放大请求，应选定负责重试的一层。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-retries">
+      <figcaption><h3>按失败类型分支的有限重试状态机</h3><p id="schematic-caption">同一个失败出口分成可重试的临时错误与需要修复的确定错误。退避后使用原请求 ID 重发，计数器限制总尝试次数。示例状态图省略随机抖动公式，突出错误分类、幂等身份和停止条件之间的关系。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "按失败类型分支的有限重试状态机", "caption": "同一个失败出口分成可重试的临时错误与需要修复的确定错误。退避后使用原请求 ID 重发，计数器限制总尝试次数。示例状态图省略随机抖动公式，突出错误分类、幂等身份和停止条件之间的关系。", "width": 1000, "height": 645, "nodes": [{"id": "request", "x": 45, "y": 70, "w": 190, "h": 74, "label": "请求", "sub": "id=req-7 · attempt=1", "kind": "tensor", "tone": "plain", "detail": "请求 在这个例子中表示 id=req-7 · attempt=1。它接收退避计时器的输入或状态。其结果沿图中所标的数据或控制关系到达执行调用。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "executor", "x": 355, "y": 70, "w": 190, "h": 74, "label": "执行调用", "sub": "HTTP / tool adapter", "kind": "op", "tone": "plain", "detail": "执行调用 在这个例子中表示 HTTP / tool adapter。它接收请求的输入或状态。其结果沿图中所标的数据或控制关系到达状态分类。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "classify", "x": 710, "y": 60, "w": 190, "h": 100, "label": "状态分类", "sub": "2xx / 429 / 4xx", "kind": "decision", "tone": "amber", "detail": "状态分类 在这个例子中表示 2xx / 429 / 4xx。它接收执行调用的输入或状态。其结果沿图中所标的数据或控制关系到达成功终态、尝试次数、确定错误处理。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "success", "x": 720, "y": 265, "w": 190, "h": 74, "label": "成功终态", "sub": "result + request_id", "kind": "output", "tone": "teal", "detail": "成功终态 在这个例子中表示 result + request_id。它接收状态分类的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "counter", "x": 355, "y": 265, "w": 190, "h": 100, "label": "尝试次数", "sub": "attempt < max_attempts", "kind": "decision", "tone": "plain", "detail": "尝试次数 在这个例子中表示 attempt < max_attempts。它接收状态分类的输入或状态。其结果沿图中所标的数据或控制关系到达退避计时器、停止并报告。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "delay", "x": 45, "y": 265, "w": 190, "h": 74, "label": "退避计时器", "sub": "delay = base × 2ᵏ", "kind": "op", "tone": "plain", "detail": "退避计时器 在这个例子中表示 delay = base × 2ᵏ。它接收尝试次数、幂等身份的输入或状态。其结果沿图中所标的数据或控制关系到达请求。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "repair", "x": 710, "y": 470, "w": 190, "h": 74, "label": "确定错误处理", "sub": "补参数 / 拒绝权限", "kind": "op", "tone": "plain", "detail": "确定错误处理 在这个例子中表示 补参数 / 拒绝权限。它接收状态分类的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "stop", "x": 355, "y": 485, "w": 190, "h": 74, "label": "停止并报告", "sub": "deadline / 次数已用完", "kind": "output", "tone": "plain", "detail": "停止并报告 在这个例子中表示 deadline / 次数已用完。它接收尝试次数的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "identity", "x": 45, "y": 485, "w": 190, "h": 74, "label": "幂等身份", "sub": "相同 operation_id", "kind": "store", "tone": "plain", "detail": "幂等身份 在这个例子中表示 相同 operation_id。其结果沿图中所标的数据或控制关系到达退避计时器。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}], "edges": [{"from": "request", "to": "executor", "fromPort": "right", "toPort": "left", "kind": "data", "label": "请求参数"}, {"from": "executor", "to": "classify", "fromPort": "right", "toPort": "left", "kind": "data", "label": "结果状态"}, {"from": "classify", "to": "success", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "2xx"}, {"from": "classify", "to": "counter", "fromPort": "left", "toPort": "right", "kind": "data", "label": "429 / timeout", "points": [[655, 110], [655, 315]]}, {"from": "counter", "to": "delay", "fromPort": "left", "toPort": "right", "kind": "data", "label": "可继续"}, {"from": "delay", "to": "request", "fromPort": "top", "toPort": "bottom", "kind": "return", "label": "等待后重发"}, {"from": "counter", "to": "stop", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "超预算"}, {"from": "classify", "to": "repair", "fromPort": "right", "toPort": "right", "kind": "data", "label": "400 / 403", "points": [[965, 110], [965, 507]]}, {"from": "identity", "to": "delay", "fromPort": "top", "toPort": "bottom", "kind": "control", "label": "防止重复副作用"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="W=\sum_{i=0}^{k-2}b\,2^i=b(2^{k-1}-1)">W=\sum_{i=0}^{k-2}b\,2^i=b(2^{k-1}-1)</div></div>

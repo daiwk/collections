@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>假设小语料里 low 出现 5 次，lower 出现 2 次。开头 l 与 o 相邻共出现 7 次，就可能先被合成 lo。下一轮重新数相邻对，编码同一个词所需的小块便逐渐减少。下面可以亲手选择语料和合并轮数。</p></div>
       <p class="takeaway">BPE 每轮减少的是当前语料中的 token 数。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>为什么同一句话会被数成不同数量的 token的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>拆成小块</strong><span>先把 low 与 lower 拆成字符，给每个词附上它出现的次数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>统计相邻对</strong><span>l、o 在两个词中相邻，将词频加起来得到该候选对的总频数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>保存合并表</strong><span>把最常见的一对合为新块，并把它的优先级写入分词规则。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>拆成小块</h3><p>本实验从字符开始，并让各词独立合并。真实分词器还可能先按空格和标点预切分，或者从 UTF-8 字节开始。起始单位会影响后续词表。</p></div><div class="step-detail" id="visual-detail-1"><h3>统计相邻对</h3><p>每次只在当前切分里统计相邻对。合并一次后，相邻关系会改变，因此下一轮必须重新统计。频数相同时使用固定顺序，才能复现训练。</p></div><div class="step-detail" id="visual-detail-2"><h3>保存合并表</h3><p>编码新句子时复用这张合并表。模型的词向量行号与 token ID 对齐，词表改动后要同时检查 embedding 与输出层的兼容性。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="tokenizer-bpe">
+      <figcaption><h3>BPE 一轮合并的实际符号与频数变化</h3><p id="schematic-caption">字符级教学词表。计数使用词频加权，合并后重新统计下一轮相邻对。真实实现可能采用字节和预切分。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">Subword Units 与 BPE</a> · <a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener noreferrer">OpenAI tiktoken</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "BPE 一轮合并的实际符号与频数变化", "caption": "字符级教学词表。计数使用词频加权，合并后重新统计下一轮相邻对。真实实现可能采用字节和预切分。", "width": 1000, "height": 610, "nodes": [{"id": "corpus", "x": 35, "y": 75, "w": 240, "h": 135, "label": "带频次的词", "kind": "matrix", "tone": "plain", "sub": "low×5，lower×2", "detail": "带频次的词。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [["l", "o", "w"], ["l", "o", "wer"]]}, {"id": "vocab", "x": 35, "y": 360, "w": 240, "h": 75, "label": "当前符号表", "kind": "store", "tone": "plain", "sub": "l、o、w、e、r", "detail": "当前符号表。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "pairs", "x": 365, "y": 75, "w": 230, "h": 185, "label": "相邻对频数", "kind": "matrix", "tone": "teal", "sub": "加权求和", "detail": "相邻对频数。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [["l o", 7], ["o w", 7], ["w e", 2], ["e r", 2]]}, {"id": "pick", "x": 705, "y": 80, "w": 220, "h": 80, "label": "argmax / tie-break", "kind": "op", "tone": "plain", "sub": "本轮选 l + o", "detail": "argmax / tie-break。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "merge", "x": 705, "y": 280, "w": 220, "h": 75, "label": "合并符号", "kind": "op", "tone": "amber", "sub": "l o → lo", "detail": "合并符号。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "newwords", "x": 365, "y": 420, "w": 230, "h": 120, "label": "更新后的切分", "kind": "tensor", "tone": "plain", "sub": "lo·w；lo·w·e·r", "detail": "更新后的切分。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "newvocab", "x": 705, "y": 465, "w": 220, "h": 80, "label": "词表追加 lo", "kind": "store", "tone": "plain", "sub": "保存该轮优先级", "detail": "词表追加 lo。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}], "edges": [{"to": "pairs", "fromPort": "right", "toPort": "left", "kind": "data", "from": "corpus"}, {"to": "pairs", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "vocab"}, {"to": "pick", "fromPort": "right", "toPort": "left", "kind": "data", "from": "pairs"}, {"to": "merge", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "pick"}, {"to": "newwords", "fromPort": "left", "toPort": "right", "kind": "data", "from": "merge"}, {"to": "newvocab", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "merge"}, {"to": "pairs", "fromPort": "left", "toPort": "bottom", "kind": "return", "from": "newwords", "label": "下一轮重新计数", "points": [[315, 480], [315, 310], [480, 310]]}], "groups": [], "notes": [{"x": 30, "y": 592, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Subword Units 与 BPE", "https://arxiv.org/abs/1508.07909"], ["OpenAI tiktoken", "https://github.com/openai/tiktoken"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="(a^*,b^*)=\underset{(a,b)}{\arg\max}\sum_w f(w)c_w(a,b)">(a^*,b^*)=\underset{(a,b)}{\arg\max}\sum_w f(w)c_w(a,b)</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>同一对回答先把 A 放左边，再把 A 放右边。若两次都选 A，结果较稳定。若总选左边，就存在位置偏好。下面调整偏置和回答质量，观察表面胜率与真实质量差异的关系。</p></div>
       <p class="takeaway">模型裁判的胜率需要同时报告判分规则和偏差检查。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>让模型当裁判，怎样知道它有没有偏心的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先写评判标准</strong><span>明确事实性、帮助程度、简洁和格式等权重，并准备人工校准样本。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>匿名交换顺序</strong><span>把模型名称隐藏，对同一回答对互换左右位置进行复评。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>抽检与分层统计</strong><span>看裁判是否稳定，并按语言、长度和难度检查与人工意见的差异。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先写评判标准</h3><p>固定任务集、上下文与生成预算，将 A/B 输出送给裁判盲评。随机化或交换顺序，分域报告胜、平、负和不一致。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></div><div class="step-detail" id="visual-detail-1"><h3>匿名交换顺序</h3><p>位置、冗长、风格、自偏好与任务难度会改变裁判判断。采用可核验 rubric、校准集、人审复核和多裁判对照。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></div><div class="step-detail" id="visual-detail-2"><h3>抽检与分层统计</h3><p>计分可给平局半分。A 在同一道题的两次顺序评分相关，因此 bootstrap 或显著性检验按题目抽样，并记录分歧处理。 模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="judge-evaluation">
+      <figcaption><h3>同一对答案交换位置，评审差异才可归因</h3><p id="schematic-caption">配对评审的教学结构。上、下两路保留相同题目和答案，仅交换左右位置。按 prompt 聚合，单列平局并检查人工抽样。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener noreferrer">MT-Bench 与 Chatbot Arena 的裁判偏差分析</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一对答案交换位置，评审差异才可归因", "caption": "配对评审的教学结构。上、下两路保留相同题目和答案，仅交换左右位置。按 prompt 聚合，单列平局并检查人工抽样。", "width": 1000, "height": 725, "nodes": [{"id": "prompt", "x": 35, "y": 250, "w": 220, "h": 80, "label": "同题答案对", "kind": "tensor", "tone": "plain", "sub": "模型 A 与模型 B", "detail": "同题答案对。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "order1", "x": 360, "y": 70, "w": 235, "h": 85, "label": "顺序 A | B", "kind": "tensor", "tone": "plain", "sub": "A 在左、B 在右", "detail": "顺序 A | B。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "order2", "x": 360, "y": 420, "w": 235, "h": 85, "label": "顺序 B | A", "kind": "tensor", "tone": "plain", "sub": "B 在左、A 在右", "detail": "顺序 B | A。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "judge1", "x": 720, "y": 70, "w": 235, "h": 85, "label": "相同评审规则", "kind": "op", "tone": "teal", "sub": "胜 / 负 / 平局", "detail": "相同评审规则。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "judge2", "x": 720, "y": 420, "w": 235, "h": 85, "label": "相同评审规则", "kind": "op", "tone": "teal", "sub": "胜 / 负 / 平局", "detail": "相同评审规则。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "pair", "x": 720, "y": 245, "w": 235, "h": 90, "label": "按 prompt 配对", "kind": "op", "tone": "plain", "sub": "核对顺序一致性", "detail": "按 prompt 配对。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "human", "x": 360, "y": 245, "w": 235, "h": 90, "label": "人工盲抽检", "kind": "op", "tone": "amber", "sub": "争议样本与错误理由", "detail": "人工盲抽检。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "result", "x": 535, "y": 605, "w": 360, "h": 70, "label": "胜率 + 平局率 + 位置差", "kind": "output", "tone": "plain", "sub": "对齐长度、顺序、同题权重", "detail": "胜率 + 平局率 + 位置差。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "order1", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prompt"}, {"to": "order2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prompt"}, {"to": "judge1", "fromPort": "right", "toPort": "left", "kind": "data", "from": "order1"}, {"to": "judge2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "order2"}, {"to": "pair", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "judge1"}, {"to": "pair", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "judge2"}, {"to": "human", "fromPort": "left", "toPort": "right", "kind": "data", "from": "pair"}, {"to": "result", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "pair", "points": [[837.5, 343], [715.0, 343]]}, {"to": "result", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "human", "points": [[477.5, 343], [715.0, 343]]}], "groups": [], "notes": [{"x": 30, "y": 707, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["MT-Bench 与 Chatbot Arena 的裁判偏差分析", "https://arxiv.org/abs/2306.05685"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widehat w=\frac{W+\frac12D}{N},\qquad\Delta_{\mathrm{position}}=w_{A,\mathrm{left}}-w_{A,\mathrm{right}}">\widehat w=\frac{W+\frac12D}{N},\qquad\Delta_{\mathrm{position}}=w_{A,\mathrm{left}}-w_{A,\mathrm{right}}</div></div>

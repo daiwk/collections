@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一个 10 亿参数模型若每参数训练状态合计 16 字节，完整副本约 16 GB。8 卡理想完全分片后常驻每卡约 2 GB，但执行某层时还要额外装入该层完整参数，并留出激活和通信空间。</p></div>
       <p class="takeaway">ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一层计算前后，参数住在哪里</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-cycle" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>平时各存一份</strong><span>八张卡各保留完整状态的八分之一，减少长期重复副本。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>用前临时收齐</strong><span>某层即将执行时，相关 rank 用 AllGather 凑齐所需参数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>算完恢复分片</strong><span>前向后可重分片，反向再收齐并将归约后的梯度分发给各卡。</span>
-          </button></li></ol><p class="cycle-return">↩ 将观察结果带入下一轮</p>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>平时各存一份</h3><p>ZeRO-1 先切优化器状态，ZeRO-2 再切梯度，ZeRO-3 还切参数。不同阶段节省范围不同，选择时要看当前是哪类状态占用最大。</p></div><div class="step-detail" id="visual-detail-1"><h3>用前临时收齐</h3><p>收齐粒度可能是一个模块或一组模块。更大的粒度减少通信启动次数，却增加临时参数峰值，预取下一层还可能同时保留两组参数。</p></div><div class="step-detail" id="visual-detail-2"><h3>算完恢复分片</h3><p>ReduceScatter 让每张卡拿到自己负责参数的聚合梯度。是否在前向后立即释放完整参数由配置决定，需同时考虑显存和重复收集成本。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="fsdp-zero-sharding">
+      <figcaption><h3>参数先聚合执行，梯度再归约成各自分片</h3><p id="schematic-caption">示例 4 个 rank 采用完全分片。图中只放一个模块的参数和梯度，持久模型状态与执行时临时完整参数分开显示。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "参数先聚合执行，梯度再归约成各自分片", "caption": "示例 4 个 rank 采用完全分片。图中只放一个模块的参数和梯度，持久模型状态与执行时临时完整参数分开显示。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 760, "nodes": [{"id": "s0", "x": 25, "y": 70, "w": 170, "h": 76, "label": "rank 0 · W₀", "sub": "持久参数 1/4", "kind": "store", "tone": "blue", "detail": "本图中的“rank 0 · W₀”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。持久参数 1/4。它的结果或状态供AllGather 参数继续消费。"}, {"id": "s1", "x": 25, "y": 205, "w": 170, "h": 76, "label": "rank 1 · W₁", "sub": "持久参数 1/4", "kind": "store", "tone": "blue", "detail": "本图中的“rank 1 · W₁”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。持久参数 1/4。它的结果或状态供AllGather 参数继续消费。"}, {"id": "s2", "x": 25, "y": 340, "w": 170, "h": 76, "label": "rank 2 · W₂", "sub": "持久参数 1/4", "kind": "store", "tone": "blue", "detail": "本图中的“rank 2 · W₂”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。持久参数 1/4。它的结果或状态供AllGather 参数继续消费。"}, {"id": "s3", "x": 25, "y": 475, "w": 170, "h": 76, "label": "rank 3 · W₃", "sub": "持久参数 1/4", "kind": "store", "tone": "blue", "detail": "本图中的“rank 3 · W₃”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。持久参数 1/4。它的结果或状态供AllGather 参数继续消费。"}, {"id": "ag", "x": 280, "y": 170, "w": 210, "h": 76, "label": "AllGather 参数", "sub": "聚齐当前模块 W", "kind": "op", "tone": "amber", "detail": "本图中的“AllGather 参数”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。聚齐当前模块 W。输入来自rank 0 · W₀、rank 1 · W₁、rank 2 · W₂。它的结果或状态供临时完整 W继续消费。"}, {"id": "full", "x": 560, "y": 170, "w": 235, "h": 76, "label": "临时完整 W", "sub": "当前模块计算结束后可重分片", "kind": "tensor", "tone": "amber", "detail": "本图中的“临时完整 W”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。当前模块计算结束后可重分片。输入来自AllGather 参数。它的结果或状态供Forward / Backward继续消费。"}, {"id": "bw", "x": 560, "y": 345, "w": 235, "h": 76, "label": "Forward / Backward", "sub": "输入 X 与当前模块 W", "kind": "op", "tone": "teal", "detail": "本图中的“Forward / Backward”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。输入 X 与当前模块 W。输入来自临时完整 W。它的结果或状态供完整梯度贡献 g继续消费。"}, {"id": "grad", "x": 560, "y": 510, "w": 235, "h": 76, "label": "完整梯度贡献 g", "sub": "每 rank 来自不同本地数据", "kind": "tensor", "tone": "teal", "detail": "本图中的“完整梯度贡献 g”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。每 rank 来自不同本地数据。输入来自Forward / Backward。它的结果或状态供ReduceScatter 梯度继续消费。"}, {"id": "rs", "x": 280, "y": 510, "w": 210, "h": 76, "label": "ReduceScatter 梯度", "sub": "按目标 rank 归约并分片", "kind": "op", "tone": "amber", "detail": "本图中的“ReduceScatter 梯度”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。按目标 rank 归约并分片。输入来自完整梯度贡献 g。它的结果或状态供各 rank 的 gᵢ、mᵢ、vᵢ继续消费。"}, {"id": "local", "x": 25, "y": 645, "w": 270, "h": 76, "label": "各 rank 的 gᵢ、mᵢ、vᵢ", "sub": "仅更新本地分片", "kind": "output", "tone": "blue", "detail": "本图中的“各 rank 的 gᵢ、mᵢ、vᵢ”表示参数先聚合执行，梯度再归约成各自分片中的实际数据对象或计算模块。仅更新本地分片。输入来自ReduceScatter 梯度。"}], "edges": [{"to": "ag", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "s0"}, {"to": "ag", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "s1"}, {"to": "ag", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "s2"}, {"to": "ag", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "s3"}, {"to": "full", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "ag"}, {"to": "bw", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "full"}, {"to": "grad", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "bw"}, {"to": "rs", "label": "", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "grad"}, {"to": "local", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "gradient", "from": "rs"}], "groups": [{"x": 535, "y": 110, "w": 285, "h": 495, "label": "单 rank 的瞬时执行工作区"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M_{\mathrm{state}}\approx\frac{N(b_w+b_g+b_o)}{P}">M_{\mathrm{state}}\approx\frac{N(b_w+b_g+b_o)}{P}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>某次梯度向量是 [3,4]，范数为 5。若最大允许范数为 1，就把整个向量乘以 1/5，变为 [0.6,0.8]。方向保持，幅度减小。下面观察动量、权重衰减与裁剪怎样共同影响一个参数的更新轨迹。</p></div>
       <p class="takeaway">AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>模型每次改参数，为什么要记住之前的梯度的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>汇总这次梯度</strong><span>先完成梯度累积与必要的归约，按约定进行反缩放和全局范数裁剪。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>更新历史统计</strong><span>分别维护一阶动量和平方梯度统计，帮助逐参数调节更新方向和尺度。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>执行参数更新</strong><span>做偏差校正后使用学习率更新，并独立施加权重衰减。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>汇总这次梯度</h3><p>Adam 对梯度与梯度平方做指数滑动平均，早期通过 1−βᵗ 做偏差修正，更新用一阶矩除以二阶矩的平方根。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></div><div class="step-detail" id="visual-detail-1"><h3>更新历史统计</h3><p>AdamW 将权重衰减作为独立参数更新。把 L2 梯度加到 loss 梯度则会进入动量与自适应归一化，产生不同的轨迹。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></div><div class="step-detail" id="visual-detail-2"><h3>执行参数更新</h3><p>全局梯度范数裁剪按单一比例缩放整个梯度向量。梯度累积或 AMP 时，先处理完整的有效梯度和 unscale，再按实现要求求全局范数并裁剪。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="adamw">
+      <figcaption><h3>梯度进入两个矩估计，权重衰减走独立参数路径</h3><p id="schematic-caption">AdamW 的一个参数元素更新。平方梯度进入二阶矩，偏差校正按 step 计算，解耦衰减直接作用于旧权重。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener noreferrer">Decoupled Weight Decay Regularization</a> · <a href="https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping" target="_blank" rel="noopener noreferrer">PyTorch AMP 下的梯度裁剪</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "梯度进入两个矩估计，权重衰减走独立参数路径", "caption": "AdamW 的一个参数元素更新。平方梯度进入二阶矩，偏差校正按 step 计算，解耦衰减直接作用于旧权重。", "width": 1000, "height": 710, "nodes": [{"id": "g", "x": 40, "y": 255, "w": 185, "h": 75, "label": "当前梯度 gₜ", "kind": "tensor", "tone": "plain", "sub": "来自反向传播", "detail": "当前梯度 gₜ。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "m", "x": 335, "y": 65, "w": 240, "h": 85, "label": "一阶矩 mₜ", "kind": "store", "tone": "plain", "sub": "β₁mₜ₋₁+(1−β₁)gₜ", "detail": "一阶矩 mₜ。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "v", "x": 335, "y": 400, "w": 240, "h": 85, "label": "二阶矩 vₜ", "kind": "store", "tone": "plain", "sub": "β₂vₜ₋₁+(1−β₂)gₜ²", "detail": "二阶矩 vₜ。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "bc1", "x": 690, "y": 65, "w": 260, "h": 75, "label": "偏差校正 m̂ₜ", "kind": "op", "tone": "plain", "sub": "mₜ/(1−β₁ᵗ)", "detail": "偏差校正 m̂ₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "bc2", "x": 690, "y": 400, "w": 260, "h": 75, "label": "偏差校正 v̂ₜ", "kind": "op", "tone": "plain", "sub": "vₜ/(1−β₂ᵗ)", "detail": "偏差校正 v̂ₜ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "upd", "x": 690, "y": 235, "w": 260, "h": 85, "label": "自适应更新 Δ", "kind": "op", "tone": "teal", "sub": "η m̂ₜ/(√v̂ₜ+ε)", "detail": "自适应更新 Δ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "w", "x": 40, "y": 580, "w": 220, "h": 75, "label": "旧权重 wₜ", "kind": "param", "tone": "amber", "sub": "可训练参数", "detail": "旧权重 wₜ。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "decay", "x": 335, "y": 580, "w": 240, "h": 75, "label": "解耦权重衰减", "kind": "op", "tone": "plain", "sub": "(1−ηλ)wₜ", "detail": "解耦权重衰减。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "new", "x": 690, "y": 580, "w": 260, "h": 75, "label": "新权重 wₜ₊₁", "kind": "output", "tone": "plain", "sub": "(1−ηλ)wₜ − Δ", "detail": "新权重 wₜ₊₁。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "m", "fromPort": "right", "toPort": "left", "kind": "data", "from": "g"}, {"to": "v", "fromPort": "right", "toPort": "left", "kind": "data", "from": "g"}, {"to": "bc1", "fromPort": "right", "toPort": "left", "kind": "data", "from": "m"}, {"to": "bc2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "v"}, {"to": "upd", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "bc1"}, {"to": "upd", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "bc2"}, {"to": "decay", "fromPort": "right", "toPort": "left", "kind": "data", "from": "w"}, {"to": "new", "fromPort": "right", "toPort": "left", "kind": "data", "from": "decay"}, {"to": "new", "fromPort": "right", "toPort": "right", "kind": "data", "from": "upd", "points": [[985, 277.5], [985, 617.5]]}], "groups": [], "notes": [{"x": 30, "y": 692, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Decoupled Weight Decay Regularization", "https://arxiv.org/abs/1711.05101"], ["PyTorch AMP 下的梯度裁剪", "https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\quad \theta_t=(1-\eta\lambda)\theta_{t-1}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}">m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\quad \theta_t=(1-\eta\lambda)\theta_{t-1}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}</div></div>

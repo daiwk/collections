@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>记忆 A 是昨天记录的“本次预算 3,000 元”，相关度 0.9。记忆 B 是 60 天前记录的“喜欢海岛”，相关度 0.8。订本次差旅时，预算应优先进入上下文，而海岛偏好可能完全不适用。相关性和新鲜度都要结合任务判断。</p></div>
       <p class="takeaway">衰减让较新证据更容易进入上下文，稳定偏好仍可通过不同策略长期保留。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>什么时候该记住，什么时候该重新查的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>写入带来源记忆</strong><span>将偏好、任务状态和临时事实标成不同类型。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>按任务召回</strong><span>先过滤身份、项目和权限范围，再评估语义相关性。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>处理时间与冲突</strong><span>降低过期事实的权重，必要时重新向工具或用户确认。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>写入带来源记忆</h3><p>写入前核对用户是否真的表达了偏好。推测可以带不确定标记，过期授权不应变成永久允许。用户更正时应更新旧条目，避免互相冲突。</p></div><div class="step-detail" id="visual-detail-1"><h3>按任务召回</h3><p>记忆检索应限定用户与任务范围。只按向量相似度查全库，可能把其他项目的预算混入当前任务。稳定 ID 与元数据过滤提供必要上下文。</p></div><div class="step-detail" id="visual-detail-2"><h3>处理时间与冲突</h3><p>实验用指数衰减展示新鲜度影响。不同事实适合不同保鲜期，生日等稳定信息不应按价格的速度衰减，授权则必须遵守其明确有效期。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-memory">
+      <figcaption><h3>事实写入、索引检索与过期验证</h3><p id="schematic-caption">记忆区分短期任务状态与长期事实库。长期写入包含来源和时间戳，读取时先检索候选，再判断是否过期；过期内容回到工具重新查询。示例用用户偏好与库存事实说明不同有效期，记忆命中本身不保证事实仍然成立。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "事实写入、索引检索与过期验证", "caption": "记忆区分短期任务状态与长期事实库。长期写入包含来源和时间戳，读取时先检索候选，再判断是否过期；过期内容回到工具重新查询。示例用用户偏好与库存事实说明不同有效期，记忆命中本身不保证事实仍然成立。", "width": 1000, "height": 680, "nodes": [{"id": "observation", "x": 40, "y": 70, "w": 240, "h": 74, "label": "本轮观察", "sub": ["用户偏好=素食", "库存=12 / 10:00"], "kind": "tensor", "tone": "plain", "detail": "本轮观察 在这个例子中表示 用户偏好=素食 / 库存=12 / 10:00。其结果沿图中所标的数据或控制关系到达记忆写入规则、任务工作状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "writegate", "x": 360, "y": 70, "w": 240, "h": 100, "label": "记忆写入规则", "sub": "相关 ∧ 可归属 ∧ 可保存", "kind": "decision", "tone": "amber", "detail": "记忆写入规则 在这个例子中表示 相关 ∧ 可归属 ∧ 可保存。它接收本轮观察的输入或状态。其结果沿图中所标的数据或控制关系到达长期记忆库。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "long", "x": 730, "y": 70, "w": 190, "h": 74, "label": "长期记忆库", "sub": "value · source · time", "kind": "store", "tone": "plain", "detail": "长期记忆库 在这个例子中表示 value · source · time。它接收记忆写入规则的输入或状态。其结果沿图中所标的数据或控制关系到达检索候选。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "short", "x": 40, "y": 300, "w": 190, "h": 74, "label": "任务工作状态", "sub": "当前工具结果与约束", "kind": "store", "tone": "plain", "detail": "任务工作状态 在这个例子中表示 当前工具结果与约束。它接收本轮观察的输入或状态。其结果沿图中所标的数据或控制关系到达有证据的上下文。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "query", "x": 360, "y": 310, "w": 190, "h": 74, "label": "当前查询", "sub": "这家餐厅适合我吗？", "kind": "tensor", "tone": "plain", "detail": "当前查询 在这个例子中表示 这家餐厅适合我吗？。其结果沿图中所标的数据或控制关系到达检索候选。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "retrieve", "x": 730, "y": 310, "w": 190, "h": 74, "label": "检索候选", "sub": "preference → 素食", "kind": "op", "tone": "plain", "detail": "检索候选 在这个例子中表示 preference → 素食。它接收当前查询、长期记忆库的输入或状态。其结果沿图中所标的数据或控制关系到达时效与来源检查。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "fresh", "x": 730, "y": 490, "w": 190, "h": 95, "label": "时效与来源检查", "sub": "timestamp / source", "kind": "decision", "tone": "teal", "detail": "时效与来源检查 在这个例子中表示 timestamp / source。它接收检索候选的输入或状态。其结果沿图中所标的数据或控制关系到达重新查询工具、有证据的上下文。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "refresh", "x": 360, "y": 500, "w": 190, "h": 74, "label": "重新查询工具", "sub": "过期库存需查新值", "kind": "op", "tone": "plain", "detail": "重新查询工具 在这个例子中表示 过期库存需查新值。它接收时效与来源检查的输入或状态。其结果沿图中所标的数据或控制关系到达有证据的上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "context", "x": 40, "y": 500, "w": 240, "h": 74, "label": "有证据的上下文", "sub": "任务状态 + 已核验记忆", "kind": "output", "tone": "plain", "detail": "有证据的上下文 在这个例子中表示 任务状态 + 已核验记忆。它接收时效与来源检查、重新查询工具、任务工作状态的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "observation", "to": "writegate", "fromPort": "right", "toPort": "left", "kind": "data", "label": "候选事实"}, {"from": "writegate", "to": "long", "fromPort": "right", "toPort": "left", "kind": "data", "label": "保存"}, {"from": "observation", "to": "short", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "本轮可用"}, {"from": "query", "to": "retrieve", "fromPort": "right", "toPort": "left", "kind": "data", "label": "相关性检索"}, {"from": "long", "to": "retrieve", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "候选集合"}, {"from": "retrieve", "to": "fresh", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "来源与时间"}, {"from": "fresh", "to": "refresh", "fromPort": "left", "toPort": "right", "kind": "data", "label": "过期"}, {"from": "fresh", "to": "context", "fromPort": "bottom", "toPort": "bottom", "kind": "data", "label": "有效", "points": [[825, 630], [160, 630]]}, {"from": "refresh", "to": "context", "fromPort": "left", "toPort": "right", "kind": "data", "label": "工具新观察"}, {"from": "short", "to": "context", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "当前任务"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="s=r\,2^{-t/h}">s=r\,2^{-t/h}</div></div>

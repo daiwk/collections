@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>假设算力上限是每秒 600 万亿次浮点运算，显存每秒能传 3 万亿字节。某算子每搬一字节只做 50 次运算，那么供料最多支持每秒 150 万亿次运算。此时升级计算单元，时间下界也不会改变。</p></div>
       <p class="takeaway">Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>同一道菜的两条速度上限</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>计算单元</strong><span>算力上限是 600 TFLOP/s，代表理想情况下每秒可完成的浮点运算数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>显存供料</strong><span>强度 50 FLOP/B 乘带宽 3 TB/s，只能支持 150 TFLOP/s。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>慢的一侧</strong><span>实际吞吐受较低的上限约束，两个阶段若能重叠便取较长的耗时。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>计算单元</h3><p>这条水平上限要选对精度和硬件路径。BF16 Tensor Core 的标称峰值不能直接拿来代表所有 FP32 或逐元素算子的上限。</p></div><div class="step-detail" id="visual-detail-1"><h3>显存供料</h3><p>减少重复读写可提高算术强度，例如把相邻算子融合。带宽这一上限按实际 HBM 流量估算，缓存命中会改变真正搬运的字节数。</p></div><div class="step-detail" id="visual-detail-2"><h3>慢的一侧</h3><p>达到理论边界仍需要足够并行度和高效访问。若实测远低于两条上限，还要查看线程等待、启动空洞与访存延迟。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="gpu-roofline">
+      <figcaption><h3>一份计算怎样同时受计算与搬运限制</h3><p id="schematic-caption">沿两条资源路径看同一任务。示例为 1 TFLOP、20 GB，两个耗时下界取较大者。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "一份计算怎样同时受计算与搬运限制", "caption": "沿两条资源路径看同一任务。示例为 1 TFLOP、20 GB，两个耗时下界取较大者。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 560, "nodes": [{"id": "task", "x": 30, "y": 250, "w": 170, "h": 76, "label": "计算任务", "sub": "F=1 TFLOP，Q=20 GB", "kind": "tensor", "tone": "plain", "detail": "本图中的“计算任务”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。F=1 TFLOP，Q=20 GB。它的结果或状态供HBM、Tensor Core / SM继续消费。"}, {"id": "hbm", "x": 270, "y": 90, "w": 170, "h": 76, "label": "HBM", "sub": "带宽 3 TB/s", "kind": "store", "tone": "blue", "detail": "本图中的“HBM”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。带宽 3 TB/s。输入来自计算任务。它的结果或状态供搬运时间下界继续消费。"}, {"id": "move", "x": 510, "y": 90, "w": 220, "h": 76, "label": "搬运时间下界", "sub": "20 GB ÷ 3 TB/s = 6.67 ms", "kind": "tensor", "tone": "blue", "detail": "本图中的“搬运时间下界”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。20 GB ÷ 3 TB/s = 6.67 ms。输入来自HBM。它的结果或状态供max(6.67, 1.67)继续消费。"}, {"id": "sm", "x": 270, "y": 405, "w": 170, "h": 76, "label": "Tensor Core / SM", "sub": "峰值 600 TFLOP/s", "kind": "op", "tone": "teal", "detail": "本图中的“Tensor Core / SM”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。峰值 600 TFLOP/s。输入来自计算任务。它的结果或状态供计算时间下界继续消费。"}, {"id": "flop", "x": 510, "y": 405, "w": 220, "h": 76, "label": "计算时间下界", "sub": ["1 TFLOP ÷ 600", "TFLOP/s = 1.67 ms"], "kind": "tensor", "tone": "teal", "detail": "本图中的“计算时间下界”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。1 TFLOP ÷ 600 TFLOP/s = 1.67 ms。输入来自Tensor Core / SM。它的结果或状态供max(6.67, 1.67)继续消费。"}, {"id": "max", "x": 785, "y": 245, "w": 190, "h": 76, "label": "max(6.67, 1.67)", "sub": "至少 6.67 ms", "kind": "op", "tone": "amber", "detail": "本图中的“max(6.67, 1.67)”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。至少 6.67 ms。输入来自搬运时间下界、计算时间下界。它的结果或状态供有效上界继续消费。"}, {"id": "rate", "x": 785, "y": 395, "w": 190, "h": 76, "label": "有效上界", "sub": "约 150 TFLOP/s", "kind": "output", "tone": "amber", "detail": "本图中的“有效上界”表示一份计算怎样同时受计算与搬运限制中的实际数据对象或计算模块。约 150 TFLOP/s。输入来自max(6.67, 1.67)。"}], "edges": [{"to": "hbm", "label": "20 GB", "fromPort": "right", "toPort": "left", "kind": "data", "from": "task"}, {"to": "move", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "hbm"}, {"to": "sm", "label": "1 TFLOP", "fromPort": "right", "toPort": "left", "kind": "data", "from": "task"}, {"to": "flop", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sm"}, {"to": "max", "label": "", "fromPort": "right", "toPort": "top", "kind": "data", "from": "move"}, {"to": "max", "label": "", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "flop", "points": [[738, 443.0], [738, 329], [880.0, 329]]}, {"to": "rate", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "max"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="I=\frac{F}{Q},\qquad P\leq\min(P_{\max},I B_{\mathrm{HBM}})">I=\frac{F}{Q},\qquad P\leq\min(P_{\max},I B_{\mathrm{HBM}})</div></div>

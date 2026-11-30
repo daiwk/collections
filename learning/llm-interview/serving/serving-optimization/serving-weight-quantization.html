@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>每 128 个权重共享一个 16 位 scale，4 位权重的有效平均位数是 4+16÷128=4.125 位。8B 权重约占 4.125 GB，尚未包括未量化层、对齐、临时反量化和 KV。</p></div>
       <p class="takeaway">权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>权重从实数到低位编号</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>选量化尺度</strong><span>按张量、通道或小组确定 scale，有些格式还设置 zero point。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>压缩编号</strong><span>将权重映射到较少离散值，保存低位编号与对应缩放信息。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>内核执行</strong><span>读取压缩权重，通过适配路径参与矩阵计算，再检查质量与性能。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>选量化尺度</h3><p>分组更细能适应局部数值范围，但需要更多元数据。校准样本应代表真实激活分布，异常大值可能让多数普通值挤在粗糙刻度里。</p></div><div class="step-detail" id="visual-detail-1"><h3>压缩编号</h3><p>4 位只提供有限刻度。部分敏感层或通道可保留更高精度，压缩率必须按真实格式和全部张量统计。</p></div><div class="step-detail" id="visual-detail-2"><h3>内核执行</h3><p>有的路径边读边反量化，有的使用低精度硬件指令。速度由 batch、形状和内核决定，模型文件更小并不自动代表所有请求都更快。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-weight-quantization">
+      <figcaption><h3>权重先编码成低比特值，计算时按 scale 还原或融合消费</h3><p id="schematic-caption">图示逐组对称量化的局部数据路径。矩阵数值为教学例子，实际 AWQ、SmoothQuant 与部署内核的校准/布局各有约定。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "权重先编码成低比特值，计算时按 scale 还原或融合消费", "caption": "图示逐组对称量化的局部数据路径。矩阵数值为教学例子，实际 AWQ、SmoothQuant 与部署内核的校准/布局各有约定。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 670, "nodes": [{"id": "fp", "x": 30, "y": 60, "w": 220, "h": 150, "label": "浮点 W 的局部切片", "sub": "2×3 示例", "kind": "matrix", "tone": "blue", "detail": "本图中的“浮点 W 的局部切片”表示权重先编码成低比特值，计算时按 scale 还原或融合消费中的实际数据对象或计算模块。2×3 示例。它的结果或状态供q = round(W/s)继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[0.1, -0.7, 0.4], [1.2, -0.2, 0.6]]}, {"id": "scale", "x": 330, "y": 60, "w": 225, "h": 76, "label": "分组 scale s", "sub": "例如 s=0.1", "kind": "param", "tone": "amber", "detail": "本图中的“分组 scale s”表示权重先编码成低比特值，计算时按 scale 还原或融合消费中的实际数据对象或计算模块。例如 s=0.1。它的结果或状态供q = round(W/s)、Quantized GEMM继续消费。"}, {"id": "quant", "x": 330, "y": 300, "w": 225, "h": 76, "label": "q = round(W/s)", "sub": "再裁剪到低比特范围", "kind": "op", "tone": "amber", "detail": "这里演示有符号 4-bit 范围 −8 到 7 的舍入与裁剪。以 s=0.1 为例，浮点 1.2 先被除以 s 得到 12，再裁剪为 7，因此反量化只能得到 0.7。这是教学量化器，实际方法还需校准、分组布局与误差评估。"}, {"id": "int", "x": 650, "y": 280, "w": 280, "h": 160, "label": "低比特 q + 元数据", "sub": "打包存储的整数", "kind": "matrix", "tone": "teal", "detail": "本图中的“低比特 q + 元数据”表示权重先编码成低比特值，计算时按 scale 还原或融合消费中的实际数据对象或计算模块。打包存储的整数。输入来自q = round(W/s)。它的结果或状态供Quantized GEMM继续消费。格子仅画局部示意值，完整张量的形状以标注为准。", "values": [[1, -7, 4], [7, -2, 6]]}, {"id": "act", "x": 30, "y": 475, "w": 220, "h": 76, "label": "输入激活 X", "sub": "量化或保持高精度", "kind": "tensor", "tone": "blue", "detail": "本图中的“输入激活 X”表示权重先编码成低比特值，计算时按 scale 还原或融合消费中的实际数据对象或计算模块。量化或保持高精度。它的结果或状态供Quantized GEMM继续消费。"}, {"id": "kernel", "x": 330, "y": 520, "w": 280, "h": 76, "label": "Quantized GEMM", "sub": "融合解包/反量化与矩阵乘", "kind": "op", "tone": "teal", "detail": "本图中的“Quantized GEMM”表示权重先编码成低比特值，计算时按 scale 还原或融合消费中的实际数据对象或计算模块。融合解包/反量化与矩阵乘。输入来自低比特 q + 元数据、分组 scale s、输入激活 X。它的结果或状态供输出 Y继续消费。"}, {"id": "out", "x": 730, "y": 545, "w": 230, "h": 76, "label": "输出 Y", "sub": "含量化误差的近似结果", "kind": "output", "tone": "teal", "detail": "本图中的“输出 Y”表示权重先编码成低比特值，计算时按 scale 还原或融合消费中的实际数据对象或计算模块。含量化误差的近似结果。输入来自Quantized GEMM。"}], "edges": [{"to": "quant", "label": "", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "fp"}, {"to": "quant", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "scale"}, {"to": "int", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "quant"}, {"to": "kernel", "label": "", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "int", "points": [[790.0, 448], [618, 448], [618, 558.0]]}, {"to": "kernel", "label": "", "fromPort": "right", "toPort": "top", "kind": "data", "from": "scale", "points": [[563, 98.0], [563, 512], [470.0, 512]]}, {"to": "kernel", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "act"}, {"to": "out", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "kernel"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="b_{\mathrm{effective}}=b_w+\frac{b_s+b_z}{G},\qquad M\approx\frac{N b_{\mathrm{effective}}}{8}">b_{\mathrm{effective}}=b_w+\frac{b_s+b_z}{G},\qquad M\approx\frac{N b_{\mathrm{effective}}}{8}</div></div>

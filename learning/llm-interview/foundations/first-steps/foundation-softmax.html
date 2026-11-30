@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>分数 [2,1,0] 的指数约为 [7.389,2.718,1]。总和约 11.107，概率约为 [0.665,0.245,0.090]。下面调最高分与共同平移量，观察排名、概率和直接指数范围的变化。</p></div>
       <p class="takeaway">Softmax 将相对分数转换成概率分布。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>概率与 Softmax · 给候选分配一块蛋糕的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>从 logits 开始</strong><span>模型输出的 logits 可正可负，只代表候选之间尚未归一化的分数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>稳定取指数</strong><span>先减去最大分数，再取指数，让最大项恰好为 1。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按总和分份额</strong><span>每项指数除以全部指数和，得到总和为 1 的分布。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>从 logits 开始</h3><p>分数差异会影响概率，绝对零点不会。一个候选分数高于另一个，也只说明模型更偏向它，不能单独证明现实内容正确。</p></div><div class="step-detail" id="visual-detail-1"><h3>稳定取指数</h3><p>指数把任意实数映射为正数。共同平移在归一化时抵消，因此稳定处理保持理论概率不变，浮点数仍有舍入和下溢边界。</p></div><div class="step-detail" id="visual-detail-2"><h3>按总和分份额</h3><p>之后还可能加入采样过滤或掩码。屏蔽所有候选时概率未定义，工程上要提前规定行为，避免零除或 NaN 传播。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-softmax">
+      <figcaption><h3>分数先变为正权重，再一起归一化</h3><p id="schematic-caption">图中采用减去最大值的稳定计算。三个输出相加为 1，竞争关系由共同的分母产生。</p><p class="schematic-sources"><a href="https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html" target="_blank" rel="noopener noreferrer">PyTorch · logsumexp</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "分数先变为正权重，再一起归一化", "caption": "图中采用减去最大值的稳定计算。三个输出相加为 1，竞争关系由共同的分母产生。", "width": 1000, "height": 565, "nodes": [{"id": "z", "x": 30, "y": 225, "w": 165, "h": 80, "label": "logits z", "kind": "tensor", "tone": "plain", "sub": "[2, 1, 0]", "detail": "logits z。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "center", "x": 255, "y": 225, "w": 170, "h": 80, "label": "减最大值 2", "kind": "op", "tone": "plain", "sub": "[0, −1, −2]", "detail": "减最大值 2。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "exp", "x": 490, "y": 225, "w": 205, "h": 80, "label": "逐项 exp", "kind": "op", "tone": "plain", "sub": "[1, 0.368, 0.135]", "detail": "逐项 exp。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "sum", "x": 510, "y": 65, "w": 170, "h": 70, "label": "Σ 权重", "kind": "op", "tone": "amber", "sub": "1.503", "detail": "Σ 权重。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "divide", "x": 765, "y": 225, "w": 170, "h": 80, "label": "除以共同分母", "kind": "op", "tone": "teal", "sub": "每项 ÷ 1.503", "detail": "除以共同分母。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 690, "y": 425, "w": 275, "h": 95, "label": "概率 p", "kind": "output", "tone": "plain", "sub": "[0.665, 0.245, 0.090]", "detail": "概率 p。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "center", "fromPort": "right", "toPort": "left", "kind": "data", "from": "z"}, {"to": "exp", "fromPort": "right", "toPort": "left", "kind": "data", "from": "center"}, {"to": "sum", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "exp"}, {"to": "divide", "fromPort": "right", "toPort": "left", "kind": "data", "from": "exp"}, {"to": "divide", "fromPort": "right", "toPort": "top", "kind": "data", "from": "sum", "label": "分母"}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "divide"}], "groups": [], "notes": [{"x": 30, "y": 547, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["PyTorch · logsumexp", "https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_i=\frac{e^{z_i-m}}{\sum_j e^{z_j-m}},\qquad m=\max_jz_j">p_i=\frac{e^{z_i-m}}{\sum_j e^{z_j-m}},\qquad m=\max_jz_j</div></div>

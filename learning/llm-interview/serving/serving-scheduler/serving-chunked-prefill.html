@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一个 8192 token prompt，Prefill 有效速率假设 100000 token/s。整段一次至少占约 82 毫秒。切成 1024 token 后，每块约 10 毫秒，块之间能安排 Decode，但总共要调度 8 块。</p></div>
       <p class="takeaway">Chunked Prefill 把长输入处理拆成多轮，控制对正在生成请求的单次干扰。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>长输入分块穿插输出</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>处理第一块</strong><span>先为长 prompt 前 1024 token 建立 KV，保留它们供后续块查询。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>给 Decode 一轮</strong><span>在下个 Prefill 块开始前，推进已在输出的请求。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>继续后续块</strong><span>重复处理直到读完整篇 prompt，再产生该请求首个输出。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>处理第一块</h3><p>后继块依赖前面已建立的历史，所以这些块必须按因果顺序处理。切块改变调度粒度，不能把原本依赖前文的块随意独立计算。</p></div><div class="step-detail" id="visual-detail-1"><h3>给 Decode 一轮</h3><p>这使长输入占用被分散，减少一次连续等待。实际引擎也可能将不同阶段混排，单轮 token 预算应体现延迟目标和算子效率。</p></div><div class="step-detail" id="visual-detail-2"><h3>继续后续块</h3><p>块太小会多次启动、降低矩阵效率，并延长长请求完成 Prefill 的日历时间。块大小要按输入分布和在途流压力调节。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-chunked-prefill">
+      <figcaption><h3>把长 Prompt 切块，给 Decode 留出迭代预算</h3><p id="schematic-caption">每次 GPU 迭代同时放入少量 Prefill token 与已有请求的 Decode token。块越大输入处理可能更快，单次迭代也可能更久。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "把长 Prompt 切块，给 Decode 留出迭代预算", "caption": "每次 GPU 迭代同时放入少量 Prefill token 与已有请求的 Decode token。块越大输入处理可能更快，单次迭代也可能更久。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 650, "nodes": [{"id": "prompt", "x": 30, "y": 65, "w": 230, "h": 76, "label": "长 Prompt 4096 token", "sub": "待输入请求 P", "kind": "tensor", "tone": "plain", "detail": "本图中的“长 Prompt 4096 token”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。待输入请求 P。它的结果或状态供切成 4×1024继续消费。"}, {"id": "split", "x": 330, "y": 65, "w": 240, "h": 76, "label": "切成 4×1024", "sub": "Prefill chunks P₀…P₃", "kind": "op", "tone": "amber", "detail": "本图中的“切成 4×1024”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。Prefill chunks P₀…P₃。输入来自长 Prompt 4096 token、保留 KV 后继续。它的结果或状态供Chunk P₀ [1024]继续消费。"}, {"id": "p0", "x": 650, "y": 65, "w": 240, "h": 76, "label": "Chunk P₀ [1024]", "sub": "本轮 Prefill 工作", "kind": "tensor", "tone": "blue", "detail": "本图中的“Chunk P₀ [1024]”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。本轮 Prefill 工作。输入来自切成 4×1024。它的结果或状态供Token Budget Scheduler继续消费。"}, {"id": "decodeA", "x": 30, "y": 350, "w": 210, "h": 76, "label": "Decode A [1]", "sub": "已活跃请求", "kind": "tensor", "tone": "teal", "detail": "本图中的“Decode A [1]”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。已活跃请求。它的结果或状态供Token Budget Scheduler继续消费。"}, {"id": "decodeB", "x": 30, "y": 515, "w": 210, "h": 76, "label": "Decode B [1]", "sub": "已活跃请求", "kind": "tensor", "tone": "teal", "detail": "本图中的“Decode B [1]”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。已活跃请求。它的结果或状态供Token Budget Scheduler继续消费。"}, {"id": "sched", "x": 330, "y": 350, "w": 240, "h": 76, "label": "Token Budget Scheduler", "sub": "选择 P₀ + A + B", "kind": "op", "tone": "amber", "detail": "本图中的“Token Budget Scheduler”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。选择 P₀ + A + B。输入来自Chunk P₀ [1024]、Decode A [1]、Decode B [1]。它的结果或状态供同一 GPU 迭代继续消费。"}, {"id": "gpu", "x": 650, "y": 350, "w": 270, "h": 76, "label": "同一 GPU 迭代", "sub": "1024 + 1 + 1 tokens", "kind": "op", "tone": "teal", "detail": "本图中的“同一 GPU 迭代”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。1024 + 1 + 1 tokens。输入来自Token Budget Scheduler。它的结果或状态供保留 KV 后继续继续消费。"}, {"id": "kv", "x": 650, "y": 535, "w": 270, "h": 76, "label": "保留 KV 后继续", "sub": "下轮处理 P₁ + A + B", "kind": "store", "tone": "blue", "detail": "本图中的“保留 KV 后继续”表示把长 Prompt 切块，给 Decode 留出迭代预算中的实际数据对象或计算模块。下轮处理 P₁ + A + B。输入来自同一 GPU 迭代。它的结果或状态供切成 4×1024继续消费。"}], "edges": [{"to": "split", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "prompt"}, {"to": "p0", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "split"}, {"to": "sched", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "p0"}, {"to": "sched", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "decodeA"}, {"to": "sched", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "decodeB"}, {"to": "gpu", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sched"}, {"to": "kv", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "gpu"}, {"to": "split", "label": "下一 chunk", "fromPort": "left", "toPort": "bottom", "kind": "return", "from": "kv", "points": [[642, 573.0], [642, 149], [450.0, 149]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="n=\left\lceil\frac{T}{c}\right\rceil,\qquad t_{\mathrm{block}}\approx\frac{c}{R}+a">n=\left\lceil\frac{T}{c}\right\rceil,\qquad t_{\mathrm{block}}\approx\frac{c}{R}+a</div></div>

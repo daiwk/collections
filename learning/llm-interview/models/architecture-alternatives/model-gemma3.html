@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>设只有 6 层，每层每个 token 的 KV 都占 1 KiB。输入长 8192 token，局部窗口为 1024。若 5 层局部、1 层全局，总量约为 5×1024+8192=13312 KiB。这个例子只计算缓存，不推断质量和真实时延。</p></div>
       <p class="takeaway">混合注意力可以改变历史缓存的增长系数，实际部署还要验证远距离任务质量与执行引擎的布局。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>局部层与全局层轮流工作的计算路径</h3><p>箭头表示本页简化计算中的依赖顺序。点选步骤，查看它怎样改变信息与资源开销。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>附近先处理</strong><span>局部注意力层只访问当前位置附近的一个历史窗口。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>间隔看全篇</strong><span>每隔若干局部层，使用全局注意力连接更远的上下文。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>逐层算缓存</strong><span>分别核算局部层的窗口缓存和全局层的全长缓存，再求和。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>附近先处理</h3><p>滑动窗口适合限制每层历史读写的范围。各层仍有前馈和其他运算，局部计算的结果还会继续向后面的网络层传播。</p></div><div class="step-detail" id="visual-detail-1"><h3>间隔看全篇</h3><p>全局层直接访问整个允许的历史。不同层承担不同范围的信息混合，使远距离信息能通过这些通路影响后续表示。</p></div><div class="step-detail" id="visual-detail-2"><h3>逐层算缓存</h3><p>只有运行时真正回收窗口以外的位置，局部层的缓存预算才会体现上限。实际占用还受 KV 头数、精度、页分配和执行引擎支持影响。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="model-gemma3">
+      <figcaption><h3>Gemma 3 的 5 个局部层与 1 个全局层重复单元</h3><p id="schematic-caption">依据 2025-03 Gemma 3 报告画出注意力层比例与视觉输入路径。局部窗口为 1024，缓存长度为 min(T,1024)，全局层保留 T；图中将每层的归一化、残差和 gated FFN 合并在层块内。1B 版本的视觉与长度规格需单独核对。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener noreferrer">Gemma 3 Technical Report · 2025-03</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Gemma 3 的 5 个局部层与 1 个全局层重复单元", "caption": "依据 2025-03 Gemma 3 报告画出注意力层比例与视觉输入路径。局部窗口为 1024，缓存长度为 min(T,1024)，全局层保留 T；图中将每层的归一化、残差和 gated FFN 合并在层块内。1B 版本的视觉与长度规格需单独核对。", "width": 1000, "height": 995, "nodes": [{"id": "text", "x": 35, "y": 45, "w": 230, "h": 80, "label": "文本 token IDs", "kind": "tensor", "tone": "plain", "sub": "Tokenizer → Embedding", "detail": "文本 token IDs。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "image", "x": 700, "y": 45, "w": 255, "h": 80, "label": "图像（支持的规格）", "kind": "tensor", "tone": "plain", "sub": "896×896 输入路径", "detail": "图像（支持的规格）。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "vision", "x": 700, "y": 230, "w": 255, "h": 85, "label": "SigLIP 视觉编码器", "kind": "op", "tone": "plain", "sub": "视觉特征与投影", "detail": "SigLIP 视觉编码器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "embed", "x": 350, "y": 230, "w": 250, "h": 85, "label": "语言输入表示", "kind": "op", "tone": "plain", "sub": "文本 + 视觉 embedding", "detail": "语言输入表示。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "local", "x": 350, "y": 440, "w": 250, "h": 100, "label": "局部层 × 5", "kind": "op", "tone": "teal", "sub": "SWA + gated FFN", "detail": "局部层 × 5。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "localcache", "x": 35, "y": 440, "w": 230, "h": 100, "label": "局部层 KV", "kind": "store", "tone": "amber", "sub": "窗口上限 1024", "detail": "局部层 KV。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "global", "x": 350, "y": 650, "w": 250, "h": 100, "label": "全局层 × 1", "kind": "op", "tone": "teal", "sub": "Global Attn + gated FFN", "detail": "全局层 × 1。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "globalcache", "x": 700, "y": 650, "w": 255, "h": 100, "label": "全局层 KV", "kind": "store", "tone": "amber", "sub": "完整历史 T", "detail": "全局层 KV。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "head", "x": 350, "y": 860, "w": 250, "h": 75, "label": "重复后 → LM head", "kind": "output", "tone": "plain", "sub": "词表概率", "detail": "重复后 → LM head。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "embed", "fromPort": "right", "toPort": "top", "kind": "data", "from": "text"}, {"to": "vision", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "image"}, {"to": "embed", "fromPort": "left", "toPort": "right", "kind": "data", "from": "vision"}, {"to": "local", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "embed"}, {"to": "local", "fromPort": "right", "toPort": "left", "kind": "data", "from": "localcache"}, {"to": "global", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "local"}, {"to": "global", "fromPort": "left", "toPort": "right", "kind": "data", "from": "globalcache"}, {"to": "head", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "global"}], "groups": [{"x": 300, "y": 385, "w": 350, "h": 405, "label": "5:1 重复单元（高层结构）"}], "notes": [{"x": 30, "y": 977, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Gemma 3 Technical Report · 2025-03", "https://arxiv.org/abs/2503.19786"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>本页需要用到的关系</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M_{\mathrm{KV}}=b\left[L_g S+L_l\min(S,W)\right]">M_{\mathrm{KV}}=b\left[L_g S+L_l\min(S,W)\right]</div></div>

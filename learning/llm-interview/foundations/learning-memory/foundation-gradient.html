@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>目标数字为 3，当前参数为 0，损失设成 (w−3)²。梯度是 2(w−3)=−6。学习率为 0.1 时，新参数为 0−0.1×(−6)=0.6。下面逐步观察误差如何变化。</p></div>
       <p class="takeaway">梯度下降按损失的局部变化率更新参数。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>梯度下降 · 沿着误差减少的方向改参数的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先定义误差</strong><span>用平方差衡量当前参数离目标有多远，让好坏有一个可计算的标尺。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>求局部坡度</strong><span>梯度给出损失对参数的局部变化率，正负号指明增大参数会怎样。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按步长更新</strong><span>沿负梯度方向走一步，再重新计算损失和梯度，重复迭代。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先定义误差</h3><p>语言模型使用更复杂的损失，但过程仍从一个可微标量目标开始。损失必须对应真正想学的任务，否则优化越成功也可能偏离业务目标。</p></div><div class="step-detail" id="visual-detail-1"><h3>求局部坡度</h3><p>本页只有一个参数，所以梯度是一个数。大型模型有许多参数，梯度是对应的一组数，由反向传播高效算出。</p></div><div class="step-detail" id="visual-detail-2"><h3>按步长更新</h3><p>学习率控制局部更新幅度。复杂非凸目标不保证每次都下降，随机 batch 还会带来噪声，实际常配合动量、自适应尺度和调度。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-gradient">
+      <figcaption><h3>参数既影响预测，也接收误差方向的反馈</h3><p id="schematic-caption">单参数回归 ŷ=wx 的教学计算图。实线是前向数值，梯度箭头沿依赖关系反向传递。</p><p class="schematic-sources"><a href="https://d2l.ai/chapter_optimization/gd.html" target="_blank" rel="noopener noreferrer">Dive into Deep Learning · Gradient Descent</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "参数既影响预测，也接收误差方向的反馈", "caption": "单参数回归 ŷ=wx 的教学计算图。实线是前向数值，梯度箭头沿依赖关系反向传递。", "width": 1000, "height": 640, "nodes": [{"id": "x", "x": 45, "y": 90, "w": 180, "h": 70, "label": "输入 x", "kind": "tensor", "tone": "plain", "sub": "x = 2", "detail": "输入 x。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "w", "x": 45, "y": 330, "w": 180, "h": 80, "label": "可训练参数 w", "kind": "param", "tone": "amber", "sub": "w = 1", "detail": "可训练参数 w。此节点是模型参数或运行配置，是否更新由节点标签和训练阶段决定。它为相连的计算提供数值，参数大小与输入 token 数的作用不同，资源核算时应单列。"}, {"id": "mul", "x": 350, "y": 90, "w": 190, "h": 75, "label": "×", "kind": "op", "tone": "plain", "sub": "ŷ = wx = 2", "detail": "×。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "target", "x": 350, "y": 330, "w": 190, "h": 80, "label": "真实值 y", "kind": "tensor", "tone": "plain", "sub": "y = 4", "detail": "真实值 y。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "loss", "x": 690, "y": 90, "w": 220, "h": 95, "label": "L = ½(ŷ−y)²", "kind": "output", "tone": "teal", "sub": "L = 2", "detail": "L = ½(ŷ−y)²。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "grad", "x": 690, "y": 330, "w": 220, "h": 95, "label": "∂L/∂w", "kind": "tensor", "tone": "plain", "sub": "(ŷ−y)x = −4", "detail": "∂L/∂w。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "update", "x": 330, "y": 515, "w": 360, "h": 65, "label": "梯度下降", "kind": "op", "tone": "plain", "sub": "w ← 1 − 0.1×(−4) = 1.4", "detail": "梯度下降。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}], "edges": [{"to": "mul", "fromPort": "right", "toPort": "left", "kind": "data", "from": "x"}, {"to": "mul", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "w"}, {"to": "loss", "fromPort": "right", "toPort": "left", "kind": "data", "from": "mul"}, {"to": "loss", "fromPort": "right", "toPort": "bottom", "kind": "data", "from": "target", "points": [[548, 370.0], [548, 193], [800.0, 193]]}, {"to": "grad", "fromPort": "bottom", "toPort": "top", "kind": "gradient", "from": "loss", "label": "反向"}, {"to": "update", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "grad", "points": [[682, 377.5], [682, 506], [698, 506], [698, 547.5]]}, {"to": "w", "fromPort": "left", "toPort": "bottom", "kind": "return", "from": "update", "label": "更新参数"}], "groups": [], "notes": [{"x": 30, "y": 622, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Dive into Deep Learning · Gradient Descent", "https://d2l.ai/chapter_optimization/gd.html"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathcal L(w)=(w-a)^2,\qquad w_{t+1}=w_t-\eta\,2(w_t-a)">\mathcal L(w)=(w-a)^2,\qquad w_{t+1}=w_t-\eta\,2(w_t-a)</div></div>

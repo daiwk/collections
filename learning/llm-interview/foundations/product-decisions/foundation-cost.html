@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>模型 A 每次成本 0.02 元，成功率 50%。模型 B 每次成本 0.03 元，成功率 90%。按大量独立同类尝试的期望，A 每成功一次约花 0.04 元，B 约花 0.033 元。下面调单价和成功率看拐点。</p></div>
       <p class="takeaway">每成功任务成本把质量与调用开销放在一起比较。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>质量、延迟与费用 · 怎样算一次任务的成本的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>算一次完整调用</strong><span>按实际输入输出长度和单价核算，并计入检索或工具的费用。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>算任务成功概率</strong><span>固定验收标准，记录每次尝试是否完成用户真正的任务。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>比较成功任务成本</strong><span>结合重试与人工兜底成本，再检查响应时间和关键质量门槛。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>算一次完整调用</h3><p>价格、缓存折扣和计费单位取决于具体服务。本页使用自定义教学价格，避免把某个时点的供应商价格当作长期常量。</p></div><div class="step-detail" id="visual-detail-1"><h3>算任务成功概率</h3><p>格式合法、回答流畅与任务成功是不同层次。重试也可能高度相关，因此不能假定失败后无限重复就能保证成功。</p></div><div class="step-detail" id="visual-detail-2"><h3>比较成功任务成本</h3><p>本页用单次成本除以成功率得到大样本期望比值。真实系统有重试上限、超时和路径路由，需要按实际流程统计。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-cost">
+      <figcaption><h3>输入、输出、工具与失败重做分别进入成本账</h3><p id="schematic-caption">资源单位先分别计费，最终除以成功完成的任务数。本图采用一条任务链的计费结构，实际价格来自具体服务。</p><p class="schematic-sources"><a href="https://sre.google/sre-book/service-level-objectives/" target="_blank" rel="noopener noreferrer">Google SRE · Service Level Objectives</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "输入、输出、工具与失败重做分别进入成本账", "caption": "资源单位先分别计费，最终除以成功完成的任务数。本图采用一条任务链的计费结构，实际价格来自具体服务。", "width": 1000, "height": 560, "nodes": [{"id": "in", "x": 35, "y": 65, "w": 220, "h": 80, "label": "输入 token 计数", "kind": "output", "tone": "plain", "sub": "N_in × 单价 p_in", "detail": "输入 token 计数。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "out", "x": 35, "y": 235, "w": 220, "h": 80, "label": "输出 token 计数", "kind": "output", "tone": "plain", "sub": "N_out × 单价 p_out", "detail": "输出 token 计数。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "tools", "x": 35, "y": 405, "w": 220, "h": 80, "label": "工具调用", "kind": "output", "tone": "plain", "sub": "搜索 / 执行 / 存储费用", "detail": "工具调用。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "sum", "x": 370, "y": 225, "w": 220, "h": 90, "label": "合计花费 C", "kind": "op", "tone": "amber", "sub": "输入 + 输出 + 工具", "detail": "合计花费 C。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "retry", "x": 370, "y": 430, "w": 220, "h": 75, "label": "失败与重试", "kind": "op", "tone": "plain", "sub": "继续计入总花费", "detail": "失败与重试。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "success", "x": 715, "y": 65, "w": 230, "h": 80, "label": "成功任务数 K", "kind": "output", "tone": "plain", "sub": "按交付条件计数", "detail": "成功任务数 K。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}, {"id": "unit", "x": 715, "y": 225, "w": 230, "h": 100, "label": "每成功任务成本", "kind": "output", "tone": "teal", "sub": "C_total / K", "detail": "每成功任务成本。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "sum", "fromPort": "right", "toPort": "left", "kind": "data", "from": "in"}, {"to": "sum", "fromPort": "right", "toPort": "left", "kind": "data", "from": "out"}, {"to": "sum", "fromPort": "right", "toPort": "left", "kind": "data", "from": "tools"}, {"to": "sum", "fromPort": "top", "toPort": "bottom", "kind": "return", "from": "retry"}, {"to": "unit", "fromPort": "right", "toPort": "left", "kind": "data", "from": "sum"}, {"to": "unit", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "success"}], "groups": [], "notes": [{"x": 30, "y": 542, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Google SRE · Service Level Objectives", "https://sre.google/sre-book/service-level-objectives/"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C_{\mathrm{call}}=n_{\mathrm{in}}c_{\mathrm{in}}+n_{\mathrm{out}}c_{\mathrm{out}},\qquad C_{\mathrm{per\ success}}\approx\frac{C_{\mathrm{call}}}{p}">C_{\mathrm{call}}=n_{\mathrm{in}}c_{\mathrm{in}}+n_{\mathrm{out}}c_{\mathrm{out}},\qquad C_{\mathrm{per\ success}}\approx\frac{C_{\mathrm{call}}}{p}</div></div>

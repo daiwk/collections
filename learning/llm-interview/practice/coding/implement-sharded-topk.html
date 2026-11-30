@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>三片分数分别以 98、96、93 开头，以 95、88、84 开头，以 92、87、83 开头。全局前五名为 98、96、95、93、92。若每片只报两条，第一片的 93 被漏掉，合并再精确也无法把它找回来。</p></div>
       <p class="takeaway">精确合并依赖候选覆盖，先在本地丢失的项目无法靠合并阶段恢复。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>三个赛区各报两名选手，能保证选出全场前六名吗？</h3><p>沿箭头跟随输入、处理与验收。点击每一步展开具体条件，示例数值对应下方计算。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>分片先排好序</strong><span>各片使用同一排序规则，返回前若干候选。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>堆维护每片头部</strong><span>先放入各非空片的第一项，弹出最高项后只补该片下一项。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查候选覆盖</strong><span>与全量参考榜单比较，找出截断或近似检索带来的缺失。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>分片先排好序</h3><p>分数相同也要有统一全序，例如全局文档 ID 升序。否则本地截断与全局合并对并列项处理不一致，精确性和可复现性会受影响。</p></div><div class="step-detail" id="visual-detail-1"><h3>堆维护每片头部</h3><p>其他分片头元素没有变化，仍是该片剩余候选中最好的一项。最小堆可以用负分数实现降序，次级排序字段保证并列稳定。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查候选覆盖</h3><p>合并只能在收到的候选中精确。如果本地检索本身近似、跨片有重复文档或存在超时缺片，需额外处理召回、去重和部分结果状态。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="implement-sharded-topk">
+      <figcaption><h3>三个分片头进入小顶堆，弹出后只补来源分片</h3><p id="schematic-caption">每个分片按分数降序返回候选，合并堆用负分数将最高分放到堆顶。弹出 A0=98 后只把同一分片的 A1=96 放入堆。图中候选分数是教学数据，真实排序还需全局文档 ID 处理平局和去重。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "三个分片头进入小顶堆，弹出后只补来源分片", "caption": "每个分片按分数降序返回候选，合并堆用负分数将最高分放到堆顶。弹出 A0=98 后只把同一分片的 A1=96 放入堆。图中候选分数是教学数据，真实排序还需全局文档 ID 处理平局和去重。", "width": 1000, "height": 735, "nodes": [{"id": "a", "x": 40, "y": 65, "w": 240, "h": 185, "label": "分片 A", "sub": "降序候选", "kind": "matrix", "tone": "plain", "detail": "分片 A 在这个例子中表示 降序候选。其结果沿图中所标的数据或控制关系到达合并堆。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [["A0", 98], ["A1", 96], ["A2", 93]]}, {"id": "b", "x": 380, "y": 65, "w": 240, "h": 185, "label": "分片 B", "sub": "降序候选", "kind": "matrix", "tone": "plain", "detail": "分片 B 在这个例子中表示 降序候选。其结果沿图中所标的数据或控制关系到达合并堆。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [["B0", 95], ["B1", 88], ["B2", 84]]}, {"id": "c", "x": 720, "y": 65, "w": 240, "h": 185, "label": "分片 C", "sub": "降序候选", "kind": "matrix", "tone": "plain", "detail": "分片 C 在这个例子中表示 降序候选。其结果沿图中所标的数据或控制关系到达合并堆。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [["C0", 92], ["C1", 87], ["C2", 83]]}, {"id": "heap", "x": 380, "y": 350, "w": 280, "h": 180, "label": "合并堆", "sub": "(-score, shard, offset)", "kind": "matrix", "tone": "teal", "detail": "合并堆 在这个例子中表示 (-score, shard, offset)。它接收分片 A、分片 B、分片 C的输入或状态。其结果沿图中所标的数据或控制关系到达heappop。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [[-98, "A", 0], [-95, "B", 0], [-92, "C", 0]]}, {"id": "pop", "x": 45, "y": 365, "w": 240, "h": 74, "label": "heappop", "sub": "取出 A0=98", "kind": "op", "tone": "plain", "detail": "heappop 在这个例子中表示 取出 A0=98。它接收合并堆的输入或状态。其结果沿图中所标的数据或控制关系到达全局结果序列、只补来源 A。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "result", "x": 45, "y": 590, "w": 280, "h": 74, "label": "全局结果序列", "sub": "[98, …] / 还需 K−1 项", "kind": "output", "tone": "plain", "detail": "全局结果序列 在这个例子中表示 [98, …] / 还需 K−1 项。它接收heappop的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "refill", "x": 720, "y": 365, "w": 240, "h": 74, "label": "只补来源 A", "sub": "heappush(A1=96)", "kind": "op", "tone": "amber", "detail": "只补来源 A 在这个例子中表示 heappush(A1=96)。它接收heappop的输入或状态。其结果沿图中所标的数据或控制关系到达合并堆、分片游标。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "cursor", "x": 720, "y": 590, "w": 240, "h": 74, "label": "分片游标", "sub": "A:1 / B:0 / C:0", "kind": "store", "tone": "plain", "detail": "分片游标 在这个例子中表示 A:1 / B:0 / C:0。它接收只补来源 A的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}], "edges": [{"from": "a", "to": "heap", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "首项 A0", "points": [[160, 300], [436, 300]], "toOffset": 0.2}, {"from": "b", "to": "heap", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "首项 B0", "toOffset": 0.5}, {"from": "c", "to": "heap", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "首项 C0", "points": [[840, 300], [604, 300]], "toOffset": 0.8}, {"from": "heap", "to": "pop", "fromPort": "left", "toPort": "right", "kind": "data", "label": "堆顶"}, {"from": "pop", "to": "result", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "追加"}, {"from": "pop", "to": "refill", "fromPort": "top", "toPort": "top", "kind": "data", "label": "来源=A", "points": [[165, 325], [840, 325]]}, {"from": "refill", "to": "heap", "fromPort": "left", "toPort": "right", "kind": "data", "label": "补下一条"}, {"from": "refill", "to": "cursor", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "移动 A 游标"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>合并复杂度</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=O(M+K\log M),\qquad S=O(M)">T=O(M+K\log M),\qquad S=O(M)</div></div>

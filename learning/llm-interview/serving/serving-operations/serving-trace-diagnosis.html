@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>首 token 总耗时 900 毫秒，其中网关 20、队列 600、Prefill 200、交接与发送 80。即使把 Prefill 加速一倍，仍约需 800 毫秒，优先解决排队可能更有效。</p></div>
       <p class="takeaway">请求 Trace 沿同一请求定位等待阶段，再用资源指标和对照实验验证根因。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一条请求的首 token 路径</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-timeline" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>入场与排队</strong><span>从网关接收至 GPU 可运行，记录鉴权、限流和调度等待。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>执行与交接</strong><span>记录 Prefill、缓存查找、KV 传输与第一轮生成，关联 GPU 事件。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>发送到用户</strong><span>检查 token 是否被服务端缓冲、代理合并或下游反压。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>入场与排队</h3><p>如果慢请求主要堆在这里，GPU kernel 优化未必直接解决问题。需要比较到达负载、可用副本和准入规则，查看是否流量超过容量。</p></div><div class="step-detail" id="visual-detail-1"><h3>执行与交接</h3><p>缓存未命中会增加计算，远程交接可能受网络影响。跨节点时间戳需要考虑时钟误差，重叠阶段不能简单全相加。</p></div><div class="step-detail" id="visual-detail-2"><h3>发送到用户</h3><p>内部生成很快而客户端收到很晚，可能问题在传输与缓冲。使用一致 trace ID 和端点比对，避免把客户端指标与内部指标直接混为一谈。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-trace-diagnosis">
+      <figcaption><h3>同一请求的 Trace 分解到等待、计算、传输与客户端</h3><p id="schematic-caption">各节点携带示例阶段耗时，箭头表示真实依赖。排队突增、Prefill 变长或 token 网络缓冲都可能拉高尾延迟，应对齐相同请求与时间窗。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一请求的 Trace 分解到等待、计算、传输与客户端", "caption": "各节点携带示例阶段耗时，箭头表示真实依赖。排队突增、Prefill 变长或 token 网络缓冲都可能拉高尾延迟，应对齐相同请求与时间窗。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 625, "nodes": [{"id": "arrival", "x": 30, "y": 80, "w": 220, "h": 76, "label": "Request ID r42", "sub": "网关入站时间戳", "kind": "tensor", "tone": "plain", "detail": "本图中的“Request ID r42”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。网关入站时间戳。它的结果或状态供排队 180 ms继续消费。"}, {"id": "queue", "x": 310, "y": 80, "w": 245, "h": 76, "label": "排队 180 ms", "sub": "调度 / KV 等待", "kind": "op", "tone": "amber", "detail": "本图中的“排队 180 ms”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。调度 / KV 等待。输入来自Request ID r42。它的结果或状态供Prefill 70 ms、按请求与阶段关联继续消费。"}, {"id": "prefill", "x": 650, "y": 80, "w": 290, "h": 76, "label": "Prefill 70 ms", "sub": "输入计算与初始 KV", "kind": "op", "tone": "blue", "detail": "本图中的“Prefill 70 ms”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。输入计算与初始 KV。输入来自排队 180 ms。它的结果或状态供Decode 10×25 ms继续消费。"}, {"id": "decode", "x": 650, "y": 285, "w": 290, "h": 76, "label": "Decode 10×25 ms", "sub": "逐 token GPU 迭代", "kind": "op", "tone": "teal", "detail": "本图中的“Decode 10×25 ms”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。逐 token GPU 迭代。输入来自Prefill 70 ms。它的结果或状态供网络 / 缓冲 30 ms、按请求与阶段关联继续消费。"}, {"id": "net", "x": 650, "y": 490, "w": 290, "h": 76, "label": "网络 / 缓冲 30 ms", "sub": "SSE、代理与客户端接收", "kind": "op", "tone": "blue", "detail": "本图中的“网络 / 缓冲 30 ms”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。SSE、代理与客户端接收。输入来自Decode 10×25 ms。它的结果或状态供客户端观测继续消费。"}, {"id": "client", "x": 310, "y": 490, "w": 245, "h": 76, "label": "客户端观测", "sub": "TTFT、ITL、完成时间", "kind": "output", "tone": "teal", "detail": "本图中的“客户端观测”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。TTFT、ITL、完成时间。输入来自网络 / 缓冲 30 ms。它的结果或状态供按请求与阶段关联继续消费。"}, {"id": "metrics", "x": 30, "y": 285, "w": 220, "h": 76, "label": "同时间窗全局指标", "sub": "队列深度、KV 压力、吞吐", "kind": "store", "tone": "amber", "detail": "本图中的“同时间窗全局指标”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。队列深度、KV 压力、吞吐。它的结果或状态供按请求与阶段关联继续消费。"}, {"id": "correlate", "x": 310, "y": 285, "w": 245, "h": 76, "label": "按请求与阶段关联", "sub": "定位最长关键路径", "kind": "op", "tone": "amber", "detail": "本图中的“按请求与阶段关联”表示同一请求的 Trace 分解到等待、计算、传输与客户端中的实际数据对象或计算模块。定位最长关键路径。输入来自同时间窗全局指标、排队 180 ms、Decode 10×25 ms。"}], "edges": [{"to": "queue", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "arrival"}, {"to": "prefill", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "queue"}, {"to": "decode", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "prefill"}, {"to": "net", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "decode"}, {"to": "client", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "net"}, {"to": "correlate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "metrics"}, {"to": "correlate", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "queue"}, {"to": "correlate", "label": "", "fromPort": "left", "toPort": "right", "kind": "control", "from": "decode"}, {"to": "correlate", "label": "", "fromPort": "top", "toPort": "bottom", "kind": "control", "from": "client"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{first}}\approx T_g+T_q+T_p+T_h+T_d+T_s">T_{\mathrm{first}}\approx T_g+T_q+T_p+T_h+T_d+T_s</div></div>

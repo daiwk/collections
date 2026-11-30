@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>7B 模型训练 100B token，粗略计算量为 6×7×10⁹×100×10⁹=4.2×10²¹ FLOPs。如果 100 张卡每张峰值 300 TFLOP/s、MFU 为 40%，理想活跃训练时间约 4.05 天。</p></div>
       <p class="takeaway">先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>从训练目标反推工期</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>明确工作量</strong><span>参数 7B、训练 100B token，先估主要权重矩阵的总运算次数。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>折算有效速率</strong><span>把卡数、同精度峰值和 MFU 相乘，得到每秒有效模型 FLOPs。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>补时间损耗</strong><span>总工作量除有效速率，再考虑保存、故障、排队和恢复。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>明确工作量</h3><p>6N 是 dense 模型的常用近似。长上下文注意力、输出层、MoE 路由和其他算子会影响准确性，需要按目标模型补算。</p></div><div class="step-detail" id="visual-detail-1"><h3>折算有效速率</h3><p>峰值应匹配实际精度路径。MFU 的分子只计有用模型计算，若把重算当作有用 token 工作量加入，会混淆与 HFU 的关系。</p></div><div class="step-detail" id="visual-detail-2"><h3>补时间损耗</h3><p>若直接使用包含停机的墙钟 token/s，损耗已经计入，不能重复乘可用率。预算要注明活跃区间和总日历时间的区别。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-compute-mfu">
+      <figcaption><h3>从模型有效工作到 GPU 峰值，再算墙钟工期</h3><p id="schematic-caption">把同一统计时间窗的 token 吞吐与模型 FLOPs 对齐。峰值精度与卡数决定分母，重算等额外执行不进入有用模型工作量。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "从模型有效工作到 GPU 峰值，再算墙钟工期", "caption": "把同一统计时间窗的 token 吞吐与模型 FLOPs 对齐。峰值精度与卡数决定分母，重算等额外执行不进入有用模型工作量。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 600, "nodes": [{"id": "n", "x": 40, "y": 75, "w": 170, "h": 76, "label": "模型参数 N", "sub": "如 7×10⁹", "kind": "param", "tone": "blue", "detail": "本图中的“模型参数 N”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。如 7×10⁹。它的结果或状态供有用模型速率继续消费。"}, {"id": "r", "x": 40, "y": 260, "w": 170, "h": 76, "label": "全局吞吐 R", "sub": "全局有效 tokens/s", "kind": "tensor", "tone": "plain", "detail": "本图中的“全局吞吐 R”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。tokens/s，明确 padding 口径。它的结果或状态供有用模型速率继续消费。"}, {"id": "model", "x": 300, "y": 155, "w": 240, "h": 76, "label": "有用模型速率", "sub": "6 × N × R FLOP/s", "kind": "op", "tone": "teal", "detail": "本图中的“有用模型速率”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。6 × N × R FLOP/s。输入来自模型参数 N、全局吞吐 R。它的结果或状态供MFU = useful / peak继续消费。"}, {"id": "count", "x": 40, "y": 455, "w": 170, "h": 76, "label": "GPU 数 P", "sub": "如 100 卡", "kind": "param", "tone": "amber", "detail": "本图中的“GPU 数 P”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。如 100 卡。它的结果或状态供P × F_peak继续消费。"}, {"id": "peak", "x": 300, "y": 455, "w": 240, "h": 76, "label": "P × F_peak", "sub": "同精度峰值总速率", "kind": "op", "tone": "amber", "detail": "本图中的“P × F_peak”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。同精度峰值总速率。输入来自GPU 数 P。它的结果或状态供MFU = useful / peak继续消费。"}, {"id": "ratio", "x": 640, "y": 250, "w": 280, "h": 76, "label": "MFU = useful / peak", "sub": "模型 FLOPs 利用率", "kind": "op", "tone": "teal", "detail": "本图中的“MFU = useful / peak”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。模型 FLOPs 利用率。输入来自有用模型速率、P × F_peak。它的结果或状态供T≈C/(P F_peak MFU)继续消费。"}, {"id": "total", "x": 640, "y": 75, "w": 280, "h": 76, "label": "训练预算 C≈6ND", "sub": "D 是总训练 token", "kind": "tensor", "tone": "blue", "detail": "本图中的“训练预算 C≈6ND”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。D 是总训练 token。它的结果或状态供T≈C/(P F_peak MFU)继续消费。"}, {"id": "time", "x": 640, "y": 470, "w": 280, "h": 76, "label": "T≈C/(P F_peak MFU)", "sub": "另计停机与恢复", "kind": "output", "tone": "amber", "detail": "本图中的“T≈C/(P F_peak MFU)”表示从模型有效工作到 GPU 峰值，再算墙钟工期中的实际数据对象或计算模块。另计停机与恢复。输入来自MFU = useful / peak、训练预算 C≈6ND。"}], "edges": [{"to": "model", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "n"}, {"to": "model", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r"}, {"to": "peak", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "count"}, {"to": "ratio", "label": "有用工作", "fromPort": "right", "toPort": "left", "kind": "data", "from": "model"}, {"to": "ratio", "label": "峰值容量", "fromPort": "right", "toPort": "left", "kind": "data", "from": "peak"}, {"to": "time", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "ratio"}, {"to": "time", "label": "", "fromPort": "right", "toPort": "right", "kind": "data", "from": "total", "points": [[928, 113.0], [928, 508.0]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C\approx6ND,\qquad \mathrm{MFU}=\frac{6N R}{P F_{\max}},\qquad T\approx\frac{C}{P F_{\max}\mathrm{MFU}}">C\approx6ND,\qquad \mathrm{MFU}=\frac{6N R}{P F_{\max}},\qquad T\approx\frac{C}{P F_{\max}\mathrm{MFU}}</div></div>

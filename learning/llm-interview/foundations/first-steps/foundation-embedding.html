@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>查询向量为 [1,0]，文档 A 为 [1,1]，文档 B 为 [0,1]。余弦相似度分别约 0.707 与 0。下面旋转文档方向，看看长度翻倍为何不会改变余弦相似度，而方向改变会影响排序。</p></div>
       <p class="takeaway">余弦相似度衡量向量方向的接近程度。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>Embedding · 相似内容怎样靠得更近的过程图</h3><p>沿箭头阅读处理过程，点选卡片或下一步查看细节。数值是教学示例，帮助连接输入、计算和输出。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>把内容编码成向量</strong><span>同一 embedding 模型分别处理查询与文档，产生可比较的表示。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>比较方向接近度</strong><span>用点积除以两个向量长度，得到余弦相似度。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>找候选再验相关性</strong><span>先取分数较高的文档，再结合问题、权限和业务目标判断是否有用。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>把内容编码成向量</h3><p>有些检索模型为查询和文档使用不同提示模板。模型版本、归一化与维度要一致，否则两个向量即使长度相同，也未必处在兼容空间。</p></div><div class="step-detail" id="visual-detail-1"><h3>比较方向接近度</h3><p>余弦关注方向，忽略整体尺度，零向量则没有可定义方向。实际检索库可能要求先单位化向量，再用内积完成同样的排序。</p></div><div class="step-detail" id="visual-detail-2"><h3>找候选再验相关性</h3><p>相似表达不等于逻辑支持。比如“支持退款”和“不支持退款”共享很多词义，必须在真实问题上测召回与误召回。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="foundation-embedding">
+      <figcaption><h3>token ID 是索引，Embedding 是按行取向量</h3><p id="schematic-caption">4×3 词向量表的教学例子。相同 ID 的查询始终取同一行，位置上的顺序保留在输出矩阵中。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener noreferrer">Sentence-BERT</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "token ID 是索引，Embedding 是按行取向量", "caption": "4×3 词向量表的教学例子。相同 ID 的查询始终取同一行，位置上的顺序保留在输出矩阵中。", "width": 1000, "height": 620, "nodes": [{"id": "ids", "x": 45, "y": 235, "w": 185, "h": 90, "label": "输入 ID", "kind": "tensor", "tone": "plain", "sub": "[2, 0, 2]", "detail": "输入 ID。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "table", "x": 340, "y": 80, "w": 280, "h": 270, "label": "Embedding 参数 E", "kind": "matrix", "tone": "amber", "sub": "词表 4 行 × 特征 3 列", "detail": "Embedding 参数 E。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [[0.2, 0.1, -0.4], [0.7, -0.2, 0.3], [-0.5, 0.9, 0.1], [0.4, 0.2, 0.8]]}, {"id": "r0", "x": 750, "y": 75, "w": 205, "h": 82, "label": "位置 0 → E[2]", "kind": "tensor", "tone": "teal", "sub": "[−0.5, 0.9, 0.1]", "detail": "位置 0 → E[2]。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "r1", "x": 750, "y": 225, "w": 205, "h": 82, "label": "位置 1 → E[0]", "kind": "tensor", "tone": "plain", "sub": "[0.2, 0.1, −0.4]", "detail": "位置 1 → E[0]。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "r2", "x": 750, "y": 375, "w": 205, "h": 82, "label": "位置 2 → E[2]", "kind": "tensor", "tone": "teal", "sub": "[−0.5, 0.9, 0.1]", "detail": "位置 2 → E[2]。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "out", "x": 335, "y": 465, "w": 300, "h": 120, "label": "输出 X", "kind": "matrix", "tone": "plain", "sub": "3 个位置 × 3 个特征", "detail": "输出 X。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [[-0.5, 0.9, 0.1], [0.2, 0.1, -0.4], [-0.5, 0.9, 0.1]]}], "edges": [{"to": "table", "fromPort": "right", "toPort": "left", "kind": "data", "from": "ids", "label": "行索引"}, {"to": "r0", "fromPort": "right", "toPort": "left", "kind": "data", "from": "table", "label": "第 2 行"}, {"to": "r1", "fromPort": "right", "toPort": "left", "kind": "data", "from": "table", "label": "第 0 行"}, {"to": "r2", "fromPort": "right", "toPort": "left", "kind": "data", "from": "table", "label": "第 2 行"}, {"to": "out", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "r0", "points": [[852.5, 165], [643, 165], [643, 525.0]]}, {"to": "out", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "r1", "points": [[852.5, 315], [643, 315], [643, 525.0]]}, {"to": "out", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "r2"}], "groups": [], "notes": [{"x": 30, "y": 602, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Sentence-BERT", "https://arxiv.org/abs/1908.10084"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\cos(q,d)=\frac{q^{\mathsf T}d}{\lVert q\rVert_2\lVert d\rVert_2}">\cos(q,d)=\frac{q^{\mathsf T}d}{\lVert q\rVert_2\lVert d\rVert_2}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一个 32,000 token 窗口中，系统与工具说明占 5,000，历史占 12,000，工具结果占 8,000，再预留输出 6,000，只剩 1,000。新网页若有 4,000 token，就需要先筛选、分段或摘要，并保留原文位置供后续核对。</p></div>
       <p class="takeaway">容量预算要覆盖输出，并用检索与外部状态管理增长中的任务信息。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>给模型留下一张有用的工作桌的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>计算可用空间</strong><span>先给固定说明、工具与输出预留预算，再看资料能放多少。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>筛选当前相关内容</strong><span>优先保留目标、约束、未完成事项和决定下一步所需证据。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按需重新取回</strong><span>通过文件路径、文档 ID 或检索在需要时展开细节。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>计算可用空间</h3><p>窗口容量是输入与生成共同使用的资源，具体口径随接口而异。先按服务的真实限制计算，避免到了关键步骤才因上下文超长而失败。</p></div><div class="step-detail" id="visual-detail-1"><h3>筛选当前相关内容</h3><p>工具返回可以先提取相关段落与稳定引用，原始资料放外部存储。丢掉重复日志前，要保留错误码、任务 ID 和重要参数，方便恢复与排查。</p></div><div class="step-detail" id="visual-detail-2"><h3>按需重新取回</h3><p>摘要承担索引与状态传递的作用，原始证据仍可按需读取。长任务应检查压缩后关键约束是否丢失，并用独立任务状态记录补足对话记忆。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-context-budget">
+      <figcaption><h3>上下文窗口的分区装箱与证据选择</h3><p id="schematic-caption">不同来源的内容先经过选择与压缩，再放进同一个有上限的上下文窗口。图内数字为教学 token 预算，输出预留位不会被检索材料占用。用户原始问题与执行约束单独保留，以免压缩时丢失目标和权限信息。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "上下文窗口的分区装箱与证据选择", "caption": "不同来源的内容先经过选择与压缩，再放进同一个有上限的上下文窗口。图内数字为教学 token 预算，输出预留位不会被检索材料占用。用户原始问题与执行约束单独保留，以免压缩时丢失目标和权限信息。", "width": 1000, "height": 730, "nodes": [{"id": "system", "x": 45, "y": 80, "w": 190, "h": 74, "label": "系统与工具声明", "sub": "1200 token", "kind": "tensor", "tone": "plain", "detail": "系统与工具声明 在这个例子中表示 1200 token。其结果沿图中所标的数据或控制关系到达窗口 C=8192。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "query", "x": 45, "y": 250, "w": 190, "h": 74, "label": "用户与任务约束", "sub": "600 token", "kind": "tensor", "tone": "plain", "detail": "用户与任务约束 在这个例子中表示 600 token。其结果沿图中所标的数据或控制关系到达相关性选择、窗口 C=8192。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "history", "x": 45, "y": 420, "w": 190, "h": 74, "label": "完整历史", "sub": "7200 token", "kind": "store", "tone": "plain", "detail": "完整历史 在这个例子中表示 7200 token。其结果沿图中所标的数据或控制关系到达历史压缩。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "retrieved", "x": 365, "y": 80, "w": 190, "h": 74, "label": "检索候选", "sub": "5 篇 × 1200 token", "kind": "store", "tone": "plain", "detail": "检索候选 在这个例子中表示 5 篇 × 1200 token。其结果沿图中所标的数据或控制关系到达相关性选择。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "select", "x": 365, "y": 250, "w": 190, "h": 74, "label": "相关性选择", "sub": "去重 · 排序 · 引用", "kind": "op", "tone": "plain", "detail": "相关性选择 在这个例子中表示 去重 · 排序 · 引用。它接收检索候选、用户与任务约束的输入或状态。其结果沿图中所标的数据或控制关系到达窗口 C=8192。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "summary", "x": 365, "y": 420, "w": 190, "h": 74, "label": "历史压缩", "sub": "保留约束与关键观察", "kind": "op", "tone": "plain", "detail": "历史压缩 在这个例子中表示 保留约束与关键观察。它接收完整历史的输入或状态。其结果沿图中所标的数据或控制关系到达窗口 C=8192。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "window", "x": 725, "y": 200, "w": 190, "h": 190, "label": "窗口 C=8192", "sub": ["声明1200 / 任务600", "证据3000 / 历史1000"], "kind": "matrix", "tone": "teal", "detail": "窗口 C=8192 在这个例子中表示 声明1200 / 任务600 / 证据3000 / 历史1000。它接收历史压缩、相关性选择、系统与工具声明的输入或状态。其结果沿图中所标的数据或控制关系到达输出预留。格内是实际教学值，行列布局可与本页公式及实验中的数值对应。", "values": [["声明", 1200], ["任务", 600], ["证据", 3000], ["历史", 1000]]}, {"id": "reserve", "x": 725, "y": 460, "w": 190, "h": 74, "label": "输出预留", "sub": "2392 token", "kind": "tensor", "tone": "amber", "detail": "输出预留 在这个例子中表示 2392 token。它接收窗口 C=8192的输入或状态。其结果沿图中所标的数据或控制关系到达模型请求。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "model", "x": 365, "y": 590, "w": 300, "h": 74, "label": "模型请求", "sub": "输入与输出预算共同受限", "kind": "output", "tone": "plain", "detail": "模型请求 在这个例子中表示 输入与输出预算共同受限。它接收输出预留的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "retrieved", "to": "select", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "候选内容"}, {"from": "history", "to": "summary", "fromPort": "right", "toPort": "left", "kind": "data", "label": "压缩输入"}, {"from": "summary", "to": "window", "fromPort": "right", "toPort": "bottom", "kind": "data", "label": "1000 token", "points": [[650, 457], [650, 425], [820, 425]]}, {"from": "select", "to": "window", "fromPort": "right", "toPort": "left", "kind": "data", "label": "3000 token"}, {"from": "system", "to": "window", "fromPort": "top", "toPort": "top", "kind": "data", "label": "必须保留", "points": [[140, 35], [820, 35]]}, {"from": "query", "to": "select", "fromPort": "right", "toPort": "left", "kind": "data", "label": "当前目标"}, {"from": "query", "to": "window", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "600 token", "points": [[140, 370], [680, 370], [680, 295]]}, {"from": "window", "to": "reserve", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "预算差额"}, {"from": "reserve", "to": "model", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "输出上限", "points": [[820, 627]]}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{free}}=W-S-H-T-O">B_{\mathrm{free}}=W-S-H-T-O</div></div>

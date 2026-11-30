@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一轮只有 16 个远端 token，每个 8 KiB，数据约 128 KiB。50 GB/s 下纯传输约 2.62 微秒，固定启动若为 12 微秒就会主导。合并几轮可摊薄启动，但急着输出的请求要额外等凑批。</p></div>
       <p class="takeaway">专家通信需要按大批吞吐与小批延迟选择路径，固定开销和等待都要计入。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>相同 dispatch，两个优化方向</h3><p>两列比较工作模式，第三列连接端到端目标。实验参数为教学假设，不代表 DeepEP 的公布性能。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>大批重吞吐</strong><span>训练或 Prefill 聚集较多 token，重点是高效搬运并与专家计算重叠。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>小批重响应</strong><span>Decode 每轮 token 少，频繁发消息，固定延迟可能比纯传输更显著。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>联合看总步</strong><span>把 dispatch、专家计算与 combine 放在同一时间线，找实际暴露部分。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>大批重吞吐</h3><p>大消息可以摊薄启动成本，带宽利用和路由均衡更加重要。仍需计入重排、元数据、跨节点链路与 combine，避免只展示单方向最好数字。</p></div><div class="step-detail" id="visual-detail-1"><h3>小批重响应</h3><p>低延迟路径希望少等、少同步，但也可能采用不同缓冲和资源策略。若为了吞吐等待多个生成轮次，会直接增加用户输出间隔。</p></div><div class="step-detail" id="visual-detail-2"><h3>联合看总步</h3><p>通信改善可能被专家热点或其他阶段掩盖。要在相同模型、路由、并发和硬件下比较达标吞吐，确认没有把压力转给其他资源。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-deepep-communication">
+      <figcaption><h3>DeepEP 将专家输入派发，计算后再把输出合并</h3><p id="schematic-caption">按专家并行语义展示跨 rank 的 Dispatch/Combine。吞吐路径与低延迟路径用于不同规模的 token 流量，图中只画 API 级数据依赖。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "DeepEP 将专家输入派发，计算后再把输出合并", "caption": "按专家并行语义展示跨 rank 的 Dispatch/Combine。吞吐路径与低延迟路径用于不同规模的 token 流量，图中只画 API 级数据依赖。", "width": 1000, "height": 690, "nodes": [{"id": "input", "x": 25, "y": 220, "w": 210, "h": 76, "label": "本 rank token [N,H]", "sub": "top-k 专家索引 + 权重", "kind": "tensor", "tone": "plain", "detail": "本图中的“本 rank token [N,H]”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。top-k 专家索引 + 权重。它的结果或状态供DeepEP Dispatch继续消费。"}, {"id": "dispatch", "x": 290, "y": 220, "w": 240, "h": 76, "label": "DeepEP Dispatch", "sub": "token 按目的 rank / expert 重排", "kind": "op", "tone": "amber", "detail": "本图中的“DeepEP Dispatch”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。token 按目的 rank / expert 重排。输入来自本 rank token [N,H]。它的结果或状态供吞吐通信路径、低延迟通信路径继续消费。"}, {"id": "local", "x": 620, "y": 65, "w": 220, "h": 76, "label": "本地专家 FFN", "sub": "同卡 / 节点内路径", "kind": "op", "tone": "teal", "detail": "本图中的“本地专家 FFN”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。同卡 / 节点内路径。输入来自NVLink / RDMA transport。它的结果或状态供DeepEP Combine继续消费。"}, {"id": "remote", "x": 620, "y": 390, "w": 320, "h": 76, "label": "远端专家 FFN", "sub": "跨节点 RDMA / 节点内 NVLink", "kind": "op", "tone": "blue", "detail": "本图中的“远端专家 FFN”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。跨节点 RDMA / 节点内 NVLink。输入来自NVLink / RDMA transport。它的结果或状态供DeepEP Combine继续消费。"}, {"id": "comm0", "x": 290, "y": 65, "w": 240, "h": 76, "label": "吞吐通信路径", "sub": "较大批量，重叠搬运与计算", "kind": "op", "tone": "blue", "detail": "本图中的“吞吐通信路径”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。较大批量，重叠搬运与计算。输入来自DeepEP Dispatch。它的结果或状态供NVLink / RDMA transport继续消费。"}, {"id": "comm1", "x": 290, "y": 390, "w": 240, "h": 76, "label": "低延迟通信路径", "sub": "少量 decode token", "kind": "op", "tone": "blue", "detail": "本图中的“低延迟通信路径”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。少量 decode token。输入来自DeepEP Dispatch。它的结果或状态供NVLink / RDMA transport继续消费。"}, {"id": "combine", "x": 620, "y": 555, "w": 320, "h": 76, "label": "DeepEP Combine", "sub": "按原 token 归并 + 路由加权", "kind": "op", "tone": "amber", "detail": "本图中的“DeepEP Combine”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。按原 token 归并 + 路由加权。输入来自本地专家 FFN、远端专家 FFN。它的结果或状态供输出 [N,H]继续消费。"}, {"id": "output", "x": 290, "y": 555, "w": 240, "h": 76, "label": "输出 [N,H]", "sub": "返回 token 所有者", "kind": "output", "tone": "teal", "detail": "本图中的“输出 [N,H]”表示DeepEP 将专家输入派发，计算后再把输出合并中的实际数据对象或计算模块。返回 token 所有者。输入来自DeepEP Combine。"}, {"id": "fabric", "x": 650, "y": 240, "w": 300, "h": 76, "label": "NVLink / RDMA transport", "sub": "两种模式均可覆盖相应互联", "kind": "op", "tone": "blue", "detail": "这是专家输入与输出跨 GPU 移动的传输层。高吞吐与低延迟路径针对不同流量规模设计，均需结合实际节点内和节点间拓扑，不能把某一路径固定等同于本地或远程专家。"}], "edges": [{"from": "input", "to": "dispatch", "fromPort": "right", "toPort": "left", "label": "", "kind": "data"}, {"from": "dispatch", "to": "comm0", "fromPort": "top", "toPort": "bottom", "label": "吞吐模式", "kind": "control"}, {"from": "dispatch", "to": "comm1", "fromPort": "bottom", "toPort": "top", "label": "低延迟模式", "kind": "control"}, {"from": "comm0", "to": "fabric", "fromPort": "right", "toPort": "left", "label": "", "kind": "data"}, {"from": "comm1", "to": "fabric", "fromPort": "right", "toPort": "left", "label": "", "kind": "data"}, {"from": "fabric", "to": "local", "fromPort": "top", "toPort": "bottom", "label": "本地 / 节点内", "kind": "data"}, {"from": "fabric", "to": "remote", "fromPort": "bottom", "toPort": "top", "label": "远端", "kind": "data"}, {"from": "local", "to": "combine", "fromPort": "right", "toPort": "right", "label": "专家输出", "kind": "data", "points": [[959, 103.0], [959, 593.0]]}, {"from": "remote", "to": "combine", "fromPort": "bottom", "toPort": "top", "label": "专家输出", "kind": "data"}, {"from": "combine", "to": "output", "fromPort": "left", "toPort": "right", "label": "", "kind": "data"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>启动摊销与凑批等待</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{service}}\approx\frac{\alpha}{k}+\frac{Q}{B},\qquad t_{\mathrm{wait}}\approx\frac{(k-1)\Delta}{2}">t_{\mathrm{service}}\approx\frac{\alpha}{k}+\frac{Q}{B},\qquad t_{\mathrm{wait}}\approx\frac{(k-1)\Delta}{2}</div></div>

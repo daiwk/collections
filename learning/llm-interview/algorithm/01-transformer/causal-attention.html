@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,25 +36,19 @@
       <div class="everyday-example"><p>假设查询与“杯子”“地上”两处的匹配分数为 2 和 0。softmax 会得到约 0.881 和 0.119 的权重。模型读出的结果更接近“杯子”的内容向量。下面可以观察掩码和温度怎样改变权重分配。</p></div>
       <p class="takeaway">注意力把匹配强度转换成加权读取。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>写“它”时，模型怎样回头找所指的东西的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>提出查询</strong><span>当前 token 用自己的表示生成 Q，表达这一层想从历史中找什么。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>匹配历史</strong><span>将 Q 与各历史 token 的 K 做点积，同时屏蔽未来位置。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>加权取内容</strong><span>将匹配分数归一化，再把 V 按权重加起来形成输出。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>提出查询</h3><p>Q 由可学习矩阵变换得到，并不等同于人类写下的问题。不同 head 可以学到不同的关联，但它们的语义通常不会预先被人工指定。</p></div><div class="step-detail" id="visual-detail-1"><h3>匹配历史</h3><p>因果掩码使未来位置的分数变成负无穷，归一化后的权重为 0。除以维度平方根能缓和高维点积过大的尺度。</p></div><div class="step-detail" id="visual-detail-2"><h3>加权取内容</h3><p>输出是所有允许位置的内容向量的加权和。标准注意力会逐项访问历史，因此上下文变长时，训练中的分数关系和推理中的 KV 读取都会增长。</p></div></div>
-    </figure><figure class="concept-sketch" data-sketch="attention">
-              <figcaption><h3>因果注意力可见性</h3></figcaption>
-              <canvas role="img" aria-label="因果注意力可见性" aria-describedby="sketch-caption">图中结构的说明见下方文字。</canvas>
-              <label>选择当前 token 位置 <output>4</output><input type="range" min="1" max="6" step="1" value="4"></label>
-              <p id="sketch-caption" data-caption>启用 JavaScript 后可以调整示意图。</p></figure></section>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="causal-attention">
+      <figcaption><h3>Q、K、V 的分支、掩码与加权汇合</h3><p id="schematic-caption">单头、单 batch 的缩小结构。T=3、d=4、dₕ=2 为教学维度。左侧分数路径生成权重，右侧 V 路径提供被加权的内容。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Transformer 原论文</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "Q、K、V 的分支、掩码与加权汇合", "caption": "单头、单 batch 的缩小结构。T=3、d=4、dₕ=2 为教学维度。左侧分数路径生成权重，右侧 V 路径提供被加权的内容。", "width": 1000, "height": 770, "nodes": [{"id": "x", "x": 380, "y": 25, "w": 220, "h": 65, "label": "输入 X", "kind": "tensor", "tone": "plain", "sub": "3 × 4", "detail": "输入 X。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "q", "x": 60, "y": 155, "w": 200, "h": 80, "label": "Q = XW_Q", "kind": "tensor", "tone": "teal", "sub": "3 × 2", "detail": "Q = XW_Q。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "k", "x": 385, "y": 155, "w": 200, "h": 80, "label": "K = XW_K", "kind": "tensor", "tone": "plain", "sub": "3 × 2", "detail": "K = XW_K。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "v", "x": 745, "y": 155, "w": 200, "h": 80, "label": "V = XW_V", "kind": "tensor", "tone": "amber", "sub": "3 × 2", "detail": "V = XW_V。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "score", "x": 225, "y": 315, "w": 240, "h": 80, "label": "QKᵀ / √dₕ", "kind": "op", "tone": "plain", "sub": "3 × 3", "detail": "QKᵀ / √dₕ。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "mask", "x": 35, "y": 450, "w": 150, "h": 155, "label": "因果 mask", "kind": "matrix", "tone": "plain", "sub": "1=允许，0=屏蔽", "detail": "因果 mask。格子展示本页采用的缩小数值或符号实例，行列顺序会影响后续运算。连到它的箭头分别表示索引、操作数或结果，具体角色由箭头标注与本页公式共同说明。", "values": [[1, 0, 0], [1, 1, 0], [1, 1, 1]]}, {"id": "masked", "x": 305, "y": 475, "w": 240, "h": 80, "label": "加上 0 / −∞ 掩码", "kind": "op", "tone": "plain", "sub": "3 × 3", "detail": "加上 0 / −∞ 掩码。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "softmax", "x": 305, "y": 630, "w": 240, "h": 80, "label": "逐行 Softmax", "kind": "op", "tone": "teal", "sub": "注意力权重 A", "detail": "逐行 Softmax。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "out", "x": 695, "y": 630, "w": 240, "h": 80, "label": "Y = AV", "kind": "output", "tone": "plain", "sub": "3 × 2", "detail": "Y = AV。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "q", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "x"}, {"to": "k", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "x"}, {"to": "v", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "x"}, {"to": "score", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "q"}, {"to": "score", "fromPort": "bottom", "toPort": "right", "kind": "data", "from": "k"}, {"to": "masked", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "score"}, {"to": "masked", "fromPort": "right", "toPort": "left", "kind": "data", "from": "mask"}, {"to": "softmax", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "masked"}, {"to": "out", "fromPort": "right", "toPort": "left", "kind": "data", "from": "softmax", "label": "A"}, {"to": "out", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "v", "label": "V", "points": [[845, 565], [815, 565]]}], "groups": [], "notes": [{"x": 30, "y": 752, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Transformer 原论文", "https://arxiv.org/abs/1706.03762"]]}</script>
+    </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}}+M\right)V">\operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}}+M\right)V</div></div>
           <dl class="symbol-list"><div><dt>Q</dt><dd>查询矩阵，每一行对应一个查询位置</dd></div><div><dt>K、V</dt><dd>键矩阵和内容矩阵</dd></div><div><dt>dₖ</dt><dd>每个键向量的维度</dd></div><div><dt>M</dt><dd>允许位置为 0，屏蔽位置为负无穷的掩码</dd></div></dl><p>注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></section></section>

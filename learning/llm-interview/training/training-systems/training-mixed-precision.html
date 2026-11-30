@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>某个梯度为 10⁻⁸，在 FP16 中可能变为零。先把 loss 乘 1024，梯度变成约 10⁻⁵，再用高精度除回 1024，就有机会保留它。放大太多则可能产生无穷大，需要检测并跳过异常更新。</p></div>
       <p class="takeaway">混合精度平衡速度、数值范围和误差，缩放梯度有助于减少低精度下溢。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>一份小梯度怎样安全完成更新</h3><p>沿箭头观察数据和状态的变化，点击卡片查看这一步为何发生。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>低精度计算</strong><span>大矩阵使用较快低精度路径，关键归约和状态选择更高精度。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>先放大梯度</strong><span>loss 乘缩放因子，反向得到同比放大的梯度，减少小值归零。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>检查再缩回</strong><span>更新前恢复原尺度，检测非有限值，再做梯度裁剪和优化器更新。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>低精度计算</h3><p>不同格式的位数分配决定范围和分辨率。BF16 范围接近 FP32，但精度更粗，不能把“范围大”理解为任何误差都更小。</p></div><div class="step-detail" id="visual-detail-1"><h3>先放大梯度</h3><p>缩放利用了链式求导的线性关系。放大只是帮助表示，不能修复错误输入、指数溢出或不稳定的数学表达式。</p></div><div class="step-detail" id="visual-detail-2"><h3>检查再缩回</h3><p>若发现溢出，应跳过当前更新并调整缩放。裁剪阈值应应用于恢复尺度后的梯度，否则会无意改变训练规则。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="training-mixed-precision">
+      <figcaption><h3>低精度前后向与 FP32 优化器状态形成更新回路</h3><p id="schematic-caption">图示 FP16 loss scaling 路径。先反缩放再检查/裁剪，有限梯度才更新 FP32 主权重，最后转换给下一轮前向。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "低精度前后向与 FP32 优化器状态形成更新回路", "caption": "图示 FP16 loss scaling 路径。先反缩放再检查/裁剪，有限梯度才更新 FP32 主权重，最后转换给下一轮前向。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 610, "nodes": [{"id": "master", "x": 40, "y": 80, "w": 190, "h": 76, "label": "FP32 主权重", "sub": "优化器更新精度", "kind": "store", "tone": "blue", "detail": "本图中的“FP32 主权重”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。优化器更新精度。输入来自Optimizer Step。它的结果或状态供Cast FP16继续消费。"}, {"id": "cast", "x": 280, "y": 80, "w": 190, "h": 76, "label": "Cast FP16", "sub": "计算副本 W₁₆", "kind": "op", "tone": "blue", "detail": "本图中的“Cast FP16”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。计算副本 W₁₆。输入来自FP32 主权重。它的结果或状态供Forward继续消费。"}, {"id": "fw", "x": 520, "y": 80, "w": 230, "h": 76, "label": "Forward", "sub": "低精度矩阵乘 + FP32 累积", "kind": "op", "tone": "teal", "detail": "本图中的“Forward”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。低精度矩阵乘 + FP32 累积。输入来自Cast FP16。它的结果或状态供Loss × scale继续消费。"}, {"id": "loss", "x": 790, "y": 80, "w": 180, "h": 76, "label": "Loss × scale", "sub": "扩大反向信号", "kind": "op", "tone": "amber", "detail": "本图中的“Loss × scale”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。扩大反向信号。输入来自Forward。它的结果或状态供Backward继续消费。"}, {"id": "bw", "x": 790, "y": 260, "w": 180, "h": 76, "label": "Backward", "sub": "g_scaled", "kind": "op", "tone": "teal", "detail": "本图中的“Backward”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。g_scaled。输入来自Loss × scale。它的结果或状态供g = g_scaled / scale继续消费。"}, {"id": "unscale", "x": 520, "y": 260, "w": 230, "h": 76, "label": "g = g_scaled / scale", "sub": "反缩放到原梯度尺度", "kind": "op", "tone": "amber", "detail": "本图中的“g = g_scaled / scale”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。反缩放到原梯度尺度。输入来自Backward。它的结果或状态供梯度有限？继续消费。"}, {"id": "finite", "x": 280, "y": 260, "w": 190, "h": 100, "label": "梯度有限？", "sub": "Inf / NaN 检查", "kind": "decision", "tone": "amber", "detail": "本图中的“梯度有限？”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。Inf / NaN 检查。输入来自g = g_scaled / scale。它的结果或状态供Optimizer Step、跳过本次更新继续消费。"}, {"id": "step", "x": 40, "y": 440, "w": 215, "h": 76, "label": "Optimizer Step", "sub": "更新主权重、m、v", "kind": "op", "tone": "blue", "detail": "本图中的“Optimizer Step”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。更新主权重、m、v。输入来自梯度有限？。它的结果或状态供FP32 主权重继续消费。"}, {"id": "skip", "x": 280, "y": 470, "w": 215, "h": 76, "label": "跳过本次更新", "sub": "调小 loss scale", "kind": "output", "tone": "red", "detail": "本图中的“跳过本次更新”表示低精度前后向与 FP32 优化器状态形成更新回路中的实际数据对象或计算模块。调小 loss scale。输入来自梯度有限？。"}], "edges": [{"to": "cast", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "master"}, {"to": "fw", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "cast"}, {"to": "loss", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "fw"}, {"to": "bw", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "loss"}, {"to": "unscale", "label": "", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "bw"}, {"to": "finite", "label": "", "fromPort": "left", "toPort": "right", "kind": "gradient", "from": "unscale"}, {"to": "step", "label": "是", "fromPort": "left", "toPort": "top", "kind": "data", "from": "finite"}, {"to": "skip", "label": "否", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "finite"}, {"to": "master", "label": "", "fromPort": "top", "toPort": "bottom", "kind": "return", "from": "step"}], "groups": [], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widetilde g=\operatorname{round}_{d}(s g),\qquad \widehat g=\frac{\widetilde g}{s}">\widetilde g=\operatorname{round}_{d}(s g),\qquad \widehat g=\frac{\widetilde g}{s}</div></div>

@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>模型单卡放得下，单卡每秒完成 100 个达标请求。两卡 TP 后若单请求更快，但总共只完成 150 个请求，部署两个独立副本可能给出约 200 个请求的容量，前提是延迟目标仍能满足。</p></div>
       <p class="takeaway">推理并行要在单请求延迟、每卡容量、通信和独立副本吞吐之间选择。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>同样设备，两种请求分工</h3><p>各列展示同一问题的不同方案，点击卡片查看各自条件。图中数值用于解释机制，真实性能由下面实验中的参数决定。</p></figcaption>
-      <ol class="diagram diagram-compare" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>TP 合作</strong><span>多张卡共同执行每层，权重分片，阶段内频繁汇总部分结果。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>DP 分流</strong><span>每份副本独立处理不同请求，不做训练式梯度同步。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>按目标组合</strong><span>先决定一份模型用几卡，再用多份副本承接并发和冗余。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>TP 合作</h3><p>单卡读权重和计算可下降，但每层增加同步。小 batch Decode 中消息短、层数多，启动延迟可能占较大比重。</p></div><div class="step-detail" id="visual-detail-1"><h3>DP 分流</h3><p>副本各保留权重和 KV，便于隔离故障和做负载均衡。缓存分散也可能降低前缀命中，应与路由策略一起规划。</p></div><div class="step-detail" id="visual-detail-2"><h3>按目标组合</h3><p>超出单卡或单节点容量时，可进一步考虑 PP、跨机 TP 或 MoE 专家并行。每种组合都要测目标长度、并发和网络拓扑。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-parallel-inference">
+      <figcaption><h3>同一副本内 TP 合作，独立 DP 副本接不同请求</h3><p id="schematic-caption">示例两个独立服务副本，每个副本用两张卡做张量并行。副本内同步层输出，副本之间请求和 KV 相互独立。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "同一副本内 TP 合作，独立 DP 副本接不同请求", "caption": "示例两个独立服务副本，每个副本用两张卡做张量并行。副本内同步层输出，副本之间请求和 KV 相互独立。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 755, "nodes": [{"id": "requests", "x": 25, "y": 270, "w": 200, "h": 76, "label": "请求流 A/B/C", "sub": "可被不同副本处理", "kind": "tensor", "tone": "plain", "detail": "本图中的“请求流 A/B/C”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。可被不同副本处理。它的结果或状态供服务路由继续消费。"}, {"id": "router", "x": 290, "y": 270, "w": 210, "h": 76, "label": "服务路由", "sub": "选择一个模型副本", "kind": "op", "tone": "amber", "detail": "本图中的“服务路由”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。选择一个模型副本。输入来自请求流 A/B/C。它的结果或状态供副本 0 · GPU 0、副本 1 · GPU 0继续消费。"}, {"id": "r00", "x": 580, "y": 75, "w": 180, "h": 76, "label": "副本 0 · GPU 0", "sub": "W 的 TP shard 0", "kind": "store", "tone": "blue", "detail": "本图中的“副本 0 · GPU 0”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。W 的 TP shard 0。输入来自服务路由。它的结果或状态供副本 0 · GPU 1、副本内归约继续消费。"}, {"id": "r01", "x": 805, "y": 75, "w": 180, "h": 76, "label": "副本 0 · GPU 1", "sub": "W 的 TP shard 1", "kind": "store", "tone": "blue", "detail": "本图中的“副本 0 · GPU 1”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。W 的 TP shard 1。输入来自副本 0 · GPU 0。它的结果或状态供副本内归约继续消费。"}, {"id": "sum0", "x": 690, "y": 250, "w": 200, "h": 76, "label": "副本内归约", "sub": "TP 部分输出合并", "kind": "op", "tone": "teal", "detail": "本图中的“副本内归约”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。TP 部分输出合并。输入来自副本 0 · GPU 0、副本 0 · GPU 1。它的结果或状态供各请求流式输出继续消费。"}, {"id": "r10", "x": 580, "y": 435, "w": 180, "h": 76, "label": "副本 1 · GPU 0", "sub": "W 的 TP shard 0", "kind": "store", "tone": "blue", "detail": "本图中的“副本 1 · GPU 0”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。W 的 TP shard 0。输入来自服务路由。它的结果或状态供副本 1 · GPU 1、副本内归约继续消费。"}, {"id": "r11", "x": 805, "y": 435, "w": 180, "h": 76, "label": "副本 1 · GPU 1", "sub": "W 的 TP shard 1", "kind": "store", "tone": "blue", "detail": "本图中的“副本 1 · GPU 1”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。W 的 TP shard 1。输入来自副本 1 · GPU 0。它的结果或状态供副本内归约继续消费。"}, {"id": "sum1", "x": 690, "y": 610, "w": 200, "h": 76, "label": "副本内归约", "sub": "TP 部分输出合并", "kind": "op", "tone": "teal", "detail": "本图中的“副本内归约”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。TP 部分输出合并。输入来自副本 1 · GPU 0、副本 1 · GPU 1。它的结果或状态供各请求流式输出继续消费。"}, {"id": "out", "x": 290, "y": 610, "w": 250, "h": 76, "label": "各请求流式输出", "sub": "各副本保留自己的 KV", "kind": "output", "tone": "teal", "detail": "本图中的“各请求流式输出”表示同一副本内 TP 合作，独立 DP 副本接不同请求中的实际数据对象或计算模块。各副本保留自己的 KV。输入来自副本内归约、副本内归约。"}], "edges": [{"to": "router", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "requests"}, {"to": "r00", "label": "请求 A", "fromPort": "top", "toPort": "left", "kind": "data", "from": "router"}, {"to": "r10", "label": "请求 B", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "router"}, {"to": "r01", "label": "同一层 TP 通信", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r00"}, {"to": "r11", "label": "同一层 TP 通信", "fromPort": "right", "toPort": "left", "kind": "data", "from": "r10"}, {"to": "sum0", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r00"}, {"to": "sum0", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r01"}, {"to": "sum1", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r10"}, {"to": "sum1", "label": "", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "r11"}, {"to": "out", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "sum1"}, {"to": "out", "label": "", "fromPort": "left", "toPort": "right", "kind": "data", "from": "sum0", "points": [[548, 288.0], [548, 648.0]]}], "groups": [{"x": 555, "y": 25, "w": 440, "h": 330, "label": "DP replica 0 · TP=2"}, {"x": 555, "y": 385, "w": 440, "h": 330, "label": "DP replica 1 · TP=2"}], "notes": []}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q_{\mathrm{AR}}\approx2\frac{P-1}{P}Q,\qquad t\approx t_w+n\left(\alpha+\frac{Q_{\mathrm{AR}}}{B}\right)">Q_{\mathrm{AR}}\approx2\frac{P-1}{P}Q,\qquad t\approx t_w+n\left(\alpha+\frac{Q_{\mathrm{AR}}}{B}\right)</div></div>

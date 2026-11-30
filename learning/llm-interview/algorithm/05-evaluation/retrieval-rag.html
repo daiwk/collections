@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>文档 A 在关键词结果里排第 1，在向量结果里排第 5。文档 B 分别排第 3 与第 2。RRF 用每个排名的倒数形式累加分数，避免直接相加两个尺度不同的原始相似度。下面观察排序与召回片段的变化。</p></div>
       <p class="takeaway">RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>模型不知道公司文档，怎样让它带着资料回答的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>先找相关材料</strong><span>关键词抓精确术语，向量检索抓语义相近表达，各自产生候选列表。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>融合并筛选片段</strong><span>用排名融合或重排整理候选，保留与当前问题直接相关的证据。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>带证据生成回答</strong><span>把片段连同来源交给模型，检查输出是否由可访问的证据支持。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>先找相关材料</h3><p>检索先找候选，reranker 精排，生成器用选定上下文回答。定位问题时独立量 recall@k、重排位置和回答的事实一致性。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></div><div class="step-detail" id="visual-detail-1"><h3>融合并筛选片段</h3><p>Reciprocal Rank Fusion 用候选的名次倒数累积分数，能合并量纲不同的排名。缺席列表贡献为零。候选深度与常数影响最终顺序。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></div><div class="step-detail" id="visual-detail-2"><h3>带证据生成回答</h3><p>document-level 命中、chunk-level 证据覆盖与跨文档联合证据要分别定义。回答评测可用真证据作为 oracle 输入获得生成侧对照。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="retrieval-rag">
+      <figcaption><h3>离线建索引与在线检索在证据片段处相接</h3><p id="schematic-caption">RAG 的双路径结构。文档切块并编码后建立索引，查询独立编码并检索候选，重排选中的证据与原问题共同进入生成模型。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener noreferrer">Retrieval-Augmented Generation</a> · <a href="https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf" target="_blank" rel="noopener noreferrer">Reciprocal Rank Fusion 原论文</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "离线建索引与在线检索在证据片段处相接", "caption": "RAG 的双路径结构。文档切块并编码后建立索引，查询独立编码并检索候选，重排选中的证据与原问题共同进入生成模型。", "width": 1000, "height": 760, "nodes": [{"id": "docs", "x": 35, "y": 60, "w": 205, "h": 75, "label": "原始文档", "kind": "store", "tone": "plain", "sub": "带来源、版本、权限", "detail": "原始文档。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "chunks", "x": 340, "y": 60, "w": 230, "h": 75, "label": "切块 + 文档编码器", "kind": "op", "tone": "plain", "sub": "片段向量 E_doc", "detail": "切块 + 文档编码器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "index", "x": 705, "y": 60, "w": 250, "h": 85, "label": "向量 / 混合索引", "kind": "store", "tone": "amber", "sub": "向量 + 原文 + metadata", "detail": "向量 / 混合索引。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "query", "x": 35, "y": 330, "w": 205, "h": 75, "label": "用户问题 q", "kind": "tensor", "tone": "plain", "sub": "保留原始意图", "detail": "用户问题 q。这是该位置实际读取或生成的数值表示，图中副标题给出维度、内容或教学值。跟随输入与输出箭头，可以检查它被哪些算子消费；相同符号在不同时间步需按下标区分。"}, {"id": "qenc", "x": 340, "y": 330, "w": 230, "h": 75, "label": "查询编码器", "kind": "op", "tone": "plain", "sub": "查询向量 e_q", "detail": "查询编码器。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "retrieve", "x": 705, "y": 300, "w": 250, "h": 85, "label": "Top-K 候选检索", "kind": "op", "tone": "plain", "sub": "按权限与相关性筛选", "detail": "Top-K 候选检索。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "rerank", "x": 705, "y": 475, "w": 250, "h": 75, "label": "重排 / 证据选择", "kind": "op", "tone": "teal", "sub": "选中片段 + 引用位置", "detail": "重排 / 证据选择。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "llm", "x": 340, "y": 595, "w": 230, "h": 75, "label": "生成模型", "kind": "op", "tone": "plain", "sub": "问题 + 证据上下文", "detail": "生成模型。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "answer", "x": 35, "y": 595, "w": 205, "h": 75, "label": "带引用的回答", "kind": "output", "tone": "plain", "sub": "核对每项证据支持", "detail": "带引用的回答。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "chunks", "fromPort": "right", "toPort": "left", "kind": "data", "from": "docs"}, {"to": "index", "fromPort": "right", "toPort": "left", "kind": "data", "from": "chunks"}, {"to": "qenc", "fromPort": "right", "toPort": "left", "kind": "data", "from": "query"}, {"to": "retrieve", "fromPort": "right", "toPort": "left", "kind": "data", "from": "qenc"}, {"to": "retrieve", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "index"}, {"to": "rerank", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "retrieve"}, {"to": "llm", "fromPort": "left", "toPort": "right", "kind": "data", "from": "rerank"}, {"to": "llm", "fromPort": "bottom", "toPort": "left", "kind": "data", "from": "query", "points": [[137.5, 413], [332, 413], [332, 632.5]]}, {"to": "answer", "fromPort": "left", "toPort": "right", "kind": "data", "from": "llm"}], "groups": [{"x": 20, "y": 20, "w": 950, "h": 170, "label": "离线文档处理"}, {"x": 20, "y": 245, "w": 950, "h": 470, "label": "在线问题处理"}], "notes": [{"x": 30, "y": 742, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["Retrieval-Augmented Generation", "https://arxiv.org/abs/2005.11401"], ["Reciprocal Rank Fusion 原论文", "https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{RRF}(d)=\sum_{j}\frac1{k+\operatorname{rank}_j(d)}">\operatorname{RRF}(d)=\sum_{j}\frac1{k+\operatorname{rank}_j(d)}</div></div>

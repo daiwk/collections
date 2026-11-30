@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>一个任务模型调用 3 次，每次 2 秒，搜索两次各 1 秒，外部审批等待 10 秒，总共 18 秒。把模型加速一倍，只能省 3 秒。若界面完全不反馈审批状态，用户可能以为系统卡住并重复提交。</p></div>
       <p class="takeaway">先看完整调用轨迹，再选择能改善关键路径的优化点。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>时间到底花在哪里的工作过程</h3><p>沿箭头看输入怎样变成可验证的结果。点击卡片可以展开这一环节的例子。图中数值来自本页教学场景。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>关联同一任务</strong><span>给任务和子调用稳定 ID，记录开始、结束与状态。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>分解关键路径</strong><span>区分模型、工具、队列、重试及人工等待。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>比较优化结果</strong><span>在相同任务和配置下，看完整延迟与成功率变化。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>关联同一任务</h3><p>轨迹需要知道哪次工具由哪轮调用触发，重试是否属于同一个业务意图。只收集零散日志字符串，难以还原并行和父子关系。</p></div><div class="step-detail" id="visual-detail-1"><h3>分解关键路径</h3><p>串行阶段可以相加，并行阶段要按时间区间与依赖计算。将所有子调用耗时简单相加，会把重叠时间算多。</p></div><div class="step-detail" id="visual-detail-2"><h3>比较优化结果</h3><p>延迟缩短可能来自提前失败或省略必要步骤，因此应同时看任务完成率和成本。按成功、错误、超时分别统计，避免整体平均掩盖问题。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-tracing">
+      <figcaption><h3>根请求与子 Span 的时间位置</h3><p id="schematic-caption">横向位置对应教学时间轴，宽度近似表示持续时间，框内区分排队、模型与工具。下方数据记录包含 trace_id、parent_id 和阶段时间戳，便于把同一任务的调用连接起来。示例为串行路径，真实并行任务应按关键路径计算完成时间。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "根请求与子 Span 的时间位置", "caption": "横向位置对应教学时间轴，宽度近似表示持续时间，框内区分排队、模型与工具。下方数据记录包含 trace_id、parent_id 和阶段时间戳，便于把同一任务的调用连接起来。示例为串行路径，真实并行任务应按关键路径计算完成时间。", "width": 1000, "height": 730, "nodes": [{"id": "root", "x": 45, "y": 60, "w": 880, "h": 60, "label": "根请求", "sub": "trace=t42 / 0–900 ms", "kind": "tensor", "tone": "teal", "detail": "根请求 在这个例子中表示 trace=t42 / 0–900 ms。其结果沿图中所标的数据或控制关系到达排队。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "queue", "x": 45, "y": 205, "w": 150, "h": 74, "label": "排队", "sub": "0–100 ms", "kind": "op", "tone": "plain", "detail": "排队 在这个例子中表示 0–100 ms。它接收根请求的输入或状态。其结果沿图中所标的数据或控制关系到达模型 1。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "m1", "x": 215, "y": 205, "w": 240, "h": 74, "label": "模型 1", "sub": "100–350 ms", "kind": "op", "tone": "plain", "detail": "模型 1 在这个例子中表示 100–350 ms。它接收排队的输入或状态。其结果沿图中所标的数据或控制关系到达工具、Span 记录。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "tool", "x": 480, "y": 205, "w": 280, "h": 74, "label": "工具", "sub": "350–650 ms", "kind": "op", "tone": "amber", "detail": "工具 在这个例子中表示 350–650 ms。它接收模型 1的输入或状态。其结果沿图中所标的数据或控制关系到达模型 2、按父子关系关联。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "m2", "x": 785, "y": 205, "w": 160, "h": 74, "label": "模型 2", "sub": "650–900 ms", "kind": "op", "tone": "plain", "detail": "模型 2 在这个例子中表示 650–900 ms。它接收工具的输入或状态。其结果沿图中所标的数据或控制关系到达时间分解。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "record", "x": 45, "y": 400, "w": 260, "h": 74, "label": "Span 记录", "sub": ["span_id / parent_id", "start / end / status"], "kind": "store", "tone": "plain", "detail": "Span 记录 在这个例子中表示 span_id / parent_id / start / end / status。它接收模型 1的输入或状态。其结果沿图中所标的数据或控制关系到达按父子关系关联。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "join", "x": 380, "y": 400, "w": 300, "h": 74, "label": "按父子关系关联", "sub": "t42 → m1 / tool / m2", "kind": "op", "tone": "plain", "detail": "按父子关系关联 在这个例子中表示 t42 → m1 / tool / m2。它接收工具、Span 记录的输入或状态。其结果沿图中所标的数据或控制关系到达时间分解、慢阶段定位。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "critical", "x": 730, "y": 400, "w": 220, "h": 74, "label": "时间分解", "sub": "100+250+300+250", "kind": "output", "tone": "plain", "detail": "时间分解 在这个例子中表示 100+250+300+250。它接收模型 2、按父子关系关联的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "slow", "x": 380, "y": 590, "w": 300, "h": 74, "label": "慢阶段定位", "sub": "排队、模型或工具", "kind": "output", "tone": "plain", "detail": "慢阶段定位 在这个例子中表示 排队、模型或工具。它接收按父子关系关联的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "queue", "to": "m1", "fromPort": "right", "toPort": "left", "kind": "data", "label": "请求"}, {"from": "m1", "to": "tool", "fromPort": "right", "toPort": "left", "kind": "data", "label": "工具调用"}, {"from": "tool", "to": "m2", "fromPort": "right", "toPort": "left", "kind": "data", "label": "工具返回"}, {"from": "root", "to": "queue", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "root → child", "points": [[485, 155], [120, 155]]}, {"from": "m1", "to": "record", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "span事件", "points": [[335, 335], [175, 335]]}, {"from": "tool", "to": "join", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "span事件", "points": [[620, 340], [530, 340]]}, {"from": "m2", "to": "critical", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "阶段耗时", "points": [[865, 340], [840, 340]]}, {"from": "record", "to": "join", "fromPort": "right", "toPort": "left", "kind": "data", "label": "同一 trace_id"}, {"from": "join", "to": "critical", "fromPort": "right", "toPort": "left", "kind": "data", "label": "父子关系"}, {"from": "join", "to": "slow", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "分阶段检查"}], "groups": [], "notes": [{"x": 45, "y": 330, "text": "横轴示意时间，精确时长以标签和事件时间戳为准"}]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=n_m t_m+n_t t_t+w">T=n_m t_m+n_t t_t+w</div></div>

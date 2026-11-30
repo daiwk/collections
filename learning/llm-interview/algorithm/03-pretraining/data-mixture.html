@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css">
   <script defer src="../../_assets/katex/katex.min.js"></script>
   <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/sketch.js"></script>
+  <script defer src="../../_assets/schematic.js"></script>
+  <script defer src="../../_assets/state-matrix.js"></script>
   <script defer src="../../_assets/lab.js"></script>
 </head>
 <body>
@@ -35,20 +36,18 @@
       <div class="everyday-example"><p>有 100B token 的原始池，其中代码只占 10B。若训练时给代码 30% 的抽样权重，在 100B 训练预算里，代码将被看到约 30B token，相当于平均重复约 3 次。下面把领域配比与重复曝光一起算出来。</p></div>
       <p class="takeaway">数据配比改变各领域的学习权重，也改变重复曝光次数。</p>
     </section>
-    <section id="visual" class="reading-block"><h2>跟着图走一遍</h2><figure class="teaching-diagram" data-diagram>
-      <figcaption><h3>训练数据多一点，为什么反而可能学偏的过程图</h3><p>沿箭头阅读每张卡片，再点选步骤查看细节。图中数值用于说明本页机制，具体模型仍需结合配置和实测判断。</p></figcaption>
-      <ol class="diagram diagram-flow" style="--step-count:3"><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="0" aria-expanded="true" aria-controls="visual-detail-0">
-            <span class="step-index">1</span><strong>盘点材料来源</strong><span>记录领域、语言、质量和去重后的独立量，明确哪些数据可以使用。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="1" aria-expanded="true" aria-controls="visual-detail-1">
-            <span class="step-index">2</span><strong>安排抽样课表</strong><span>为不同领域设置训练权重，估计在固定预算中会重复多少遍。</span>
-          </button></li><li class="diagram-item">
-          <button type="button" class="diagram-step" data-step="2" aria-expanded="true" aria-controls="visual-detail-2">
-            <span class="step-index">3</span><strong>用留出集验收</strong><span>检查各领域质量与能力变化，避免训练数据进入评测后造成虚高成绩。</span>
-          </button></li></ol>
-      <div class="diagram-controls" hidden><button type="button" data-prev>上一步</button><span data-position aria-live="polite"></span><button type="button" data-next>下一步</button><button type="button" data-all>展开全图</button></div>
-      <div class="diagram-explanation"><div class="step-detail" id="visual-detail-0"><h3>盘点材料来源</h3><p>按来源记录许可、时间、语言和领域，做清洗、质量过滤、确切及近似去重，再构造训练和验证切分。聚类去重与测试集独立性要结合源域及时间审查。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></div><div class="step-detail" id="visual-detail-1"><h3>安排抽样课表</h3><p>同样的文档比例与 token 比例可以给出不同的梯度构成。小域高权重会导致覆盖更快和更多重复，监控分域验证 loss、下游能力与采样次数。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></div><div class="step-detail" id="visual-detail-2"><h3>用留出集验收</h3><p>按 benchmark 独立查找题目和答案重叠，结合字符串、近似匹配与人工抽检。记录过滤前后的 token 保留比例和误杀样本。 数据配比改变各领域的学习权重，也改变重复曝光次数。样本权重与实际 token 权重可能不同，验证应使用独立留出集并检查重复和污染。</p></div></div>
+    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="data-mixture">
+      <figcaption><h3>不同数据源先去重，再按目标比例进入 token 流</h3><p id="schematic-caption">数据工程截面。每条箭头标注的是文档或 token，重复文档在采样前剔除。比例应按有效 token 口径核对，不能只数文件数量。</p><p class="schematic-sources"><a href="https://arxiv.org/abs/2406.17557" target="_blank" rel="noopener noreferrer">FineWeb 的过滤和去重消融</a> · <a href="https://arxiv.org/abs/2107.06499" target="_blank" rel="noopener noreferrer">Deduplicating Training Data Makes Language Models Better</a></p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "不同数据源先去重，再按目标比例进入 token 流", "caption": "数据工程截面。每条箭头标注的是文档或 token，重复文档在采样前剔除。比例应按有效 token 口径核对，不能只数文件数量。", "width": 1000, "height": 680, "nodes": [{"id": "web", "x": 35, "y": 45, "w": 205, "h": 75, "label": "网页文档", "kind": "store", "tone": "plain", "sub": "原始文本与来源", "detail": "网页文档。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "code", "x": 35, "y": 215, "w": 205, "h": 75, "label": "代码文档", "kind": "store", "tone": "plain", "sub": "仓库与版本信息", "detail": "代码文档。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "book", "x": 35, "y": 385, "w": 205, "h": 75, "label": "书籍 / 专业资料", "kind": "store", "tone": "plain", "sub": "文档边界与权限", "detail": "书籍 / 专业资料。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "hash", "x": 335, "y": 180, "w": 240, "h": 85, "label": "规范化 + 指纹", "kind": "op", "tone": "plain", "sub": "精确哈希 / 近似去重", "detail": "规范化 + 指纹。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "seen", "x": 335, "y": 395, "w": 240, "h": 85, "label": "已见指纹集合", "kind": "store", "tone": "amber", "sub": "重复项不进入训练流", "detail": "已见指纹集合。此节点表示需要跨调用、时间步或层边界保留的状态。相连箭头说明谁读取或写入它，存储内容与生命周期依节点标签而定，不能把所有存储都当成模型权重。"}, {"id": "sample", "x": 705, "y": 180, "w": 250, "h": 85, "label": "按目标 token 比例采样", "kind": "op", "tone": "teal", "sub": "例如 60% / 20% / 20%", "detail": "按目标 token 比例采样。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "token", "x": 705, "y": 385, "w": 250, "h": 85, "label": "Tokenizer + packing", "kind": "op", "tone": "plain", "sub": "记录有效 token 与来源", "detail": "Tokenizer + packing。该算子接收所有指向它的独立输入，再按名称所示规则计算输出。分支汇合意味着这些操作数都已就绪，输出的形状与数值应能在本页公式或计算例子中核对。"}, {"id": "batch", "x": 705, "y": 565, "w": 250, "h": 65, "label": "训练 batch", "kind": "output", "tone": "plain", "sub": "token IDs + mask", "detail": "训练 batch。此节点是本页这部分计算的产物或统计量。它由上游实际依赖共同决定，副标题标出所用分母、单位或输出形状，后续使用前应对照本页假设和验证条件。"}], "edges": [{"to": "hash", "fromPort": "right", "toPort": "left", "kind": "data", "from": "web"}, {"to": "hash", "fromPort": "right", "toPort": "left", "kind": "data", "from": "code"}, {"to": "hash", "fromPort": "right", "toPort": "left", "kind": "data", "from": "book"}, {"to": "hash", "fromPort": "top", "toPort": "bottom", "kind": "control", "from": "seen"}, {"to": "seen", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "hash", "label": "写入新指纹"}, {"to": "sample", "fromPort": "right", "toPort": "left", "kind": "data", "from": "hash", "label": "唯一文档"}, {"to": "token", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "sample"}, {"to": "batch", "fromPort": "bottom", "toPort": "top", "kind": "data", "from": "token"}], "groups": [], "notes": [{"x": 30, "y": 662, "text": "点击张量或模块可查看其含义。箭头标注数据、梯度或状态依赖。"}], "sources": [["FineWeb 的过滤和去重消融", "https://arxiv.org/abs/2406.17557"], ["Deduplicating Training Data Makes Language Models Better", "https://arxiv.org/abs/2107.06499"]]}</script>
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="D_i=p_iD,\qquad e_i=\frac{D_i}{U_i},\qquad\sum_i p_i=1">D_i=p_iD,\qquad e_i=\frac{D_i}{U_i},\qquad\sum_i p_i=1</div></div>
