@@ -1,0 +1,716 @@
+{
+  "title": "面试实战",
+  "description": "手写核心算法，推演训练预算、流式服务和模型升级，练习面试中的量化与归因。",
+  "sections": [
+    {
+      "id": "coding",
+      "title": "手写代码",
+      "description": "把公式和不变量写成代码，口述边界条件与复杂度。",
+      "lessons": [
+        {
+          "id": "implement-masked-softmax",
+          "title": "手写稳定 Masked Softmax",
+          "summary": "沿最后一维实现稳定归一化，处理 padding、完全屏蔽行和数值溢出。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "加性平移",
+              "对同一行的每个有效 logit 减去该行有效最大值，softmax 保持不变。指数最大为 1，避免直接取指数溢出。"
+            ],
+            [
+              "全屏蔽约定",
+              "全屏蔽行的归一化在数学上未定义。本题约定返回全 0。可先检测有效元素，避免出现 −∞ − (−∞)。模型接入时明确 mask 极性和输出语义。"
+            ],
+            [
+              "计算精度",
+              "有限精度实现通常以 FP32 累积，再转换到输出类型。代码约定未屏蔽输入为有限数，同时检查长度匹配。"
+            ]
+          ],
+          "formula": "m = max(xᵢ | keepᵢ)\npᵢ = keepᵢ · exp(xᵢ − m) / Σⱼ:keepⱼ exp(xⱼ − m)",
+          "lab": {
+            "intro": "将同一常数叠加到四个 logit，比较直接取指数和先减最大值在浏览器浮点数中的差异。",
+            "controls": [
+              {
+                "key": "shift",
+                "label": "整体平移量",
+                "min": -1000,
+                "max": 1000,
+                "step": 20,
+                "value": 760
+              },
+              {
+                "key": "keep",
+                "label": "保留前几个位置",
+                "min": 0,
+                "max": 4,
+                "step": 1,
+                "value": 3
+              }
+            ],
+            "code": "const values = [1, 0, -2, 3].map((x) => x + p.shift);\nconst kept = values.slice(0, p.keep);\nconst max = kept.length ? Math.max(...kept) : 0;\nconst direct = kept.map((x) => Math.exp(x));\nconst stable = kept.map((x) => Math.exp(x - max));\nconst sum = (items) => items.reduce((total, x) => total + x, 0);\nconst directSum = sum(direct);\nconst stableSum = sum(stable);\nconst rows = values.map((x, i) => [\n  i, x, i < p.keep ? \"保留\" : \"屏蔽\",\n  i >= p.keep ? \"0\" : Number.isFinite(directSum) && directSum > 0 ? fmt(direct[i] / directSum, 6) : \"归一化失败\",\n  i >= p.keep ? \"0\" : fmt(stable[i] / stableSum, 6)\n]);\nreturn {\n  metrics: [[\"直接指数和\", directSum > 0 && Number.isFinite(directSum) ? directSum.toExponential(4) : String(directSum)],\n    [\"稳定结果概率和\", p.keep ? \"1\" : \"0\"]],\n  table: {headers: [\"位置\", \"logit\", \"mask\", \"直接实现\", \"稳定实现\"], rows},\n  note: \"实验使用 JavaScript 的双精度数值。低精度下溢出边界会变化。\"\n};",
+            "tasks": [
+              "将平移量调到 0，再调到 −1000。比较两种实现的结果。",
+              "把有效位置数设为 0，解释全屏蔽行的输出约定。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "减去最大值为何不改变概率？",
+              "options": [
+                "这个常数只修改最大项",
+                "所有指数乘上同一因子，该因子在分子和分母抵消",
+                "指数是线性函数"
+              ],
+              "answer": 1,
+              "explanation": "exp(xᵢ − m)=exp(xᵢ)/exp(m)，归一化抵消该因子。"
+            },
+            {
+              "question": "对全屏蔽行按本题约定怎么处理？",
+              "options": [
+                "在指数前提前返回全 0",
+                "先计算 −∞ − (−∞)",
+                "返回长度为 1 的概率 1"
+              ],
+              "answer": 0,
+              "explanation": "提前确定输出语义能防止 NaN，并保留输入形状。"
+            }
+          ],
+          "interview": [
+            [
+              "怎么写单测？",
+              "覆盖巨大正负值、共同平移不变性、全屏蔽、单个有效项、掩码长度不匹配和概率和。用容差比较浮点结果。"
+            ],
+            [
+              "如何推广到 B×H×Q×K？",
+              "最后一维 K 独立归一化。先把可广播 mask 按逻辑对齐，处理每行的有效项，再考虑向量化或内核融合。"
+            ]
+          ],
+          "sources": [
+            [
+              "PyTorch · logsumexp",
+              "https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html"
+            ]
+          ],
+          "related": [
+            "causal-attention"
+          ],
+          "implementation": {
+            "language": "Python",
+            "code": "from math import exp\n\ndef masked_softmax(logits, keep):\n    if len(logits) != len(keep):\n        raise ValueError(\"mask length must match logits\")\n    valid = [x for x, allowed in zip(logits, keep) if allowed]\n    if not valid:\n        return [0.0] * len(logits)\n    center = max(valid)\n    weights = [exp(x - center) if allowed else 0.0\n               for x, allowed in zip(logits, keep)]\n    total = sum(weights)\n    return [weight / total for weight in weights]"
+          }
+        },
+        {
+          "id": "implement-lru",
+          "title": "手写 LRU 缓存",
+          "summary": "模拟访问时的移尾和淘汰，把单机缓存不变量讲清楚。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "两个状态",
+              "哈希索引按 key 找到链表节点，双向链表维护访问顺序。命中和覆盖已有键都移到 MRU 端，容量满时从 LRU 端淘汰。"
+            ],
+            [
+              "复杂度",
+              "假定哈希操作均摊 O(1)，读写和淘汰均摊 O(1)，空间 O(capacity)。手写链表可用虚拟首尾节点，省去头尾更新特判。"
+            ],
+            [
+              "生产语义",
+              "缓存对象大小不均时最好按字节计费。并发 miss 可用 singleflight 合并回源，访问刷新和淘汰要考虑锁粒度与引用计数。"
+            ]
+          ],
+          "formula": "LRU → … → MRU       命中：摘链再移至 MRU       容量满：删除 LRU",
+          "lab": {
+            "intro": "用请求序列逐次填充缓存。顺序从左侧 LRU 到右侧 MRU，对比先进先出（FIFO）。",
+            "controls": [
+              {
+                "key": "capacity",
+                "label": "缓存容量",
+                "min": 0,
+                "max": 6,
+                "step": 1,
+                "value": 3
+              },
+              {
+                "key": "traffic",
+                "label": "访问分布",
+                "value": "local",
+                "options": [
+                  [
+                    "local",
+                    "重复访问热点"
+                  ],
+                  [
+                    "scan",
+                    "长顺序扫描"
+                  ],
+                  [
+                    "mix",
+                    "热点间歇被扫描打断"
+                  ]
+                ]
+              }
+            ],
+            "code": "const access = {\n  local: \"ABACABADACAA\", scan: \"ABCDEFGHABCD\", mix: \"AABCDABCDAAA\"\n}[p.traffic];\nconst lru = [];\nconst fifo = [];\nlet hits = 0;\nlet fifoHits = 0;\nconst rows = [...access].map((key, i) => {\n  const position = lru.indexOf(key);\n  const hit = position !== -1;\n  const fifoHit = fifo.includes(key);\n  hits += Number(hit);\n  fifoHits += Number(fifoHit);\n  if (hit) lru.splice(position, 1);\n  let evicted = \"—\";\n  if (p.capacity) {\n    lru.push(key);\n    if (lru.length > p.capacity) evicted = lru.shift();\n    if (!fifoHit) {\n      fifo.push(key);\n      if (fifo.length > p.capacity) fifo.shift();\n    }\n  }\n  return [i + 1, key, hit ? \"命中\" : \"缺失\", evicted, lru.join(\" → \") || \"空\", fifo.join(\" → \") || \"空\"];\n});\nreturn {\n  metrics: [[\"LRU 命中率\", fmt(100 * hits / access.length, 1) + \"%\"],\n    [\"FIFO 命中率\", fmt(100 * fifoHits / access.length, 1) + \"%\"]],\n  table: {headers: [\"步骤\", \"请求\", \"LRU 结果\", \"LRU 淘汰\", \"LRU 顺序\", \"FIFO 顺序\"], rows},\n  note: \"列表只是实验可视化。参考实现使用 OrderedDict 执行移尾和淘汰。\"\n};",
+            "tasks": [
+              "看重复热点 A 命中后，LRU 和 FIFO 顺序如何变化。",
+              "切换长顺序扫描，观察怎样的容量才能复用首批请求。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "命中旧键之后应做什么？",
+              "options": [
+                "把它移到 MRU 端",
+                "保持顺序",
+                "淘汰旧键"
+              ],
+              "answer": 0,
+              "explanation": "最近使用顺序必须在每次命中后更新。"
+            },
+            {
+              "question": "扫描长于容量时为什么可能污染热点？",
+              "options": [
+                "热点被新键逐步推到 LRU 端",
+                "哈希表禁止重复键",
+                "FIFO 必然会淘汰更多键"
+              ],
+              "answer": 0,
+              "explanation": "只看最近访问会把短期扫描带入缓存，可进一步讨论按频率或按流量类型隔离。"
+            }
+          ],
+          "interview": [
+            [
+              "更新已存在的键有哪些步骤？",
+              "覆盖旧值并刷新顺序。若容量按字节计费，还要更新权重并视容量重复淘汰。"
+            ],
+            [
+              "怎么测试数据结构的一致性？",
+              "用小容量对照慢速参考实现，执行命中、缺失、覆盖、重复删除、零容量及并发访问场景。手写链表时检查节点与哈希索引一一对应。"
+            ]
+          ],
+          "sources": [
+            [
+              "Python · OrderedDict",
+              "https://docs.python.org/3/library/collections.html#collections.OrderedDict"
+            ]
+          ],
+          "related": [
+            "serving-prefix-cache"
+          ],
+          "implementation": {
+            "language": "Python",
+            "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        if capacity < 0:\n            raise ValueError(\"capacity must be nonnegative\")\n        self.capacity = capacity\n        self.items = OrderedDict()\n\n    def get(self, key, default=None):\n        if key not in self.items:\n            return default\n        self.items.move_to_end(key)\n        return self.items[key]\n\n    def put(self, key, value):\n        self.items[key] = value\n        self.items.move_to_end(key)\n        if len(self.items) > self.capacity:\n            self.items.popitem(last=False)"
+          }
+        },
+        {
+          "id": "implement-sharded-topk",
+          "title": "手写分片 Top-K 合并",
+          "summary": "用堆合并多个有序候选列表，算清下行条数、合并复杂度和召回边界。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "一致排序键",
+              "分片本地和合并端使用同一全序，比如分数降序和全局 doc ID 升序。每个分片只发送前 K 条，仍覆盖全局前 K 的候选。"
+            ],
+            [
+              "堆合并",
+              "先用每个非空分片的首个元素构建堆，弹出全局最佳后只补该分片的下一条。Python 的最小堆可用负分数表示降序。"
+            ],
+            [
+              "召回边界",
+              "分片先做近似检索时，合并只能保证在已取回候选内精确。跨分片重复文档需要去重与过采样，等分时也要沿用全局确定性规则。"
+            ]
+          ],
+          "formula": "M 个有序分片：堆初始化 O(M)，返回 K 个结果 O(K log M)，堆空间 O(M)。",
+          "lab": {
+            "intro": "三个分片的高分集中程度不同。调节每个分片上传条数，比较全量参照结果。",
+            "controls": [
+              {
+                "key": "k",
+                "label": "全局 K",
+                "min": 1,
+                "max": 9,
+                "step": 1,
+                "value": 5
+              },
+              {
+                "key": "send",
+                "label": "每片上传上限",
+                "min": 1,
+                "max": 9,
+                "step": 1,
+                "value": 2
+              }
+            ],
+            "code": "const shards = [[98, 96, 93, 91, 90, 78, 66, 54, 40],\n  [95, 88, 84, 77, 70, 63, 55, 51, 41], [92, 87, 83, 81, 71, 57, 52, 44, 30]];\nconst truth = shards.flat().sort((a, b) => b - a).slice(0, p.k);\nconst cursors = shards.map(() => 0);\nconst found = [];\nwhile (found.length < p.k) {\n  let best = -1;\n  for (let shard = 0; shard < shards.length; shard++) {\n    const i = cursors[shard];\n    if (i < p.send && (best < 0 || shards[shard][i] > shards[best][cursors[best]])) best = shard;\n  }\n  if (best < 0) break;\n  found.push(shards[best][cursors[best]++]);\n}\nconst recalled = found.filter((score) => truth.includes(score)).length;\nreturn {\n  metrics: [[\"上传候选数\", p.send * shards.length], [\"Recall@K\", fmt(100 * recalled / p.k, 1) + \"%\"]],\n  table: {headers: [\"名次\", \"全局参照\", \"分片返回后的结果\"], rows: truth.map((score, i) => [i + 1, score, found[i] ?? \"缺失\"])},\n  note: \"实验用扫描三个分片头来显示合并过程，参考实现使用堆。固定样本上的满召回可能只需上传少于 K 条。\"\n};",
+            "tasks": [
+              "把 K 调到 6，比较每片上传 2 条和 6 条的实际结果。",
+              "构造一个反例，让即使平均每片上传 K/3，正确候选仍被漏掉。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "最坏情况下，为保证精确前 K，每片至少需要能上传多少？",
+              "options": [
+                "K",
+                "K / 分片数",
+                "1"
+              ],
+              "answer": 0,
+              "explanation": "全部全局前 K 可能来自同一分片。"
+            },
+            {
+              "question": "堆弹出来自分片 i 的元素后，需要补哪些元素？",
+              "options": [
+                "所有分片的下一条",
+                "只补分片 i 的下一条，若存在",
+                "全部剩余候选"
+              ],
+              "answer": 1,
+              "explanation": "其他分片的当前头元素仍在堆中。"
+            }
+          ],
+          "interview": [
+            [
+              "候选量很大时如何避免传全量？",
+              "返回统一排序后的本地 Top-K，或者通过阈值和游标渐进拉取。参数先保证召回目标，再调带宽和尾延迟。"
+            ],
+            [
+              "出现重复文档或分片延迟时怎么办？",
+              "明确唯一 doc ID、去重发生的位置和过采样策略。对慢分片使用超时预算并上报部分结果状态，全局精确性需要完整覆盖。"
+            ]
+          ],
+          "sources": [
+            [
+              "Python · heapq",
+              "https://docs.python.org/3/library/heapq.html"
+            ]
+          ],
+          "related": [
+            "retrieval-rag"
+          ],
+          "implementation": {
+            "language": "Python",
+            "code": "import heapq\nfrom itertools import islice\n\ndef top_k(shards, k):\n    if k < 0:\n        raise ValueError(\"k must be nonnegative\")\n    # Each shard is sorted by (-score, global_doc_id).\n    order_key = lambda candidate: (-candidate[0], candidate[1])\n    return list(islice(heapq.merge(*shards, key=order_key), k))"
+          }
+        }
+      ]
+    },
+    {
+      "id": "design-debug",
+      "title": "系统设计与故障诊断",
+      "description": "先明确负载与目标，再估算资源，用观测验证推断。",
+      "lessons": [
+        {
+          "id": "design-streaming-admission",
+          "title": "系统设计题 · 多租户流式推理",
+          "summary": "用不同 token 预算推演保留容量、租户争抢和过载保护。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "先明确输入",
+              "问清模型规格、输入和输出 token 分布、峰值突发、租户优先级，以及客户端观测的 TTFT 与 ITL/TPOT 目标。给出请求量和 token 负载两套数值。"
+            ],
+            [
+              "按 token 控制准入",
+              "请求长度差异大。可同时约束每租户并发、token 预算及存活 KV 容量，并用优先级队列或配额承诺保护关键流量。"
+            ],
+            [
+              "限流与可观测",
+              "记录排队、prefill、decode 和错误分布。超出队列时限就尽早反馈，避免重试继续放大载荷。对准入前请求、成功流和错误流分别统计。"
+            ]
+          ],
+          "formula": "需求 (tokens/s) ≈ 到达率 (requests/s) × 每请求输出 token\n最低 decode 副本数 = ⌈总输出需求 / 单副本可用输出吞吐⌉",
+          "lab": {
+            "intro": "假设池子固定有 3,000 输出 tokens/s。关键租户每请求输出 100 token，普通租户输出 300 token。只算 decode 的平均负载。",
+            "controls": [
+              {
+                "key": "critical",
+                "label": "关键租户到达率",
+                "min": 1,
+                "max": 32,
+                "step": 1,
+                "value": 12,
+                "unit": "req/s"
+              },
+              {
+                "key": "regular",
+                "label": "普通租户到达率",
+                "min": 1,
+                "max": 24,
+                "step": 1,
+                "value": 10,
+                "unit": "req/s"
+              },
+              {
+                "key": "reserve",
+                "label": "关键流量预留",
+                "min": 0,
+                "max": 100,
+                "step": 5,
+                "value": 60,
+                "unit": "%"
+              }
+            ],
+            "code": "const supply = 3000;\nconst needHigh = p.critical * 100;\nconst needLow = p.regular * 300;\nconst capHigh = supply * p.reserve / 100;\nconst capLow = supply - capHigh;\nconst getHigh = Math.min(needHigh, capHigh + Math.max(0, capLow - needLow));\nconst getLow = Math.min(needLow, supply - getHigh);\nreturn {\n  metrics: [[\"总负载 / 池容量\", fmt(100 * (needHigh + needLow) / supply, 1) + \"%\"],\n    [\"超出容量\", fmt(Math.max(0, needHigh + needLow - supply)) + \" tok/s\"]],\n  table: {headers: [\"租户\", \"需求 tok/s\", \"分配 tok/s\", \"可接收 req/s\", \"缺口 tok/s\"], rows: [\n    [\"关键\", needHigh, getHigh, fmt(getHigh / 100), needHigh - getHigh],\n    [\"普通\", needLow, getLow, fmt(getLow / 300), needLow - getLow]\n  ]},\n  note: \"两组配额可借用闲置容量。平均 token 预算只反映稳态需求，线上还要验证 TTFT / ITL、KV、突发、节点故障及机型实测吞吐。\"\n};",
+            "tasks": [
+              "从 60% 预留逐步降到 0%，观察两种租户的缺口。",
+              "把总负载调到低于 100%，检查闲置配额是否可借用。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "为何统一用 requests/s 限流可能失真？",
+              "options": [
+                "不同请求的 token 成本不同",
+                "token 数总相同",
+                "只有流式请求消耗 GPU"
+              ],
+              "answer": 0,
+              "explanation": "在此模型里普通请求平均输出 token 是关键请求的三倍。"
+            },
+            {
+              "question": "平均 token 容量足以承诺 P99 TTFT 吗？",
+              "options": [
+                "足以",
+                "还要结合到达突发、prefill、排队与实际压测"
+              ],
+              "answer": 1,
+              "explanation": "TTFT 衡量客户端首 token，受到队列和输入阶段的影响。"
+            }
+          ],
+          "interview": [
+            [
+              "用两分钟给出架构。",
+              "从负载和 SLO 起算，说明网关限流与租户配额、路由器、GPU 副本和流式响应。接着估算 token 和 KV 容量，说明高峰、失败重试和可观测指标。"
+            ],
+            [
+              "扩容比流量突发慢时怎样稳住服务？",
+              "保留常驻热容量，配置限流与有界排队。优先保留关键请求的完成率。观察 goodput 变化，按 SLO 而非 GPU 利用率单独决定告警。"
+            ]
+          ],
+          "sources": [
+            [
+              "Google SRE · Handling Overload",
+              "https://sre.google/sre-book/handling-overload/"
+            ]
+          ],
+          "related": [
+            "serving-capacity",
+            "serving-goodput"
+          ]
+        },
+        {
+          "id": "design-training-budget",
+          "title": "系统设计题 · 训练预算与交付",
+          "summary": "从 token 预算反推 GPU 数量，再讨论并行、重启损失和验收指标。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "先做量纲估算",
+              "用 6ND 粗估 dense Transformer 的权重相关训练 FLOPs，N 为参与主要矩阵乘的参数，D 为训练 token。长上下文的注意力项、非矩阵算子和额外步骤要单独校正。"
+            ],
+            [
+              "可用率两层口径",
+              "MFU 表示活跃训练区间的有效模型 FLOPs 占峰值比例。作业可用率再计算排除重启、排队和停机后的时间占比。实测时两个时间窗要对齐，避免重复扣减。"
+            ],
+            [
+              "预算落地",
+              "先从含优化器、激活和临时缓冲的单卡用量反推分片。用短跑压测测有效 tokens/s、rank 间差异、优化器稳定性和 checkpoint 保存与恢复，更新工期。"
+            ]
+          ],
+          "formula": "F_model ≈ 6ND\n墙钟时间 ≈ F_model / (GPU 数 × 单卡峰值 × MFU × 作业可用率)",
+          "lab": {
+            "intro": "固定 300T FLOP/s 单卡峰值、92% 作业可用率与 30 天目标。先粗估 dense 训练预算，再讨论为什么真实结果会偏离。",
+            "controls": [
+              {
+                "key": "model",
+                "label": "模型参数量",
+                "min": 7,
+                "max": 70,
+                "step": 7,
+                "value": 14,
+                "unit": "B"
+              },
+              {
+                "key": "tokens",
+                "label": "训练 token",
+                "min": 100,
+                "max": 3000,
+                "step": 100,
+                "value": 1000,
+                "unit": "B"
+              },
+              {
+                "key": "gpus",
+                "label": "GPU 数",
+                "min": 64,
+                "max": 2048,
+                "step": 64,
+                "value": 256
+              },
+              {
+                "key": "mfu",
+                "label": "活跃期 MFU",
+                "min": 15,
+                "max": 65,
+                "step": 5,
+                "value": 35,
+                "unit": "%"
+              }
+            ],
+            "code": "const compute = 6 * p.model * p.tokens * 1e18;\nconst gpuRate = 300e12 * p.mfu / 100 * 0.92;\nconst days = compute / (gpuRate * p.gpus * 86400);\nconst target = Math.ceil(compute / (gpuRate * 30 * 86400));\nreturn {\n  metrics: [[\"模型计算量\", fmt(compute / 1e21, 2) + \" ZFLOP\"], [\"工期\", fmt(days, 1) + \" 天\"],\n    [\"30 天至少需要\", fmt(target) + \" 卡\"]],\n  bars: {title: \"工期与目标\", unit: \"天\", items: [[\"估算工期\", days], [\"目标\", 30]]},\n  note: \"假设增加卡数后 MFU 不变。线性外推适合快速验算，实际扩展需重测通信和数据管线。\"\n};",
+            "tasks": [
+              "把相同任务的 GPU 数翻倍，说明该模型中的工期变化和线上限制。",
+              "降低 MFU，比较提高单卡利用率和申请更多卡的作用。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "将 GPU 数增加一倍，观察到吞吐只提高 1.3 倍，应更新哪个假设？",
+              "options": [
+                "扩展后 MFU 保持不变",
+                "参数 N 的定义",
+                "每秒的时间单位"
+              ],
+              "answer": 0,
+              "explanation": "强扩展时通信、流水线空泡、局部 batch 和数据供给都可能变化。"
+            },
+            {
+              "question": "如果 tokens/s 是包含停机的墙钟吞吐，还应乘一次作业可用率吗？",
+              "options": [
+                "应该",
+                "应根据口径避免重复扣减"
+              ],
+              "answer": 1,
+              "explanation": "停机损耗已经计入墙钟吞吐。"
+            }
+          ],
+          "interview": [
+            [
+              "主训练开始前怎样降低风险？",
+              "跑数据审计、单机数值对齐、小规模 loss 曲线和扩展短跑，测试故障恢复到同一训练位置。给项目设 tokens/s、峰值显存和恢复时长验收线。"
+            ],
+            [
+              "如果 30 天预算固定会怎么取舍？",
+              "给出训练 token、参数规模、并行配置与已有模型继续训练等可选方案。用小规模学习曲线和目标评估量化取舍，说明重跑和故障缓冲。"
+            ]
+          ],
+          "sources": [
+            [
+              "Training Compute-Optimal Large Language Models",
+              "https://arxiv.org/abs/2203.15556"
+            ]
+          ],
+          "related": [
+            "training-compute-mfu"
+          ]
+        },
+        {
+          "id": "design-quality-regression",
+          "title": "诊断题 · 模型升级的切片回归",
+          "summary": "让整体准确率与关键切片的回归同时可见，练习归因和放行决策。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "固定对照条件",
+              "用同一请求集与评测代码配对比较，固定采样、系统提示、解码长度和评审流程，记录模型版本。排查 tokenizer、模板和服务截断引起的变化。"
+            ],
+            [
+              "切片与归因",
+              "按语言、领域、输入长度、任务等分层。整体均值的权重若来自流量，就可以掩盖少数但关键的群体。配对置信区间可用在样本级重采样的 bootstrap。"
+            ],
+            [
+              "发布策略",
+              "提前写明主指标、关键切片 guardrail、最小样本量及停止条件。灰度检查在线延迟、错误和用户反馈，再按阈值升流或回滚。"
+            ]
+          ],
+          "formula": "加权平均差值 = Σₛ wₛ · (新模型切片得分ₛ − 基线切片得分ₛ)",
+          "lab": {
+            "intro": "两个切片的准确率以百分数表示。改变流量权重和新模型成绩，检查关键切片的回归门槛。",
+            "controls": [
+              {
+                "key": "weight",
+                "label": "关键切片流量权重",
+                "min": 1,
+                "max": 60,
+                "step": 1,
+                "value": 10,
+                "unit": "%"
+              },
+              {
+                "key": "main",
+                "label": "常规切片新成绩",
+                "min": 75,
+                "max": 92,
+                "step": 1,
+                "value": 86,
+                "unit": "%"
+              },
+              {
+                "key": "critical",
+                "label": "关键切片新成绩",
+                "min": 55,
+                "max": 83,
+                "step": 1,
+                "value": 69,
+                "unit": "%"
+              }
+            ],
+            "code": "const w = p.weight / 100;\nconst baseline = (1 - w) * 80 + w * 75;\nconst next = (1 - w) * p.main + w * p.critical;\nconst delta = next - baseline;\nconst decision = p.critical < 73 ? \"触发关键切片门槛\" : delta < 0 ? \"触发整体门槛\" : \"通过示例门槛\";\nreturn {\n  metrics: [[\"整体变化\", fmt(delta, 2) + \" pp\"], [\"关键切片变化\", (p.critical - 75) + \" pp\"], [\"门槛判断\", decision]],\n  table: {headers: [\"范围\", \"流量权重\", \"基线准确率\", \"新模型准确率\"], rows: [\n    [\"常规切片\", (100 - p.weight) + \"%\", \"80%\", p.main + \"%\"],\n    [\"关键切片\", p.weight + \"%\", \"75%\", p.critical + \"%\"],\n    [\"总计\", \"100%\", fmt(baseline) + \"%\", fmt(next) + \"%\"]\n  ]},\n  note: \"示例阈值要求整体不退化，且关键切片下降不超过 2 pp。样本量、方差和多重比较在实验中省略。\"\n};",
+            "tasks": [
+              "当前总分提高时，解释为什么关键切片依然触发门槛。",
+              "改变切片流量权重，区分评分变化和流量构成变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "更换评测请求集同时升级模型，结果能直接归因到模型吗？",
+              "options": [
+                "可以，数据越新越可靠",
+                "需要固定对照或补做交叉实验"
+              ],
+              "answer": 1,
+              "explanation": "两个因素同时变化，原比较无法隔离模型影响。"
+            },
+            {
+              "question": "整体提高而关键切片跌破约定门槛，该如何处理？",
+              "options": [
+                "自动全量放行",
+                "按门槛暂缓并做配对误差分析"
+              ],
+              "answer": 1,
+              "explanation": "门槛已经对业务风险作了明确约定，应保留复盘及更改决策的证据。"
+            }
+          ],
+          "interview": [
+            [
+              "怎么拆分服务差异和模型差异？",
+              "做模型版本和运行栈的两因子对照。同样本比较模板、token 数、截断、拒答和随机种子，先复现再定位变更。"
+            ],
+            [
+              "训练后能力提升但格式遵循退化，怎么办？",
+              "先以配对人工抽检确认问题。按输出任务查错误模式，比较训练样本格式、损失掩码和解码约束。用固定样本和独立留出集验收修复。"
+            ]
+          ],
+          "sources": [
+            [
+              "Stanford CRFM · Holistic Evaluation of Language Models",
+              "https://crfm.stanford.edu/helm/"
+            ]
+          ],
+          "related": [
+            "judge-evaluation"
+          ]
+        },
+        {
+          "id": "diagnose-gpu-step",
+          "title": "诊断题 · GPU 慢了还是等得更久",
+          "summary": "分解同一迭代里的计算空洞，判断应该查数据、通信还是慢 rank。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "看统一时间轴",
+              "把 GPU kernel、通信、CPU 取数据步骤和同步点放入同一 trace。并行时段用区间并集与关键路径，避免把重叠阶段的耗时直接相加。"
+            ],
+            [
+              "区分通信与等待",
+              "长 collective 可能来自某个 rank 晚到。对齐各 rank 的进入与退出时刻，分别看 rank skew 和实际 collective 持续时间。"
+            ],
+            [
+              "验证",
+              "用固定可复现样本、预热后稳定区间和相同模型精度做前后对比。看 step P50/P95、有效 tokens/s 及收敛一致性。"
+            ]
+          ],
+          "formula": "简化串行迭代：T_step = T_input + T_kernel + T_wait + T_collective\n活跃计算占比 = T_kernel / T_step",
+          "lab": {
+            "intro": "四类状态按顺序执行。调整一个变量复现现象，再从结果中判断需要补采哪条 trace。",
+            "controls": [
+              {
+                "key": "input",
+                "label": "准备数据",
+                "min": 0,
+                "max": 220,
+                "step": 5,
+                "value": 10,
+                "unit": "ms"
+              },
+              {
+                "key": "kernel",
+                "label": "计算 kernel",
+                "min": 20,
+                "max": 500,
+                "step": 5,
+                "value": 100,
+                "unit": "ms"
+              },
+              {
+                "key": "wait",
+                "label": "最慢 rank 到齐前等待",
+                "min": 0,
+                "max": 220,
+                "step": 5,
+                "value": 50,
+                "unit": "ms"
+              },
+              {
+                "key": "collective",
+                "label": "所有 rank 到齐后通信",
+                "min": 5,
+                "max": 220,
+                "step": 5,
+                "value": 20,
+                "unit": "ms"
+              }
+            ],
+            "code": "const items = [[\"输入等待\", p.input], [\"计算 kernel\", p.kernel], [\"等慢 rank\", p.wait], [\"通信执行\", p.collective]];\nconst step = items.reduce((total, [, time]) => total + time, 0);\nconst action = p.input >= p.wait && p.input >= p.collective ? \"先比取数与 H2D\" :\n  p.wait >= p.collective ? \"先对齐各 rank 到达时刻\" : \"先比 collective 实耗时\";\nreturn {\n  metrics: [[\"step time\", step + \" ms\"], [\"计算阶段占比\", fmt(100 * p.kernel / step, 1) + \"%\"], [\"若要缩短等待\", action]],\n  bars: {title: \"阶段时长（串行示例）\", items, unit: \"ms\"},\n  note: \"这里统计串行阶段的比例。硬件利用率需用 GPU 指标实测，并考虑 stream、NVLink 与网络上的重叠。\"\n};",
+            "tasks": [
+              "把慢 rank 等待降至 0，看通信段时长是否改变。",
+              "分别提高输入等待和 kernel 时间，比较计算占比会如何变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "某张卡记录到长 collective，第一步怎样判断是否网络慢？",
+              "options": [
+                "对齐各 rank 调用的进入时刻",
+                "立即改用另一种并行",
+                "单看 GPU 峰值 TFLOPS"
+              ],
+              "answer": 0,
+              "explanation": "区分晚到的 rank 和所有 rank 到齐后真实通信性能。"
+            },
+            {
+              "question": "重叠的两个 50 ms 操作各自都出现在 trace，墙钟必然是 100 ms 吗？",
+              "options": [
+                "必然",
+                "取决于重叠与关键路径"
+              ],
+              "answer": 1,
+              "explanation": "并行重叠可减少时间并集，关键路径才决定结束时间。"
+            }
+          ],
+          "interview": [
+            [
+              "如何区分 GPU kernel 回归和输入 shape 漂移？",
+              "对齐 batch token、长度分布和 kernel shape，先在固定输入查重现，再分解实际请求或训练数据的分布变化。"
+            ],
+            [
+              "低利用率应该立即优化 kernel 吗？",
+              "先定位 GPU 空洞由 host launch、取数、同步、通信还是 kernel 本身造成，再用最窄的对照实验验证瓶颈。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA · Nsight Systems User Guide",
+              "https://docs.nvidia.com/nsight-systems/UserGuide/"
+            ]
+          ],
+          "related": [
+            "gpu-profile-timeline"
+          ]
+        }
+      ]
+    }
+  ]
+}

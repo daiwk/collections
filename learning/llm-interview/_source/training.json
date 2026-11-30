@@ -1,0 +1,2769 @@
+{
+  "title": "训练 Infra",
+  "description": "从 GPU 内核、跨卡并行到吞吐估算、数值稳定和故障恢复。",
+  "sections": [
+    {
+      "id": "gpu-kernels",
+      "title": "GPU 与 Kernel",
+      "description": "先判断瓶颈，在带宽、复用率、并行度与流水之间做取舍。",
+      "lessons": [
+        {
+          "id": "gpu-roofline",
+          "title": "Roofline 与算术强度",
+          "summary": "用每字节运算量区分带宽瓶颈与算力瓶颈。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "统一计量",
+              "算术强度 I=FLOPs/Bytes。字节数要对应具体存储层级，HBM Roofline 使用 HBM 读写流量。矩阵乘法的乘加按 2 FLOPs 计。"
+            ],
+            [
+              "转折点",
+              "带宽上界为 I×带宽，算力上界由数据类型与硬件单元决定。两条上界的交点给出转折强度。"
+            ],
+            [
+              "结合测量",
+              "算子可以同时远离两条上界。用实测 DRAM 流量、执行指令、占用率和访存延迟继续定位，端到端吞吐还受到 kernel 启动、通信与输入管线影响。"
+            ]
+          ],
+          "formula": "I = F / Q，F_achieved ≤ min(P_peak, I × B_HBM)，I_turn = P_peak / B_HBM",
+          "lab": {
+            "intro": "对一个固定 1 TFLOP 的假想 kernel，换算计算和 HBM 传输的理想时间，观察转折点。",
+            "controls": [
+              {
+                "key": "intensity",
+                "label": "HBM 算术强度",
+                "min": 1,
+                "max": 1024,
+                "step": 1,
+                "value": 64,
+                "unit": "FLOPs/B"
+              },
+              {
+                "key": "peak",
+                "label": "峰值算力",
+                "min": 50,
+                "max": 2000,
+                "step": 10,
+                "value": 600,
+                "unit": "TFLOP/s"
+              },
+              {
+                "key": "bw",
+                "label": "HBM 带宽",
+                "min": 0.5,
+                "max": 8,
+                "step": 0.1,
+                "value": 3,
+                "unit": "TB/s"
+              }
+            ],
+            "code": "const turn = p.peak / p.bw;\nconst limit = Math.min(p.peak, p.intensity * p.bw);\nreturn {\n  metrics: [[\"吞吐上界\", fmt(limit) + \" TFLOP/s\"], [\"转折强度\", fmt(turn) + \" FLOPs/B\"],\n    [\"模型中的限制\", p.intensity === turn ? \"两项相同\" : p.intensity < turn ? \"HBM 带宽\" : \"峰值算力\"]],\n  bars: {title: \"1 TFLOP 的两条时间下界\", unit: \"ms\", items: [\n    [\"计算\", 1000 / p.peak], [\"访存\", 1000 / (p.intensity * p.bw)]]},\n  note: \"理想重叠时，总时间至少是两者中的较大值。硬件参数由滑块设定。\"\n};",
+            "tasks": [
+              "保持默认峰值与带宽，将强度调到 200，检查两条时间下界。",
+              "把强度调到 400，再提高 HBM 带宽，观察吞吐上界变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "算力 600 TFLOP/s、带宽 3 TB/s，强度 50 FLOPs/B。带宽给出的上界是多少？",
+              "options": [
+                "50 TFLOP/s",
+                "150 TFLOP/s",
+                "200 TFLOP/s"
+              ],
+              "answer": 1,
+              "explanation": "50×3=150 TFLOP/s，小于峰值算力。"
+            },
+            {
+              "question": "分析 HBM Roofline 时，分母应选哪种字节数？",
+              "options": [
+                "实际 HBM 流量或可解释的 HBM 流量估算",
+                "模型文件大小",
+                "所有寄存器读写字节"
+              ],
+              "answer": 0,
+              "explanation": "Roofline 的字节数与所选存储层级一致。"
+            }
+          ],
+          "interview": [
+            [
+              "长向量上的 RMSNorm 可能卡在哪里？",
+              "每个元素只做少量算术，数据还要从显存读入并写回。先测 DRAM 吞吐和流量，再检查归约、启动与融合机会。"
+            ],
+            [
+              "理论 TFLOPS 翻倍，训练速度会怎样？",
+              "分别估算主 kernel 的算术强度，再看通信、数据等待和可能重叠的阶段。只对受计算上界限制的部分预期收益。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA Nsight Compute Profiling Guide",
+              "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+            ],
+            [
+              "NVIDIA CUDA C++ Best Practices Guide",
+              "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+            ]
+          ],
+          "related": [
+            "gpu-kernel-fusion",
+            "training-compute-mfu"
+          ]
+        },
+        {
+          "id": "gpu-warp-occupancy",
+          "title": "Warp、SM 与 Occupancy",
+          "summary": "从寄存器、共享内存和线程上限估算 SM 的驻留并行度。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "调度单位",
+              "CUDA block 驻留在一个 SM 上，block 中的线程按 warp 编组。NVIDIA CUDA warp 有 32 个线程。warp 调度器从可发射的 warp 中发射指令。"
+            ],
+            [
+              "驻留上限",
+              "同一 SM 的活跃 block 数受线程、warp、寄存器、共享内存和 block 个数限制。硬件还对资源分配粒度和分区施加约束。"
+            ],
+            [
+              "延迟隐藏",
+              "Occupancy 是活跃 warp 数占可驻留 warp 上限的比率。同时查看 eligible warps、寄存器 spill 和瓶颈。更高的占用率可能用计算重复或更少复用换来。"
+            ]
+          ],
+          "formula": "W_block = ⌈T / 32⌉，blocks ≤ min(线程限制, warp 限制, 寄存器限制, shared 限制, block 限制)，occupancy = blocks × W_block / W_SM",
+          "lab": {
+            "intro": "使用虚拟 SM 的 2048 线程、64 warp、65536 个 32-bit 寄存器、96 KiB 共享内存和 16 个 block 上限。",
+            "controls": [
+              {
+                "key": "threads",
+                "label": "每 block 线程数",
+                "min": 32,
+                "max": 1024,
+                "step": 32,
+                "value": 256
+              },
+              {
+                "key": "registers",
+                "label": "每线程寄存器数",
+                "min": 8,
+                "max": 128,
+                "step": 8,
+                "value": 64
+              },
+              {
+                "key": "shared",
+                "label": "每 block 共享内存",
+                "min": 0,
+                "max": 96,
+                "step": 4,
+                "value": 24,
+                "unit": "KiB"
+              }
+            ],
+            "code": "const warps = Math.ceil(p.threads / 32);\nconst ceilings = [[\"线程\", Math.floor(2048 / p.threads)], [\"warp\", Math.floor(64 / warps)],\n  [\"寄存器\", Math.floor(65536 / (p.threads * p.registers))],\n  [\"共享内存\", p.shared ? Math.floor(96 / p.shared) : 16], [\"block 数\", 16]];\nconst blocks = Math.min(...ceilings.map(row => row[1]));\nreturn {\n  metrics: [[\"活跃 block / SM\", blocks], [\"活跃 warp / SM\", blocks * warps],\n    [\"理论 Occupancy\", fmt(100 * blocks * warps / 64, 1) + \"%\"]],\n  table: {headers: [\"单项资源限制\", \"最多驻留 block\"], rows: ceilings},\n  note: blocks ? \"估算忽略分配粒度、SM 分区和全局 grid 大小。\" : \"所选资源组合超出虚拟 SM 的单个 block 寄存器预算。\"\n};",
+            "tasks": [
+              "默认组中哪两项资源同时达到最紧限制？",
+              "将每线程寄存器减到 32，再降低共享内存，比较哪个调整能提高并行度。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "固定 256 线程和 64 个寄存器/线程。只看 65536 个寄存器的预算，最多驻留几个 block？",
+              "options": [
+                "2 个",
+                "8 个",
+                "4 个"
+              ],
+              "answer": 2,
+              "explanation": "65536÷(256×64)=4。"
+            },
+            {
+              "question": "强行限制寄存器用量后，为什么性能可能下降？",
+              "options": [
+                "warp 变成 16 线程",
+                "寄存器 spill 增加，可能带来额外访存",
+                "每个 SM 的物理寄存器减少"
+              ],
+              "answer": 1,
+              "explanation": "编译器可能将部分值溢出到 local memory，读写可能经缓存并触及 HBM。"
+            }
+          ],
+          "interview": [
+            [
+              "Occupancy 只有 50%，你会怎么验证影响？",
+              "先看 active 和 eligible warp、stall 分类与 DRAM/计算单元利用率。试一个更小的 block 或降低寄存器压力，比较实测时间与数值一致性。"
+            ],
+            [
+              "分支发散的成本是什么？",
+              "同一 warp 的 lane 选择不同分支时，会出现部分 lane 在某些路径处于屏蔽状态。可通过增大同路径数据聚集减轻发散，另需衡量重排成本。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA CUDA C++ Best Practices Guide",
+              "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+            ],
+            [
+              "NVIDIA Nsight Compute Profiling Guide",
+              "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+            ]
+          ],
+          "related": [
+            "gpu-gemm-tiling",
+            "gpu-profile-timeline"
+          ]
+        },
+        {
+          "id": "gpu-memory-coalescing",
+          "title": "Coalescing 与 Bank Conflict",
+          "summary": "对比 global memory 的 sector 合并和 shared memory 的 bank 冲突。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "全局内存合并",
+              "warp 的线程读取相邻地址时，数据可以由更少的 32 B sector 提供。用 sector 数量理解合并，实际流量还取决于缓存命中、数据宽度与指令。"
+            ],
+            [
+              "共享内存冲突",
+              "常见 NVIDIA shared memory 组织使用 32 banks，每个 32-bit word 映射到一个 bank。同一 warp 请求同一 bank 的不同地址时需分批服务。"
+            ],
+            [
+              "转置优化",
+              "先合并读写到 shared memory，再用 tile 交换访问顺序。对 32×32 tile 的部分转置访问，可把行宽 padding 到 33，避免整列集中到同一 bank。"
+            ]
+          ],
+          "formula": "lane i 地址 = i × stride × 4 B，sector = ⌊地址/32 B⌋，bank = ⌊地址/4 B⌋ mod 32",
+          "lab": {
+            "intro": "模拟一条 warp load。每个 lane 读取 4 B，起始地址以 32 B 对齐，stride 以 32-bit word 计且各 lane 地址互异。",
+            "controls": [
+              {
+                "key": "stride",
+                "label": "lane 地址步幅",
+                "min": 1,
+                "max": 40,
+                "step": 1,
+                "value": 32,
+                "unit": "word"
+              }
+            ],
+            "code": "const lanes = Array.from({length:32}, (_, i) => {\n  const word = i * p.stride;\n  return [i, word * 4, Math.floor(word / 8), word % 32];\n});\nconst sectors = new Set(lanes.map(row => row[2])).size;\nconst banks = Array(32).fill(0);\nfor (const row of lanes) banks[row[3]] += 1;\nreturn {\n  metrics: [[\"global 触及 sector\", sectors], [\"有用字节 / sector 字节\", fmt(100 * 128 / (sectors * 32), 1) + \"%\"],\n    [\"最忙 shared bank 的不同地址数\", Math.max(...banks)]],\n  table: {headers: [\"Lane\", \"地址 (B)\", \"Global sector ID\", \"Shared bank ID\"], rows: lanes.slice(0, 16)},\n  note: \"表格展示前 16 个 lane，结果统计覆盖全部 32 个 lane。全局和共享内存是同地址布局下的两个独立场景。\"\n};",
+            "tasks": [
+              "将 stride 从 32 改到 33，比较 global sector 和 shared bank 的变化。",
+              "对比 stride=1 与 stride=2 的有效 sector 利用率。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "连续且对齐的 32 个 float32，每个 lane 读一个值，最少触及多少个 32 B sector？",
+              "options": [
+                "4",
+                "8",
+                "32"
+              ],
+              "answer": 0,
+              "explanation": "32×4 B=128 B，按 32 B 一组得到 4 个 sector。"
+            },
+            {
+              "question": "32 个 lane 同时读取 shared memory 中同一个 32-bit 地址，典型 NVIDIA 行为是什么？",
+              "options": [
+                "需要 32 个不同 sector",
+                "一定发生 32 路冲突",
+                "可使用 broadcast"
+              ],
+              "answer": 2,
+              "explanation": "bank 冲突来自相同 bank 上的不同地址，同地址读取支持广播。"
+            }
+          ],
+          "interview": [
+            [
+              "内存合并差与 bank 冲突怎样区分？",
+              "先确定指令走的是 global 还是 shared，查看 Nsight Compute 的 memory workload 和 shared bank 统计，再对照地址、数据宽度与访问模式。"
+            ],
+            [
+              "float4 一定能提升带宽吗？",
+              "若对齐良好且数据可以向量化，它可能减少指令数量。要比较 sector 数、有效带宽、尾部处理和寄存器压力。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA CUDA C++ Best Practices Guide",
+              "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+            ],
+            [
+              "NVIDIA Nsight Compute Profiling Guide",
+              "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+            ]
+          ],
+          "related": [
+            "gpu-warp-occupancy",
+            "gpu-gemm-tiling"
+          ]
+        },
+        {
+          "id": "gpu-gemm-tiling",
+          "title": "GEMM Tiling 与数据复用",
+          "summary": "用 M×N×K 分块估算 BF16 矩阵乘法的流量与 shared memory。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "分块计算",
+              "block 负责 C 的一个 M_tile×N_tile 子块，沿 K 迭代加载 A、B 的小块。A 可沿输出列复用，B 可沿输出行复用。"
+            ],
+            [
+              "内存布局与 Tensor Core",
+              "tile 形状决定复用和临时存储。Tensor Core 指令形状、SM 上的 block 数、对齐和布局会限制选型。"
+            ],
+            [
+              "K 维流水",
+              "双缓冲给正在计算的 tile 和预取 tile 分配不同的存储，再用异步搬运或流水编排覆盖访存。较高的缓冲级数会增大 shared memory 用量。"
+            ]
+          ],
+          "formula": "FLOPs = 2MNK，Q = 2 × (⌈N/n⌉·MK + ⌈M/m⌉·KN + MN) B，shared（二级缓冲）= 2 × 2 × k(m+n) B",
+          "lab": {
+            "intro": "固定 4096×4096×4096 的 BF16 GEMM。各 block 独立从下一层存储读取 A/B，最终只写一次 BF16 C，忽略跨 block 缓存与 padding。",
+            "controls": [
+              {
+                "key": "tm",
+                "label": "Tile M",
+                "value": "64",
+                "options": [
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ],
+                  [
+                    "128",
+                    "128"
+                  ],
+                  [
+                    "256",
+                    "256"
+                  ]
+                ]
+              },
+              {
+                "key": "tn",
+                "label": "Tile N",
+                "value": "64",
+                "options": [
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ],
+                  [
+                    "128",
+                    "128"
+                  ],
+                  [
+                    "256",
+                    "256"
+                  ]
+                ]
+              },
+              {
+                "key": "tk",
+                "label": "Tile K",
+                "value": "32",
+                "options": [
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ],
+                  [
+                    "128",
+                    "128"
+                  ]
+                ]
+              }
+            ],
+            "code": "const m = Number(p.tm), n = Number(p.tn), k = Number(p.tk);\nconst dim = 4096;\nconst a = 2 * dim ** 2 * Math.ceil(dim / n);\nconst b = 2 * dim ** 2 * Math.ceil(dim / m);\nconst c = 2 * dim ** 2;\nconst shared = 4 * k * (m + n);\nreturn {\n  metrics: [[\"访存强度估算\", fmt(2 * dim ** 3 / (a + b + c)) + \" FLOPs/B\"],\n    [\"双缓冲 shared / block\", fmt(shared / 1024, 1) + \" KiB\"],\n    [\"C tile 个数\", (dim / m) * (dim / n)]],\n  bars: {title:\"跨所有 C tile 的矩阵流量\", unit:\"MiB\",\n    items:[[\"A 重复加载\", a / 2 ** 20], [\"B 重复加载\", b / 2 ** 20], [\"C 写入一次\", c / 2 ** 20]]},\n  note:\"shared 估算仅含双缓冲 A/B。输出 tile 的累加寄存器、对齐与填充需要另算。\"\n};",
+            "tasks": [
+              "固定 Tile M，将 Tile N 从 64 调到 128。观察哪一项流量减半。",
+              "只调整 Tile K，比较流量和双缓冲预算，解释两种指标的差异。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "固定问题形状，Tile N 增大主要提升哪块输入沿输出列的复用？",
+              "options": [
+                "A",
+                "B",
+                "C 初值"
+              ],
+              "answer": 0,
+              "explanation": "更少的输出列 tile 会重复请求同样的 A。"
+            },
+            {
+              "question": "只增大 Tile K，按本实验的独立 block 模型，最直接的变化是什么？",
+              "options": [
+                "FLOPs 变为原来一半",
+                "缓冲区变大，K 循环次数减少",
+                "全局的输出 C tile 个数翻倍"
+              ],
+              "answer": 1,
+              "explanation": "K 只是每次循环处理的深度。同一个 C tile 对完整 K 仍读同样多的 A、B 元素。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么不能一味增大 tile？",
+              "大 tile 可以增加复用，却也消耗更多寄存器和共享内存。小矩阵或不规则尾块还可能无法填满 SM，需按形状测量。"
+            ],
+            [
+              "什么情况下考虑 Split-K？",
+              "当 M、N 太小、K 很大，输出 tile 不足以铺满设备时，可将 K 切到多个 block，再做部分和归约。要测归约、额外写入和浮点累加差异。"
+            ]
+          ],
+          "sources": [
+            [
+              "Triton 矩阵乘法教程",
+              "https://triton-lang.org/main/getting-started/tutorials/03-matrix-multiplication.html"
+            ],
+            [
+              "NVIDIA CUDA C++ Best Practices Guide",
+              "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html"
+            ]
+          ],
+          "related": [
+            "gpu-roofline",
+            "gpu-warp-occupancy"
+          ]
+        },
+        {
+          "id": "gpu-kernel-fusion",
+          "title": "Kernel Fusion 与中间张量",
+          "summary": "计算逐元素算子链的临时张量流量和启动开销。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "融合的收益",
+              "同一线程处理多个串联逐元素操作时，可以把中间结果保存在寄存器。少写回中间张量还能减少 kernel 启动与调度。"
+            ],
+            [
+              "融合边界",
+              "归约、跨 block 依赖、广播布局和昂贵的寄存器生存期会限制融合范围。多消费者的中间结果要权衡重算、保留和重复访存。"
+            ],
+            [
+              "验证方法",
+              "先从时间线量化碎 kernel 与 launch gap，再检查 DRAM 流量。验证数值容差和 dtype 规则，尤其是混合精度、归约顺序与近似数学函数。"
+            ]
+          ],
+          "formula": "k 个一进一出算子：Q_unfused≈2kNb，Q_fused≈2Nb，t≈Q/B + launches × t_launch",
+          "lab": {
+            "intro": "对一串连续 unary 算子，假设每个未融合中间张量完整读写 HBM。使用固定有效带宽 1.6 TB/s 观察两类开销。",
+            "controls": [
+              {
+                "key": "n",
+                "label": "张量元素数",
+                "min": 0.1,
+                "max": 32,
+                "step": 0.1,
+                "value": 4,
+                "unit": "百万"
+              },
+              {
+                "key": "k",
+                "label": "逐元素算子数量",
+                "min": 2,
+                "max": 10,
+                "step": 1,
+                "value": 4
+              },
+              {
+                "key": "launch",
+                "label": "单次启动开销",
+                "min": 0.5,
+                "max": 15,
+                "step": 0.5,
+                "value": 3,
+                "unit": "µs"
+              },
+              {
+                "key": "bytes",
+                "label": "元素精度",
+                "value": "2",
+                "options": [
+                  [
+                    "2",
+                    "BF16（2 B）"
+                  ],
+                  [
+                    "4",
+                    "FP32（4 B）"
+                  ]
+                ]
+              }
+            ],
+            "code": "const q = 2 * p.n * Number(p.bytes);\nconst unfused = p.k * (q / 1.6 + p.launch);\nconst fused = q / 1.6 + p.launch;\nreturn {\n  metrics:[[\"无融合读写\", fmt(p.k * q) + \" MB\"], [\"融合读写\", fmt(q) + \" MB\"], [\"模型加速比\", fmt(unfused / fused) + \"×\"]],\n  bars: {title:\"估计算子耗时\", unit:\"µs\", items:[[\"未融合总耗时\", unfused], [\"融合总耗时\", fused],\n    [\"融合访存耗时\", q / 1.6], [\"融合启动耗时\", p.launch]]},\n  note:\"这是一组理想低算术强度算子，模型省略了缓存与算术成本，也假设融合前后的有效带宽相同。\"\n};",
+            "tasks": [
+              "将元素数量降到 0.1 百万，观察融合后的启动耗时占比。",
+              "提高算子数量，解释为什么该模型的加速比恰好等于数量，以及真实 kernel 中哪些假设会变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "连续 4 个等长 unary 算子完全融合，中间张量只在寄存器中。模型里冗余 HBM 读写节省多少？",
+              "options": [
+                "25%",
+                "50%",
+                "75%"
+              ],
+              "answer": 2,
+              "explanation": "原来有 4 对读写，融合后只有输入读、最终输出写这一对。"
+            },
+            {
+              "question": "融合后 DRAM 字节变少但运行时间增加，优先检查什么？",
+              "options": [
+                "寄存器压力、spill、占用率及算子真实瓶颈",
+                "checkpoint 的网络路径",
+                "DDP replica 数"
+              ],
+              "answer": 0,
+              "explanation": "更长的寄存器生存期、同步和布局代价都可能抵消流量收益。"
+            }
+          ],
+          "interview": [
+            [
+              "GEMM epilogue 可以融合什么？",
+              "bias、部分逐元素激活或量化转换常可在写 C 时一并执行。先确认 epilogue 归约范围和精度路径。"
+            ],
+            [
+              "CUDA Graph 与融合各解决什么？",
+              "CUDA Graph 用预记录与重放减少一串 operation 的 CPU 发射成本。融合改变实际 kernel 边界和中间结果的读写路径。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA CUDA C++ Programming Guide",
+              "https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html"
+            ],
+            [
+              "NVIDIA Nsight Compute Profiling Guide",
+              "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+            ]
+          ],
+          "related": [
+            "gpu-roofline",
+            "gpu-profile-timeline"
+          ]
+        },
+        {
+          "id": "training-flashattention-io",
+          "title": "FlashAttention 与 Online Softmax",
+          "summary": "分块计算精确 softmax，直观看到中间矩阵的显存规模。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "朴素路径",
+              "分别计算 QKᵀ、softmax、乘 V 时，朴素实现可在 HBM 里物化长度 S 的 S×S logits 和概率矩阵。"
+            ],
+            [
+              "在线归一化",
+              "每个 query 行在处理 KV block 时维护最大值 m、指数和 ℓ、加权值和 u。遇到更大的 m 时，旧的 ℓ 和 u 同步重缩放，最后取 u/ℓ。"
+            ],
+            [
+              "计算和 IO",
+              "分块精确 Attention 保持完整 score 计算的二次复杂度。它减少 HBM 中间张量，在反向使用 softmax 统计量并重算部分值，换取显存与流量收益。"
+            ]
+          ],
+          "formula": "m′=max(m, max(s))，ℓ′=exp(m−m′)ℓ+Σexp(s−m′)，u′=exp(m−m′)u+Σexp(s−m′)V，O=u/ℓ",
+          "lab": {
+            "intro": "同时展示一个八分数、标量 V 的在线 softmax，以及给定序列长度时一个 head 的中间张量规模。",
+            "controls": [
+              {
+                "key": "block",
+                "label": "分数分块大小",
+                "value": "2",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ]
+                ]
+              },
+              {
+                "key": "bump",
+                "label": "最后一个分数额外增量",
+                "min": 0,
+                "max": 50,
+                "step": 1,
+                "value": 8
+              },
+              {
+                "key": "context",
+                "label": "序列长度",
+                "min": 1024,
+                "max": 65536,
+                "step": 1024,
+                "value": 8192,
+                "unit": "token"
+              }
+            ],
+            "code": "const scores = [3, 1, 2, -1, 5, 0, 2, 4 + p.bump];\nconst values = [1, 0, 2, 3, -1, 4, 5, 3];\nlet m = -Infinity, l = 0, u = 0;\nconst rows = [];\nconst block = Number(p.block);\nfor (let i = 0; i < scores.length; i += block) {\n  const piece = scores.slice(i, i + block);\n  const next = Math.max(m, ...piece);\n  l *= Math.exp(m - next);\n  u *= Math.exp(m - next);\n  m = next;\n  for (let j = 0; j < piece.length; j++) {\n    const w = Math.exp(piece[j] - m);\n    l += w;\n    u += w * values[i + j];\n  }\n  rows.push([piece.join(\", \"), fmt(m), fmt(l, 6), fmt(u / l, 6)]);\n}\nconst maximum = Math.max(...scores);\nconst weights = scores.map(score => Math.exp(score - maximum));\nconst reference = weights.reduce((sum, w, i) => sum + w * values[i], 0) / weights.reduce((a,b) => a + b);\nreturn {\n  metrics:[[\"在线输出 / 全行参考\", fmt(u / l, 6) + \" / \" + fmt(reference, 6)],\n    [\"一个朴素 BF16 S×S 数组\", fmt(2 * p.context ** 2 / 2 ** 20) + \" MiB\"],\n    [\"一个 FP32 行级 logsumexp 数组\", fmt(4 * p.context / 2 ** 10) + \" KiB\"]],\n  table:{headers:[\"本块分数\", \"当前最大值 m\", \"指数和 ℓ\", \"当前归一化输出\"], rows},\n  note:\"数组大小对比只展示指定的中间量。Q/K/V、输出、block 缓冲及反向工作区另计。\"\n};",
+            "tasks": [
+              "调整分块大小，核对在线输出与全行参考在舍入容差内一致。",
+              "把序列长度翻倍，检查两个内存量的增长倍数。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "FlashAttention 按块处理完整 dense attention 时，随着 S 增长哪个量仍为二次级别？",
+              "options": [
+                "理论计算量中的 QKᵀ 和 PV",
+                "持久保存的行级归一化统计量",
+                "单个 query 向量长度"
+              ],
+              "answer": 0,
+              "explanation": "每个 query 仍需访问所有有效 key，分块改变中间量的数据搬运。"
+            },
+            {
+              "question": "处理下一块时发现新的更大最大值，如何更新旧累积量？",
+              "options": [
+                "只缩放 ℓ",
+                "用 exp(m_old−m_new) 同时缩放 ℓ 与 u",
+                "用 exp(m_new−m_old) 同时缩放"
+              ],
+              "answer": 1,
+              "explanation": "两者共享同一 softmax 指数平移基准。"
+            }
+          ],
+          "interview": [
+            [
+              "如何处理全 mask 的块？",
+              "对包含有效元素的行持续合并有效分数，全被屏蔽的局部块不贡献统计量。整行都被屏蔽时要显式定义边界行为并验证实现。"
+            ],
+            [
+              "FlashAttention 的结果与普通 Attention bitwise 相同吗？",
+              "数学表达式相同，分块可能改变浮点累加顺序与低精度舍入。用固定输入、mask 和 dtype 进行参考对照。"
+            ]
+          ],
+          "sources": [
+            [
+              "FlashAttention 原论文",
+              "https://arxiv.org/abs/2205.14135"
+            ],
+            [
+              "Online Normalizer Calculation for Softmax",
+              "https://arxiv.org/abs/1805.02867"
+            ]
+          ],
+          "related": [
+            "gpu-roofline",
+            "context-parallel-ring",
+            "activation-recompute",
+            "causal-attention",
+            "serving-flash-decode"
+          ]
+        },
+        {
+          "id": "gpu-profile-timeline",
+          "title": "GPU Profiling 与关键路径",
+          "summary": "把 kernel 时间、通信重叠和 GPU 空闲映射到实际 step 时间。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "先看时间线",
+              "Nsight Systems 或 PyTorch Profiler 可对齐 CPU、CUDA stream、kernel、内存拷贝和通信。用 warm-up 后稳定 step 比较，并用范围标记对应模块。"
+            ],
+            [
+              "再量内核",
+              "选到关键 kernel 后，用 Nsight Compute 查看访存、Tensor Core 指令、warp 调度和访问效率。计数器采集与 replay 会改变观测开销。"
+            ],
+            [
+              "区分重叠与等待",
+              "某类事件耗时求和可能重计并发。优化前先定清 step 关键路径、可见通信尾部、CPU 发射间隙与 DataLoader stall。"
+            ]
+          ],
+          "formula": "T_step = T_idle + T_compute + T_comm − max(0, min(T_compute − t_comm_start, T_comm))",
+          "lab": {
+            "intro": "模拟两个流。0 时刻起先等待 CPU/数据，再开始计算。通信从计算区间内指定位置开始，简化为完全并行的两个流。",
+            "controls": [
+              {
+                "key": "compute",
+                "label": "计算时间",
+                "min": 2,
+                "max": 20,
+                "step": 0.5,
+                "value": 10,
+                "unit": "ms"
+              },
+              {
+                "key": "comm",
+                "label": "通信时间",
+                "min": 0,
+                "max": 20,
+                "step": 0.5,
+                "value": 6,
+                "unit": "ms"
+              },
+              {
+                "key": "start",
+                "label": "通信在计算进度中的起点",
+                "min": 0,
+                "max": 100,
+                "step": 5,
+                "value": 60,
+                "unit": "%"
+              },
+              {
+                "key": "idle",
+                "label": "前置空闲时间",
+                "min": 0,
+                "max": 10,
+                "step": 0.5,
+                "value": 2,
+                "unit": "ms"
+              }
+            ],
+            "code": "const start = p.compute * p.start / 100;\nconst overlap = Math.max(0, Math.min(p.comm, p.compute - start));\nconst tail = p.comm - overlap;\nconst total = p.idle + p.compute + tail;\nreturn {\n  metrics:[[\"Step 时间\", fmt(total) + \" ms\"], [\"被覆盖通信\", fmt(overlap) + \" ms\"],\n    [\"关键路径上的通信尾部\", fmt(tail) + \" ms\"]],\n  table:{headers:[\"活动\", \"开始 (ms)\", \"结束 (ms)\"], rows:[\n    [\"CPU / 数据等待\", 0, fmt(p.idle)], [\"GPU 计算\", fmt(p.idle), fmt(p.idle + p.compute)],\n    [\"通信流\", fmt(p.idle + start), fmt(p.idle + start + p.comm)]]},\n  bars:{title:\"互斥的关键路径组成\", unit:\"ms\", items:[[\"前置空闲\", p.idle], [\"计算侧区间\",p.compute], [\"通信尾部\",tail]]},\n  note:\"简化模型假定通信和计算重叠时互不抢占 SM、内存和链路资源。\"\n};",
+            "tasks": [
+              "默认通信共 6 ms，先算出有多少 ms 真正拖长 step。",
+              "将起点从 60% 提前到 20%，解释通信耗时总量未变时的吞吐收益。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "计算 10 ms，通信在第 6 ms 开始并持续 6 ms。无其他等待，step 至少多久？",
+              "options": [
+                "12 ms",
+                "16 ms",
+                "10 ms"
+              ],
+              "answer": 0,
+              "explanation": "计算结束于 10 ms，通信结束于 12 ms，取较晚的完成时刻。"
+            },
+            {
+              "question": "CPU profiler 显示 CUDA launch 只有 20 µs，如何测 GPU 计算时间？",
+              "options": [
+                "用 Python 函数返回时间直接当 GPU 时间",
+                "看 GPU 时间线或用同步边界内的 CUDA events",
+                "计算 GPU 数乘以 20 µs"
+              ],
+              "answer": 1,
+              "explanation": "CUDA 异步发射，CPU 侧 launch 的 duration 通常只描述提交过程。"
+            }
+          ],
+          "interview": [
+            [
+              "如何区分输入卡顿与 kernel launch 开销？",
+              "对齐 GPU 空洞、CPU DataLoader 队列及 CUDA API 事件，固定输入做 GPU resident 的基准。若移除输入路径后仍有空洞，再看 CPU 调度与依赖。"
+            ],
+            [
+              "出现跨 rank 的通信长尾怎么办？",
+              "将同一 collective 的 CPU/GPU 范围按 step 和 rank 对齐。检查 rank 到达时间、拓扑、网卡错误和 collectives 计数顺序。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA Nsight Systems User Guide",
+              "https://docs.nvidia.com/nsight-systems/UserGuide/index.html"
+            ],
+            [
+              "NVIDIA Nsight Compute Profiling Guide",
+              "https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html"
+            ]
+          ],
+          "related": [
+            "ddp-gradient-buckets",
+            "training-input-pipeline",
+            "diagnose-gpu-step"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distributed-training",
+      "title": "分布式训练",
+      "description": "按参数、序列、层和专家划分工作，跟踪每个 rank 的数据与通信。",
+      "lessons": [
+        {
+          "id": "ddp-gradient-buckets",
+          "title": "DDP 与梯度 Bucket",
+          "summary": "模拟反向传播中梯度就绪、bucket 发射与通信尾部。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "复制与归约",
+              "常规 DDP 中每个 rank 持有模型副本，读取不同数据。反向时 autograd hooks 把就绪梯度交给 reducer，每个 bucket 就绪后按约定顺序做梯度 all-reduce。"
+            ],
+            [
+              "通信和计算重叠",
+              "bucket 太大时，最先就绪的梯度要等组内其他项。bucket 太小时，启动次数增加。实际可以用 profiler 观察反向计算与 NCCL 流。"
+            ],
+            [
+              "梯度累积",
+              "在多次 microbatch 累积时，可在前几次用 no_sync，最后一次触发归约。对可变长度样本要保证按有效 token 归一化与跨 rank 聚合的口径一致。"
+            ]
+          ],
+          "formula": "ring all-reduce：t_bucket≈2(P−1)α + 2(P−1)Q/(P·B)；T_exposed=max(0, T_last_comm−T_bwd)",
+          "lab": {
+            "intro": "设反向共 40 ms，按梯度字节数匀速就绪。bucket 在同一通信流上串行执行。每轮 ring 启动延迟取 3 µs。",
+            "controls": [
+              {
+                "key": "gradient",
+                "label": "总梯度量",
+                "min": 32,
+                "max": 256,
+                "step": 8,
+                "value": 128,
+                "unit": "MB"
+              },
+              {
+                "key": "cap",
+                "label": "Bucket 上限",
+                "min": 2,
+                "max": 64,
+                "step": 2,
+                "value": 16,
+                "unit": "MB"
+              },
+              {
+                "key": "bw",
+                "label": "单 rank 链路带宽",
+                "min": 5,
+                "max": 100,
+                "step": 5,
+                "value": 25,
+                "unit": "GB/s"
+              },
+              {
+                "key": "ranks",
+                "label": "DP rank 数",
+                "value": "8",
+                "options": [
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ]
+                ]
+              }
+            ],
+            "code": "const ranks = Number(p.ranks);\nconst backward = 40;\nlet commEnd = 0, scheduled = 0, bucket = 0;\nconst rows = [];\nwhile (scheduled < p.gradient) {\n  const bytes = Math.min(p.cap, p.gradient - scheduled);\n  scheduled += bytes;\n  bucket += 1;\n  const ready = backward * scheduled / p.gradient;\n  const start = Math.max(ready, commEnd);\n  commEnd = start + 2 * (ranks - 1) * 0.003 + 2 * (ranks - 1) / ranks * bytes / p.bw;\n  if (bucket <= 6 || scheduled === p.gradient) {\n    rows.push([bucket, bytes, fmt(ready), fmt(start), fmt(commEnd)]);\n  }\n}\nreturn {\n  metrics:[[\"Bucket 个数\", bucket], [\"反向 + 通信\", fmt(Math.max(backward, commEnd)) + \" ms\"],\n    [\"反向结束后的尾部\", fmt(Math.max(0,commEnd - backward)) + \" ms\"]],\n  table:{headers:[\"Bucket\", \"大小 (MB)\", \"就绪 (ms)\", \"发射 (ms)\", \"完成 (ms)\"], rows},\n  note:\"表格列出前 6 个及最后一个 bucket。真实就绪顺序受模型结构、参数注册顺序与 autograd 图影响。\"\n};",
+            "tasks": [
+              "保持默认配置，将 bucket 从 16 改成 64 MB，比较通信尾部。",
+              "将链路带宽调低，观察各 bucket 是否在前一个结束前就已就绪。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "DDP 中每个 rank 完成自己的反向后，通常同步哪类数据？",
+              "options": [
+                "输入样本",
+                "梯度",
+                "每个 token 的注意力矩阵"
+              ],
+              "answer": 1,
+              "explanation": "DDP 在副本间归约参数梯度，让副本进行等价的更新。"
+            },
+            {
+              "question": "增大 bucket 后启动次数变少，哪种情况仍可能让 step 变慢？",
+              "options": [
+                "通信更晚开始，暴露更多尾部",
+                "网络带宽必然归零",
+                "参数副本被自动改成分片"
+              ],
+              "answer": 0,
+              "explanation": "bucket 等待梯度凑齐，较晚的通信无法被反向计算充分覆盖。"
+            }
+          ],
+          "interview": [
+            [
+              "两张卡分别有 100 与 200 有效 token，本地 loss 直接平均有什么问题？",
+              "等权平均 rank 均值会把两组 token 的权重各设为一半。应折算成全局有效 token 加权的 loss，连同 DDP 默认平均和累积步数一起推导。"
+            ],
+            [
+              "DDP 某个 rank 卡在梯度归约，先查什么？",
+              "比较各 rank 是否执行了相同顺序与形状的 collectives，确认分支、输入耗尽、worker 报错或某个 rank 的反向尚未完成。"
+            ]
+          ],
+          "sources": [
+            [
+              "PyTorch DistributedDataParallel 设计说明",
+              "https://docs.pytorch.org/docs/stable/notes/ddp.html"
+            ],
+            [
+              "PyTorch DistributedDataParallel API",
+              "https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html"
+            ],
+            [
+              "NCCL Collective Operations",
+              "https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html"
+            ]
+          ],
+          "related": [
+            "training-collectives",
+            "gpu-profile-timeline",
+            "training-input-pipeline"
+          ]
+        },
+        {
+          "id": "training-collectives",
+          "title": "NCCL Collective 与 Ring 估算",
+          "summary": "对照 AllReduce、ReduceScatter、AllGather 和 AllToAll 的列表布局与流量。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "通信语义",
+              "AllReduce 给每个 rank 同一个归约结果。ReduceScatter 把归约结果切给各 rank。AllGather 收集各 rank 的分片并复制完整张量。"
+            ],
+            [
+              "点对点交换",
+              "AllToAll 将每个输入缓冲区切片，分别交给不同目标 rank。专家并行 dispatcher 也可能使用动态分片大小或其他 dispatch 实现。"
+            ],
+            [
+              "Ring 与 Tree",
+              "朴素 ring AllReduce 分成 P−1 轮 ReduceScatter 与 P−1 轮 AllGather。实际 NCCL 可使用不同算法和协议。消息形状和拓扑决定实际延迟、带宽和竞争。"
+            ]
+          ],
+          "formula": "ring AllReduce 每 rank 发送 = 2(P−1)Q/P，轮数 = 2(P−1)，t≈steps·α + bytes/B",
+          "lab": {
+            "intro": "以 Q 为完整张量或每 rank 的 AllToAll 输入总大小，分别估算每 rank 发送字节。不计接收与 self-copy。",
+            "controls": [
+              {
+                "key": "ranks",
+                "label": "通信组 rank 数",
+                "value": "8",
+                "options": [
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ]
+                ]
+              },
+              {
+                "key": "message",
+                "label": "完整张量大小 Q",
+                "min": 0.25,
+                "max": 128,
+                "step": 0.25,
+                "value": 16,
+                "unit": "MB"
+              },
+              {
+                "key": "bw",
+                "label": "链路带宽 B",
+                "min": 5,
+                "max": 200,
+                "step": 5,
+                "value": 50,
+                "unit": "GB/s"
+              },
+              {
+                "key": "alpha",
+                "label": "每轮启动延迟 α",
+                "min": 1,
+                "max": 20,
+                "step": 1,
+                "value": 4,
+                "unit": "µs"
+              }
+            ],
+            "code": "const n = Number(p.ranks);\nconst one = p.message * (n - 1) / n;\nconst ringEstimate = (rounds, volume) => fmt(rounds * p.alpha / 1000 + volume / p.bw, 4);\nreturn {\n  metrics:[[\"Ring AllReduce 每 rank 发送\", fmt(2 * one) + \" MB\"], [\"Ring AllReduce 估算\", ringEstimate(2 * (n - 1), 2 * one) + \" ms\"]],\n  table:{headers:[\"操作\", \"每 rank 发送 (MB)\", \"单 rank 输出大小 (MB)\", \"Ring 估算 (ms)\"], rows:[\n    [\"ReduceScatter\", fmt(one), fmt(p.message / n), ringEstimate(n - 1, one)],\n    [\"AllGather\", fmt(one), fmt(p.message), ringEstimate(n - 1, one)],\n    [\"AllReduce\", fmt(2 * one), fmt(p.message), ringEstimate(2 * (n - 1), 2 * one)],\n    [\"均匀 AllToAll\", fmt(one), fmt(p.message), \"随执行算法而变\"]]},\n  note:\"AllGather 从 Q/P 大小的本地分片开始。表中环模型瓶颈为单方向每 rank 的发送带宽。\"\n};",
+            "tasks": [
+              "固定 Q，把 P 从 8 调到 16，比较发送量变化和轮数变化。",
+              "把 Q 降到 0.25 MB，分别调 α 和带宽，判断哪一项更敏感。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "用两种操作组合成 AllReduce，顺序是什么？",
+              "options": [
+                "AllGather 后 Broadcast",
+                "AllToAll 后 ReduceScatter",
+                "ReduceScatter 后 AllGather"
+              ],
+              "answer": 2,
+              "explanation": "先归约并分片，再把各分片拼回完整结果。"
+            },
+            {
+              "question": "MoE 交换中每个 rank 要向不同目标发不同 token 分片。哪种通信语义相符？",
+              "options": [
+                "AllToAll",
+                "Broadcast",
+                "AllReduce"
+              ],
+              "answer": 0,
+              "explanation": "每个目标接收每个发送 rank 为它准备的分片。"
+            }
+          ],
+          "interview": [
+            [
+              "8 卡 1 GB AllReduce，为什么算法带宽和总线带宽口径不同？",
+              "算法带宽是输入张量字节除以时间。nccl-tests 的 AllReduce 总线带宽由算法带宽乘 2(P−1)/P 得出，用数据搬运因子便于比较同类通信。"
+            ],
+            [
+              "小消息的 ring 估算主要受什么影响？",
+              "Q/B 变小时，随 P 线性增长的轮数和启动延迟更显著。可通过 nccl-tests 做消息大小和拓扑的实测曲线。"
+            ]
+          ],
+          "sources": [
+            [
+              "NCCL Collective Operations",
+              "https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html"
+            ],
+            [
+              "NCCL Tests 性能口径",
+              "https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md"
+            ]
+          ],
+          "related": [
+            "ddp-gradient-buckets",
+            "training-rank-topology",
+            "expert-parallel-routing"
+          ]
+        },
+        {
+          "id": "tensor-parallel-linear",
+          "title": "Tensor Parallel：列切与行切",
+          "summary": "手算两层 MLP 的局部乘积和跨 rank 合并。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "列并行",
+              "按 W₁ 的输出维度切片，X 在各 rank 可用，每个 rank 计算 Uᵢ=XW₁ᵢ 上的一部分输出通道。激活函数为逐元素时可直接在本地计算。"
+            ],
+            [
+              "行并行",
+              "按 W₂ 的输入维度切片，对应同一批局部中间通道。每个 rank 计算 Yᵢ=φ(Uᵢ)W₂ᵢ，再对同形状的部分和做归约得到 Y。"
+            ],
+            [
+              "前反向通信",
+              "无序列并行的经典布局中，列切首层的输入梯度需合并，行切末层的前向输出需合并。以 AllReduce 为例，通信量受 token 数和 hidden size 影响。"
+            ]
+          ],
+          "formula": "W₁=[W₁₀|W₁₁|…]，W₂=[W₂₀;W₂₁;…]，Y=Σᵢφ(XW₁ᵢ)W₂ᵢ",
+          "lab": {
+            "intro": "用固定 3×4 与 4×2 权重构成 ReLU MLP。调整输入或 TP 数量，观察每个 rank 只算局部通道。",
+            "controls": [
+              {
+                "key": "x0",
+                "label": "X 的第 1 项",
+                "min": -4,
+                "max": 4,
+                "step": 1,
+                "value": 1
+              },
+              {
+                "key": "x1",
+                "label": "X 的第 2 项",
+                "min": -4,
+                "max": 4,
+                "step": 1,
+                "value": 2
+              },
+              {
+                "key": "x2",
+                "label": "X 的第 3 项",
+                "min": -4,
+                "max": 4,
+                "step": 1,
+                "value": -1
+              },
+              {
+                "key": "ranks",
+                "label": "TP rank 数",
+                "value": "2",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ]
+                ]
+              }
+            ],
+            "code": "const input = [p.x0, p.x1, p.x2];\nconst w1 = [[2,1,0,-1],[0,-2,1,1],[1,0,-1,2]];\nconst w2 = [[1,-1],[2,1],[-1,2],[2,0]];\nconst hidden = w2.map((_, j) => Math.max(0, input.reduce((sum,x,i) => sum + x * w1[i][j],0)));\nconst ranks = Number(p.ranks);\nconst width = hidden.length / ranks;\nconst result = [0,0];\nconst rows = Array.from({length:ranks}, (_, rank) => {\n  const start = rank * width;\n  const part = hidden.slice(start, start + width);\n  const output = [0,0];\n  part.forEach((x,j) => {\n    output[0] += x * w2[start+j][0];\n    output[1] += x * w2[start+j][1];\n  });\n  result[0] += output[0];\n  result[1] += output[1];\n  return [rank, (start+1) + \"–\" + (start+width), \"[\" + part.join(\", \") + \"]\", \"[\" + output.join(\", \") + \"]\"];\n});\nreturn {\n  metrics:[[\"每 rank 中间通道\", width], [\"每 rank 本地权重参数\", width * 5],\n    [\"归约结果\", \"[\" + result.join(\", \") + \"]\"]],\n  table:{headers:[\"Rank\", \"中间通道\", \"本地 ReLU 输出\", \"本地部分和\"], rows},\n  note:\"W₁ 使用输入×输出布局，列切对应输出维度。这里前向最终归约以 SUM 表示。\"\n};",
+            "tasks": [
+              "固定输入，切换 TP=1、2、4，核对归约结果与每 rank 参数数。",
+              "把 X 一项调成负数，观察归约前哪些局部通道因 ReLU 成为 0。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "列切 W₁、行切 W₂ 的两层 MLP，中间接 ReLU。前向需要合并什么？",
+              "options": [
+                "先 AllGather 中间通道再做 ReLU",
+                "对 W₂ 局部乘积做求和归约",
+                "对 W₁ 的全部权重做求和"
+              ],
+              "answer": 1,
+              "explanation": "ReLU 在局部通道独立，W₂ 两个相同输出维度的部分和需要合并。"
+            },
+            {
+              "question": "如果在列切的局部输出上加入跨全部 hidden 的归一化，可能发生什么？",
+              "options": [
+                "需要额外统计量通信",
+                "DP 数自动变大",
+                "只能将 ReLU 删去"
+              ],
+              "answer": 0,
+              "explanation": "每个 rank 只看到部分通道，跨 hidden 统计需要交换部分和等信息。"
+            }
+          ],
+          "interview": [
+            [
+              "TP 为什么通常优先放在节点内高速互联？",
+              "TP 的 collectives 出现在多个层、多个 microbatch 的关键路径。较高延迟或较低带宽会重复放大，需要先验证 TP 组的本地性与实际链路。"
+            ],
+            [
+              "TP 加倍为什么不一定让单卡执行时间减半？",
+              "GEMM 分片变小，Tensor Core 利用率可能下降。激活归约仍需搬运，消息延迟、尾部分片和跨节点放置都影响实际收益。"
+            ]
+          ],
+          "sources": [
+            [
+              "Megatron-LM 的张量并行原论文",
+              "https://arxiv.org/abs/1909.08053"
+            ],
+            [
+              "Megatron-LM 的并行组合与 1F1B 调度",
+              "https://arxiv.org/abs/2104.04473"
+            ]
+          ],
+          "related": [
+            "sequence-parallel-activations",
+            "training-rank-topology"
+          ]
+        },
+        {
+          "id": "pipeline-parallel-schedule",
+          "title": "Pipeline Parallel 与 1F1B",
+          "summary": "运行 GPipe 或 1F1B 教学调度，比较气泡与待反向激活数。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "层分片",
+              "pipeline stage 各自持有连续或交错的层。前向把激活交给下游，反向把输入梯度交给上游。一批数据切成多个 microbatch 填充流水。"
+            ],
+            [
+              "GPipe",
+              "全前向完成后再全反向，更新使用整个 batch 的梯度。未启用重计算时，最早 stage 需要保留多个 microbatch 的前向状态。"
+            ],
+            [
+              "同步 1F1B",
+              "每个 stage 经过 warm-up 后交替做一次前向、一次反向，最后 flush outstanding 反向。同一次更新内微批使用同一权重版本，待反向激活数可下降。"
+            ]
+          ],
+          "formula": "均衡 stage 与等长 F/B 的理想气泡率 = (P−1)/(M+P−1)，其中 P 为 stage 数，M 为 microbatch 数",
+          "lab": {
+            "intro": "每次 F/B 恰占一个时隙，通信和 optimizer 耗时取零。一个 stage 的结果在下一时隙对依赖可见。GPipe 反向按 microbatch 降序。",
+            "controls": [
+              {
+                "key": "stages",
+                "label": "Pipeline stage 数",
+                "min": 2,
+                "max": 6,
+                "step": 1,
+                "value": 4
+              },
+              {
+                "key": "micro",
+                "label": "Microbatch 数",
+                "min": 1,
+                "max": 12,
+                "step": 1,
+                "value": 6
+              },
+              {
+                "key": "schedule",
+                "label": "调度方式",
+                "value": "1f1b",
+                "options": [
+                  [
+                    "1f1b",
+                    "同步 1F1B"
+                  ],
+                  [
+                    "gpipe",
+                    "GPipe"
+                  ]
+                ]
+              }
+            ],
+            "code": "const stages = p.stages, micro = p.micro;\nconst queues = Array.from({length:stages}, (_, stage) => {\n  const forward = Array.from({length:micro}, (_, i) => [\"F\", i]);\n  const backward = Array.from({length:micro}, (_, i) => [\"B\", i]);\n  if (p.schedule === \"gpipe\") return [...forward, ...backward.reverse()];\n  const warm = Math.min(micro, stages-stage-1);\n  const order = forward.slice(0,warm);\n  for (let i=0; i<micro-warm; i++) order.push(forward[i+warm], backward[i]);\n  return [...order, ...backward.slice(micro-warm)];\n});\nconst done = Array.from({length:stages}, () => new Set());\nconst pending = Array(stages).fill(0);\nconst peaks = Array(stages).fill(0);\nconst timeline = [];\nwhile (queues.some(queue => queue.length > 0)) {\n  const jobs = queues.map((queue, stage) => {\n    if (!queue.length) return null;\n    const [dir,id] = queue[0];\n    if (dir === \"F\" && stage > 0 && !done[stage-1].has(\"F\"+id)) return null;\n    if (dir === \"B\" && stage < stages-1 && !done[stage+1].has(\"B\"+id)) return null;\n    return [dir,id];\n  });\n  timeline.push(jobs.map(job => job ? job[0] + (job[1] + 1) : \"—\"));\n  jobs.forEach((job, stage) => {\n    if (!job) return;\n    const [dir,id] = queues[stage].shift();\n    done[stage].add(dir+id);\n    pending[stage] += dir === \"F\" ? 1 : -1;\n    peaks[stage] = Math.max(peaks[stage], pending[stage]);\n  });\n}\nreturn {\n  metrics:[[\"完成时隙\", timeline.length], [\"空闲比例\", fmt(100 * (1 - 2*micro / timeline.length), 1) + \"%\"],\n    [\"各 stage 未反向激活峰值\", peaks.join(\" / \")]],\n  table:{headers:[\"时隙\", ...queues.map((_,i) => \"Stage \" + (i+1))],\n    rows:timeline.slice(0, 18).map((row,i) => [i+1,...row])},\n  note: timeline.length > 18 ? \"表格显示前 18 个时隙，指标使用完整时间线。F 为前向，B 为反向。\" : \"F 为前向，B 为反向。编号表示 microbatch。\"\n};",
+            "tasks": [
+              "固定默认 stage 和 microbatch，在两种调度之间切换，比较峰值激活数。",
+              "将 microbatch 降到 1，查看什么时候只有一个 stage 在工作。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "均衡的四个 stage、四个 microbatch，理想气泡占总时隙比例约多少？",
+              "options": [
+                "25%",
+                "43%",
+                "75%"
+              ],
+              "answer": 1,
+              "explanation": "(4−1)/(4+4−1)=3/7≈43%。"
+            },
+            {
+              "question": "同一模型切分下，同步 1F1B 相较 GPipe 的直接收益通常是什么？",
+              "options": [
+                "减少等待反向的激活数量",
+                "各 stage 不再通信",
+                "参数总量减少一半"
+              ],
+              "answer": 0,
+              "explanation": "已经完成的前向更早进入反向，其保存的状态可更早释放。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么多加 microbatch 有时无法再提速？",
+              "在全局 batch 固定时，每次 microbatch 的样本数可能变小，GEMM 效率下降，P2P 与启动次数增加。也要满足全局 batch 和训练语义。"
+            ],
+            [
+              "Layer 数每 stage 都相同，为什么还是不平衡？",
+              "Embedding、LM head、输入输出传输和 MoE 路由可让各 stage FLOPs 与显存明显不同。按耗时、显存和链路测量结果再切分。"
+            ]
+          ],
+          "sources": [
+            [
+              "GPipe 原论文",
+              "https://arxiv.org/abs/1811.06965"
+            ],
+            [
+              "Megatron-LM 的并行组合与 1F1B 调度",
+              "https://arxiv.org/abs/2104.04473"
+            ]
+          ],
+          "related": [
+            "training-rank-topology",
+            "activation-recompute"
+          ]
+        },
+        {
+          "id": "fsdp-zero-sharding",
+          "title": "ZeRO 与 FSDP：模型状态分片",
+          "summary": "核算不同 sharding 阶段的常驻状态，并观察参数聚合峰值。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "分片范围",
+              "ZeRO-1 分片优化器状态，ZeRO-2 增加梯度分片，ZeRO-3 再分片参数。FSDP FULL_SHARD 或 FSDP2 fully_shard 的常见路径也会分片参数、梯度与优化器状态。"
+            ],
+            [
+              "参数展开",
+              "FSDP 在 module 计算前 all-gather 参数，可根据 reshard 策略在前向后重分片，反向前再聚合。反向用 reduce-scatter 归约并分发梯度。"
+            ],
+            [
+              "峰值影响",
+              "常驻模型状态下降后，仍需预算参数聚合、通信预取、激活、梯度、allocator 与工作区。wrap 粒度决定聚合消息数与每次峰值。"
+            ]
+          ],
+          "formula": "按 C=2 B 参数、G=2 B 梯度、O=12 B 优化器状态，单卡 ZeRO-3 静态状态约 N(C+G+O)/P",
+          "lab": {
+            "intro": "假定 BF16 参数和梯度，另有 FP32 master 参数和两个 FP32 Adam 矩。对每一步更新的主状态字节记账，添加一个 ZeRO-3 聚合单元的额外参数。",
+            "controls": [
+              {
+                "key": "params",
+                "label": "模型参数量",
+                "min": 1,
+                "max": 120,
+                "step": 1,
+                "value": 14,
+                "unit": "十亿"
+              },
+              {
+                "key": "ranks",
+                "label": "Sharding rank 数",
+                "value": "8",
+                "options": [
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ]
+                ]
+              },
+              {
+                "key": "wrap",
+                "label": "最大聚合单元占模型的比例",
+                "min": 1,
+                "max": 100,
+                "step": 1,
+                "value": 5,
+                "unit": "%"
+              }
+            ],
+            "code": "const n = p.params, d = Number(p.ranks);\nconst atStage = [\n  [\"DDP\", 2*n, 2*n, 12*n],\n  [\"ZeRO-1\", 2*n, 2*n, 12*n/d],\n  [\"ZeRO-2\", 2*n, 2*n/d, 12*n/d],\n  [\"ZeRO-3 / Full Shard\", 2*n/d, 2*n/d, 12*n/d]\n];\nconst shardState = 16*n/d;\nconst extra = 2*n*p.wrap/100 * (1 - 1/d);\nreturn {\n  metrics:[[\"全分片静态字节\", fmt(shardState) + \" GB / rank\"],\n    [\"一个聚合单元额外字节\", fmt(extra) + \" GB / rank\"],\n    [\"静态 + 单组额外\", fmt(shardState + extra) + \" GB / rank\"]],\n  table:{headers:[\"模式\", \"参数 (GB)\", \"梯度 (GB)\", \"优化器侧 (GB)\", \"静态合计 (GB)\"],\n    rows:atStage.map(([name,a,b,c]) => [name,fmt(a),fmt(b),fmt(c),fmt(a+b+c)])},\n  note:\"静态 + 单组额外假设全参数聚合缓冲可复用本地 shard 的字节。实际独立缓冲、prefetch 与其他阶段可能让峰值更高。\"\n};",
+            "tasks": [
+              "默认 14B、8 rank，手算 ZeRO-2 与 ZeRO-3 的静态差额。",
+              "把聚合单元从 5% 增至 50%，找出静态分片公式漏掉的显存。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "ZeRO-2 在 ZeRO-1 的基础上，额外分片哪个对象？",
+              "options": [
+                "梯度",
+                "输入 token",
+                "整层的前向计算"
+              ],
+              "answer": 0,
+              "explanation": "ZeRO-2 分片优化器状态与梯度，参数仍复制。"
+            },
+            {
+              "question": "静态估算只有 28 GB，每卡 40 GB 仍 OOM，先查哪组量？",
+              "options": [
+                "只有 GPU 核心温度",
+                "all-gather 峰值、激活和工作区",
+                "源数据总下载次数"
+              ],
+              "answer": 1,
+              "explanation": "峰值是同一时间点的存活分配之和，包含静态状态外的对象。"
+            }
+          ],
+          "interview": [
+            [
+              "调小每个 FSDP 单元通常改变什么？",
+              "降低一次参数展开峰值，并允许更细粒度预取。消息数量会上升，单个消息更小，可能削弱带宽并增加调度负担。"
+            ],
+            [
+              "什么时候在节点内分片、跨节点复制？",
+              "节点内链路较快，模型能在单节点组内分片装下时，可考虑混合分片。测量节点内参数聚合和跨副本梯度同步对关键路径的影响。"
+            ]
+          ],
+          "sources": [
+            [
+              "ZeRO 原论文",
+              "https://arxiv.org/abs/1910.02054"
+            ],
+            [
+              "PyTorch FSDP2 fully_shard",
+              "https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html"
+            ]
+          ],
+          "related": [
+            "training-memory-budget",
+            "training-rank-topology",
+            "training-checkpoint-restart"
+          ]
+        },
+        {
+          "id": "sequence-parallel-activations",
+          "title": "Sequence Parallel 与激活布局",
+          "summary": "跟踪 TP 区域前后的 token 分片，量化复制激活与通信量。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "Megatron SP 的范围",
+              "在 TP 组内给 LayerNorm、Dropout 等原本复制、可按 token 独立计算的区域做序列维分片。每个 rank 对本地 token 保留完整 hidden。"
+            ],
+            [
+              "布局往返",
+              "进入需要完整序列的 TP 区域前做 AllGather。TP 区域产出的部分和通过 ReduceScatter 同时求和并恢复序列分片。"
+            ],
+            [
+              "对比 CP",
+              "SP 的节省来自 TP 组内部分区域的冗余激活。CP 则让各 rank 一开始就处理一段全局序列，并让 attention 的局部 Q 访问必要的远端 K/V。"
+            ]
+          ],
+          "formula": "A = token × hidden × dtype，序列分片每 rank 保留 A/P，AG+RS 每 rank 发送 2(P−1)A/P",
+          "lab": {
+            "intro": "比较一个原本复制的 BF16 激活和一次布局回路。假定 token 可均分，使用每 rank ring 发送字节口径。",
+            "controls": [
+              {
+                "key": "tokens",
+                "label": "序列 token 数",
+                "min": 1024,
+                "max": 32768,
+                "step": 1024,
+                "value": 8192
+              },
+              {
+                "key": "hidden",
+                "label": "Hidden size",
+                "min": 1024,
+                "max": 12288,
+                "step": 1024,
+                "value": 4096
+              },
+              {
+                "key": "tp",
+                "label": "TP rank 数",
+                "value": "8",
+                "options": [
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "16",
+                    "16"
+                  ]
+                ]
+              }
+            ],
+            "code": "const group = Number(p.tp);\nconst bytes = p.tokens * p.hidden * 2;\nconst oneWay = bytes * (group - 1) / group;\nconst mib = n => fmt(n / 2 ** 20, 1);\nreturn {\n  metrics:[[\"每份本地 token 数\", p.tokens / group], [\"每 rank 激活节省\", mib(bytes - bytes/group) + \" MiB\"],\n    [\"一轮布局切换发送量\", mib(2*oneWay) + \" MiB / rank\"]],\n  table:{headers:[\"阶段 / 布局\", \"每 rank 形状\", \"激活 (MiB)\", \"本次发送 (MiB / rank)\"], rows:[\n    [\"传统 TP 中的复制区\", p.tokens+\"×\"+p.hidden, mib(bytes), \"—\"],\n    [\"SP 的本地区域\", (p.tokens/group)+\"×\"+p.hidden, mib(bytes/group), \"—\"],\n    [\"SP 进入 TP，AllGather 后\", p.tokens+\"×\"+p.hidden, mib(bytes), mib(oneWay)],\n    [\"TP 返回 SP，ReduceScatter 后\", (p.tokens/group)+\"×\"+p.hidden, mib(bytes/group), mib(oneWay)]]},\n  note:\"表中不含 TP 区域内部的其他张量。经典 ring 下，此处一对 AG+RS 的发送字节等于对应的一次 AllReduce。\"\n};",
+            "tasks": [
+              "用默认配置计算复制区和 SP 区的形状差异。",
+              "把 TP 从 2 增到 16，观察激活节省与 ring 发送量是否按相同比例变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "SP 中 TP 组外的本地 LayerNorm 通常保留哪一维的完整范围？",
+              "options": [
+                "所有 token",
+                "hidden",
+                "所有模型层"
+              ],
+              "answer": 1,
+              "explanation": "LayerNorm 的归一化统计依赖单个 token 的整个 hidden 维。"
+            },
+            {
+              "question": "TP 区域的各 rank 持有同形的输出部分和。用什么操作合并时顺便切回序列分片？",
+              "options": [
+                "ReduceScatter",
+                "AllGather",
+                "Broadcast"
+              ],
+              "answer": 0,
+              "explanation": "ReduceScatter 先对同位置求和，再分发结果切片。"
+            }
+          ],
+          "interview": [
+            [
+              "开启 SP 后通信量一定变多吗？",
+              "在经典 TP 的 ring 口径下，一次 all-reduce 可拆为等字节的 reduce-scatter 和 all-gather。具体时间受消息粒度、依赖、融合与重叠影响。"
+            ],
+            [
+              "为什么 TP 组内只切少数区域也有收益？",
+              "这些原本复制的激活可能跨多个层为反向常驻。逐层省下的字节积累后可以释放大量峰值预算。"
+            ]
+          ],
+          "sources": [
+            [
+              "Megatron 的序列并行与选择性重计算",
+              "https://arxiv.org/abs/2205.05198"
+            ],
+            [
+              "Megatron-LM 的张量并行原论文",
+              "https://arxiv.org/abs/1909.08053"
+            ]
+          ],
+          "related": [
+            "tensor-parallel-linear",
+            "context-parallel-ring"
+          ]
+        },
+        {
+          "id": "context-parallel-ring",
+          "title": "Context Parallel 与 Ring Attention",
+          "summary": "量化长序列分摊计算与环形 KV 交换的成本。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "序列在 CP 组分片",
+              "每个 rank 常驻一段 token 的层内激活，MLP 等逐 token 操作可本地执行。Attention 仍须看见 mask 允许的 K/V。"
+            ],
+            [
+              "流式 K/V",
+              "一种 ring 实现让 Q 留在本卡，KV 分片在相邻节点间转发，用在线 softmax 合并各局部 attention 结果。可在计算当前块时预取下一块。"
+            ],
+            [
+              "性能边界",
+              "CP 降低单 rank 激活与计算压力。全长 dense attention 的总 score 运算仍按 S² 增长。因果 mask 可能导致连续分块负载不均，实际实现要同时设计数据布局和通信。"
+            ]
+          ],
+          "formula": "未掩码前向 ≈4S²Hq/P FLOPs/rank，单个 K/V 块 = 2(S/P)Hkv·2 B，ring 每 rank 发送 (P−1) 个块",
+          "lab": {
+            "intro": "假定全连接 attention、BF16 K/V、Q hidden 4096。滑动序列长度并切换 CP 组与 KV 头宽，估算单向链路成本。",
+            "controls": [
+              {
+                "key": "tokens",
+                "label": "全局序列长度",
+                "min": 4096,
+                "max": 65536,
+                "step": 4096,
+                "value": 32768,
+                "unit": "token"
+              },
+              {
+                "key": "ranks",
+                "label": "CP rank 数",
+                "value": "4",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "16",
+                    "16"
+                  ]
+                ]
+              },
+              {
+                "key": "kv",
+                "label": "KV 总宽 Hkv",
+                "value": "1024",
+                "options": [
+                  [
+                    "4096",
+                    "4096（MHA）"
+                  ],
+                  [
+                    "1024",
+                    "1024（4:1 GQA）"
+                  ],
+                  [
+                    "512",
+                    "512（8:1 GQA）"
+                  ]
+                ]
+              },
+              {
+                "key": "bw",
+                "label": "点对点有效带宽",
+                "min": 10,
+                "max": 200,
+                "step": 10,
+                "value": 50,
+                "unit": "GB/s"
+              }
+            ],
+            "code": "const ranks = Number(p.ranks);\nconst s = p.tokens, local = s/ranks;\nconst kv = 4 * local * Number(p.kv);\nconst sent = kv * (ranks - 1);\nconst attn = 4 * local * s * 4096;\nconst computeMs = attn / 300e9;\nconst commMs = sent / (p.bw * 1e6);\nreturn {\n  metrics:[[\"本地 query token 数\", local], [\"每 rank 发送 KV\", fmt(sent / 2**20, 1) + \" MiB\"],\n    [\"前向 attention 计算\", fmt(attn / 1e12) + \" TFLOPs / rank\"]],\n  table:{headers:[\"执行项\", \"每 rank 数量\", \"理想耗时 (ms)\"], rows:[\n    [\"Q×KV 全部块（300 TFLOP/s）\", local+\"×\"+s+\" query-key 对\", fmt(computeMs)],\n    [\"逐轮转发远端块\", (ranks-1)+\" 轮 × \"+fmt(kv/2**20,1)+\" MiB\", fmt(commMs)],\n    [\"完全重叠的下界\", \"max(计算, 通信)\", fmt(Math.max(computeMs,commMs))]]},\n  note:\"省略启动、同步、预热尾部与反向。通信与计算可能因链路、SM 和 HBM 竞争而只能部分重叠。\"\n};",
+            "tasks": [
+              "默认 S 不变，将 CP 从 2 调到 8，同时观察每 rank 的算量和 KV 流量。",
+              "在同一 CP 下从 MHA 改到 GQA，说明哪个耗时模型随 Hkv 下降。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "同一序列长度，CP 组大小翻倍，单 GPU 在理想均衡时的 query 行数怎样变？",
+              "options": [
+                "减半",
+                "加倍",
+                "不变"
+              ],
+              "answer": 0,
+              "explanation": "每个 rank 分到 S/P 行，每行依然需要访问全局有效 key。"
+            },
+            {
+              "question": "同 Q 头数、同序列长度，从 MHA 改成 4:1 GQA，为什么 KV 传输会变少？",
+              "options": [
+                "每个 query 跳过四分之三 key 位置",
+                "多个 Q 头共享同一组 K/V 头",
+                "减少了模型层数"
+              ],
+              "answer": 1,
+              "explanation": "GQA 按头共享 KV，减少 KV 总宽，Q 仍与所需位置计算注意力。"
+            }
+          ],
+          "interview": [
+            [
+              "怎样用因果 mask 实现均衡？",
+              "越靠后的 query 通常有越多历史 key。可以把早段和迟段搭配分给同一 rank，并在交换与 kernel 中保持正确位置、边界和掩码。"
+            ],
+            [
+              "为何不能只测 forward ring？",
+              "反向还需要恢复或重算前向状态、传递 KV 梯度并归约贡献。训练吞吐需用完整的反向、网络重叠与 activation 内存衡量。"
+            ]
+          ],
+          "sources": [
+            [
+              "Ring Attention 原论文",
+              "https://arxiv.org/abs/2310.01889"
+            ],
+            [
+              "Megatron Core Context Parallel",
+              "https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/features/context_parallel.html"
+            ]
+          ],
+          "related": [
+            "sequence-parallel-activations",
+            "training-flashattention-io",
+            "training-rank-topology"
+          ]
+        },
+        {
+          "id": "expert-parallel-routing",
+          "title": "Expert Parallel 与 AllToAll",
+          "summary": "用专家热点、Top-k 和容量因子模拟 MoE dispatch 的尾部。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "Dispatch 与 combine",
+              "Router 为每个 token 选择一个或多个专家。专家并行把专家权重分到不同 rank。dispatcher 按路由重排并交换 token，随后将专家结果发回原 rank 并按权重合并。"
+            ],
+            [
+              "负载倾斜",
+              "最热专家决定该步尾部，平均计算量可能掩盖部分设备过载。路由约束、辅助损失、容量规则或 dropless kernel 会给出不同吞吐和精度取舍。"
+            ],
+            [
+              "典型网络成本",
+              "每个跨 rank 分配至少发送一份输入和一份输出 hidden，反向还会交换梯度。路由还会改变每个目的 rank 的消息大小、平衡与 NIC 压力。"
+            ]
+          ],
+          "formula": "每步分配数 = S·k，cap = ⌈CF·S·k/E⌉，单向 remote activation ≈ accepted_remote·hidden·dtype",
+          "lab": {
+            "intro": "固定 8 rank×1 专家与 BF16 hidden=4096。对原始分配令专家 0 被指定比例的 token 选中，其余分配尽量均摊。按每专家容量上限截断。",
+            "controls": [
+              {
+                "key": "tokens",
+                "label": "本组总 token",
+                "min": 128,
+                "max": 4096,
+                "step": 128,
+                "value": 1024
+              },
+              {
+                "key": "top",
+                "label": "每 token 专家数",
+                "value": "2",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ]
+                ]
+              },
+              {
+                "key": "hot",
+                "label": "选择专家 0 的 token",
+                "min": 12.5,
+                "max": 100,
+                "step": 2.5,
+                "value": 60,
+                "unit": "%"
+              },
+              {
+                "key": "factor",
+                "label": "容量因子",
+                "min": 0.75,
+                "max": 3,
+                "step": 0.05,
+                "value": 1.25
+              }
+            ],
+            "code": "const experts = 8, k = Number(p.top);\nconst total = p.tokens * k;\nconst hot = Math.round(p.tokens * p.hot / 100);\nconst normal = Math.floor((total - hot) / (experts - 1));\nconst remainder = total - hot - normal * (experts - 1);\nconst loads = [hot, ...Array.from({length:experts-1},(_,i) => normal + (i < remainder ? 1 : 0))];\nconst cap = Math.ceil(p.factor * total / experts);\nconst rows = loads.map((load,i) => {\n  const run = Math.min(cap,load);\n  return [i,load,run,load - run];\n});\nconst accepted = rows.reduce((sum,row) => sum + row[2],0);\nconst maxLoad = Math.max(...loads);\nconst mb = 2 * accepted * (1 - 1/experts) * 4096 * 2 / 1e6;\nreturn {\n  metrics:[[\"专家容量\", cap], [\"峰值 / 平均（截断前）\", fmt(maxLoad / (total/experts)) + \"×\"],\n    [\"丢弃分配比例\", fmt(100 * (1 - accepted/total),1) + \"%\"], [\"前向跨 rank 双向总流量估算\", fmt(mb) + \" MB\"]],\n  table:{headers:[\"专家 / 目标 Rank\", \"原始分配\", \"保留分配\", \"丢弃分配\"], rows},\n  note:\"汇总的是专家分配数量，单个 token 可有多个分配。流量假设保留分配在来源 rank 上均匀，忽略 metadata、padding 与反向。\"\n};",
+            "tasks": [
+              "将 Top-k 从 2 降到 1，查看专家 0 的负载与丢弃比例。",
+              "提高容量因子直到热点丢弃归零，观察通信与最热专家的代价。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "每步总分配量固定，最热专家超出容量时，单纯看整组平均能发现什么？",
+              "options": [
+                "能确定所有专家都不丢弃",
+                "能直接算出所有专家的局部数据",
+                "可能掩盖热点过载"
+              ],
+              "answer": 2,
+              "explanation": "丢弃与尾部由各专家分布决定。"
+            },
+            {
+              "question": "各 rank 要按目标专家交换不同分片，最直接的 collective 语义是什么？",
+              "options": [
+                "AllToAll",
+                "AllReduce",
+                "Broadcast"
+              ],
+              "answer": 0,
+              "explanation": "dispatch 需要按目标交换不同的数据，combine 再把结果发回来源。"
+            }
+          ],
+          "interview": [
+            [
+              "两个方案算力利用率一样，为什么 EP 吞吐差距仍大？",
+              "比较专家分配分布、跨节点流量、最忙链路、dispatch 重排及未隐藏的 AllToAll。用分 rank 时间线确认最长阶段。"
+            ],
+            [
+              "Dropless MoE 如何处理热点？",
+              "系统可保留所有分配并用动态长度或分块稀疏计算处理。仍需控制最长专家队列和峰值显存，配合路由负载均衡。"
+            ]
+          ],
+          "sources": [
+            [
+              "GShard 原论文",
+              "https://arxiv.org/abs/2006.16668"
+            ],
+            [
+              "MegaBlocks 原论文",
+              "https://arxiv.org/abs/2211.15841"
+            ],
+            [
+              "Megatron Core MoE",
+              "https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/features/moe.html"
+            ]
+          ],
+          "related": [
+            "training-collectives",
+            "training-rank-topology",
+            "moe-routing"
+          ]
+        },
+        {
+          "id": "training-rank-topology",
+          "title": "并行网格、Rank 映射与互联",
+          "summary": "在 32 卡集群上重排 TP、PP、DP 坐标，统计跨节点通信组。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "互联层级",
+              "节点内通信可能走 NVLink/NVSwitch 或 PCIe。跨节点依赖 NIC、网络拓扑、GPU 到 NIC 的亲和关系和 RDMA/GPU Direct 路径。应按实际拓扑建立有效带宽模型。"
+            ],
+            [
+              "通信频次",
+              "TP 层内 collectives 很频繁，优先尝试高速域内组。PP 相邻 stage 多为点对点，DP 多为梯度归约。EP 的 AllToAll 对热点和多机链路负载敏感。"
+            ],
+            [
+              "映射验证",
+              "物理设备与逻辑 rank 的排列决定通信组跨越哪些链路。结合拓扑信息、nccl-tests、进程设备映射、CPU/NIC 绑定与全应用 profiler 判断。"
+            ]
+          ],
+          "formula": "简化不含 CP/EP 的拓扑：world_size = TP × PP × DP，node(rank)=⌊physical_rank / GPUs_per_node⌋",
+          "lab": {
+            "intro": "固定 4 节点、每节点 8 卡。一个轴最快变化表示该轴的组成员在物理 rank 顺序中更接近。观察不同布局下的跨节点通信组。",
+            "controls": [
+              {
+                "key": "tp",
+                "label": "TP 维度",
+                "value": "4",
+                "options": [
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ]
+                ]
+              },
+              {
+                "key": "pp",
+                "label": "PP 维度",
+                "value": "2",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ]
+                ]
+              },
+              {
+                "key": "layout",
+                "label": "物理 rank 排序",
+                "value": "tp",
+                "options": [
+                  [
+                    "tp",
+                    "TP 最快，PP 次之"
+                  ],
+                  [
+                    "dp",
+                    "DP 最快，PP 次之"
+                  ]
+                ]
+              }
+            ],
+            "code": "const tp = Number(p.tp), pp = Number(p.pp), dp = 32 / (tp * pp);\nconst mapped = (t,g,d) => p.layout === \"tp\" ? (d*pp+g)*tp+t : (t*pp+g)*dp+d;\nconst groupMap = [[],[],[]];\nfor (let g=0;g<pp;g++) for (let d=0;d<dp;d++) {\n  groupMap[0].push(Array.from({length:tp},(_,t)=>mapped(t,g,d)));\n}\nfor (let t=0;t<tp;t++) for (let d=0;d<dp;d++) {\n  groupMap[1].push(Array.from({length:pp},(_,g)=>mapped(t,g,d)));\n}\nfor (let t=0;t<tp;t++) for (let g=0;g<pp;g++) {\n  groupMap[2].push(Array.from({length:dp},(_,d)=>mapped(t,g,d)));\n}\nconst cross = members => new Set(members.map(rank => Math.floor(rank/8))).size > 1;\nconst rows = groupMap.map((groups,i) => [\n  [\"TP\",\"PP\",\"DP\"][i], groups.length, groups.filter(cross).length,\n  groups[0].map(rank=>\"r\"+rank+\"/n\"+Math.floor(rank/8)).join(\", \")\n]);\nconst ppCross = groupMap[1].reduce((sum,ranks) => sum + ranks.slice(1).filter((rank,i) =>\n  Math.floor(rank/8) !== Math.floor(ranks[i]/8)).length, 0);\nreturn {\n  metrics:[[\"TP × PP × DP\",tp+\" × \"+pp+\" × \"+dp], [\"跨节点 TP 组\", rows[0][2]], [\"跨节点 PP 相邻边\",ppCross]],\n  table:{headers:[\"轴\", \"组数\", \"跨节点组数\", \"第一个组的物理 rank / 节点\"], rows},\n  note:\"通信组数用于观察拓扑。一个跨节点组中，实际走哪些链路与传多少字节还取决于通信算法。\"\n};",
+            "tasks": [
+              "保持默认维度，切换两种物理布局，对比 TP 与 DP 的跨节点组数。",
+              "设置 TP=8，比较 PP=1 和 PP=4 时 PP 链路和 DP 组数量的变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "每节点 8 卡、TP=8，频繁的 TP collectives 通常优先怎样放置？",
+              "options": [
+                "每个 TP 组收敛在节点内高速互联域",
+                "每个 TP 组按节点平均分散",
+                "每个 rank 放不同云区"
+              ],
+              "answer": 0,
+              "explanation": "可避免多个层重复跨节点，将慢链路留给能够重叠或次数较少的通信。"
+            },
+            {
+              "question": "两个配置的 world size 和并行度相同，还要比什么才能解释性能差异？",
+              "options": [
+                "节点名字长度",
+                "实际 rank/GPU/NIC 拓扑与 collective 消息曲线",
+                "模型文件后缀"
+              ],
+              "answer": 1,
+              "explanation": "通信路径、并发竞争、组成员和消息量都受物理映射影响。"
+            }
+          ],
+          "interview": [
+            [
+              "跨两机速度掉到预期以下，如何证实是哪条链路？",
+              "分别测节点内与节点间 collectives 的延迟/带宽曲线，检查 GPU-NIC 拓扑、链路健康与 RDMA 实际路径，再比应用各 rank 的到达和完成时间。"
+            ],
+            [
+              "如果有 EP、CP 怎么表达 world size？",
+              "先从框架定义确认并行组和张量布局。EP 可能在已有数据并行维度内重分组，和 TP/CP 的网格也可能有不同约束，按真实组成员推导。"
+            ]
+          ],
+          "sources": [
+            [
+              "Megatron-LM 的并行组合与 1F1B 调度",
+              "https://arxiv.org/abs/2104.04473"
+            ],
+            [
+              "NCCL Tests 性能口径",
+              "https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md"
+            ],
+            [
+              "NVIDIA NCCL Troubleshooting",
+              "https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/troubleshooting.html"
+            ]
+          ],
+          "related": [
+            "training-collectives",
+            "tensor-parallel-linear",
+            "pipeline-parallel-schedule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "training-systems",
+      "title": "训练效率与可靠性",
+      "description": "做显存、吞吐和工期估算，处理精度、数据供给与恢复。",
+      "lessons": [
+        {
+          "id": "training-memory-budget",
+          "title": "训练显存预算与 OOM",
+          "summary": "把参数、梯度、优化器、激活和工作空间放进同一张显存账。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "常驻状态",
+              "参数、梯度、优化器矩和主权重应按配置逐项核算。典型 BF16 副本与梯度各 2 B，FP32 主权重与两个 Adam 矩共 12 B/param。"
+            ],
+            [
+              "活跃状态",
+              "激活成本随每 microbatch token、层数、hidden width 与保存策略改变。Attention 中间张量与长序列模式同样重要，all-gather 和通信 workspace 形成额外峰值。"
+            ],
+            [
+              "峰值定位",
+              "分别检查 forward、backward、梯度累积与首次 optimizer step 的峰值。区分 allocator 的 allocated、reserved 与其未跟踪的 CUDA/NCCL 分配。"
+            ]
+          ],
+          "formula": "静态状态 = 16N / D_shard，激活估算 = c · microbatch_tokens · L_local · H",
+          "lab": {
+            "intro": "选择 7B 或 70B 教学模型。假设 FSDP 均匀分模型状态、所有 rank 各算全部模型层，激活系数 c=16 B/(token·层·hidden)，额外预留 8 GiB。",
+            "controls": [
+              {
+                "key": "model",
+                "label": "模型",
+                "value": "7",
+                "options": [
+                  [
+                    "7",
+                    "7B / H=4096 / 32 层"
+                  ],
+                  [
+                    "70",
+                    "70B / H=8192 / 80 层"
+                  ]
+                ]
+              },
+              {
+                "key": "shard",
+                "label": "全状态分片数",
+                "value": "8",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ]
+                ]
+              },
+              {
+                "key": "tokens",
+                "label": "每 microbatch token 数",
+                "min": 1024,
+                "max": 32768,
+                "step": 1024,
+                "value": 4096
+              },
+              {
+                "key": "capacity",
+                "label": "单卡显存预算",
+                "value": "80",
+                "options": [
+                  [
+                    "24",
+                    "24 GiB"
+                  ],
+                  [
+                    "40",
+                    "40 GiB"
+                  ],
+                  [
+                    "80",
+                    "80 GiB"
+                  ],
+                  [
+                    "96",
+                    "96 GiB"
+                  ],
+                  [
+                    "192",
+                    "192 GiB"
+                  ]
+                ]
+              }
+            ],
+            "code": "const size = Number(p.model) * 1e9 / Number(p.shard) / 2**30;\nconst h = p.model === \"7\" ? 4096 : 8192;\nconst l = p.model === \"7\" ? 32 : 80;\nconst activation = 16 * h * l * p.tokens / 2**30;\nconst parts = [[\"参数\",2*size], [\"梯度\",2*size], [\"FP32 主权重\",4*size], [\"Adam 一、二阶矩\",8*size],\n  [\"本 rank 激活\",activation], [\"临时量与缓冲预留\",8]];\nconst total = parts.reduce((sum,entry) => sum + entry[1],0);\nconst capacity = Number(p.capacity);\nreturn {\n  metrics:[[\"合计\",fmt(total)+\" GiB\"], [\"剩余（负数表示超预算）\",fmt(capacity-total)+\" GiB\"],\n    [\"静态模型状态\",fmt(16*size)+\" GiB\"]],\n  bars:{title:\"单卡预算分解\",unit:\"GiB\",items:parts},\n  note:\"激活系数与预留是设定值。真实显存与 dtype、kernel、recompute 和分片/预取时序相关，需看运行峰值。\"\n};",
+            "tasks": [
+              "用 7B、8 路分片和 80 GiB 预算，把 token 调到刚超预算，指出增长的是哪一项。",
+              "切换到 70B，增大 FSDP 分片数，比较仍保持不变的显存组成。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "BF16 权重与梯度，各保留 FP32 master weight 和两个 FP32 Adam 矩，总计每参数多少字节？",
+              "options": [
+                "16 B",
+                "12 B",
+                "8 B"
+              ],
+              "answer": 0,
+              "explanation": "2+2+4+4+4=16 B，具体实现需要核对。"
+            },
+            {
+              "question": "显存只在第一次 optimizer step 快速增长，优先排查什么？",
+              "options": [
+                "RNG seed 改变",
+                "优化器状态延迟创建和 optimizer 临时 buffer",
+                "数据集文件打开数"
+              ],
+              "answer": 1,
+              "explanation": "Adam 的矩等状态可能到首次更新才初始化，部分更新实现还会创建临时张量。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么 reserved 大于 allocated？",
+              "缓存分配器可以保留已释放 block 供后续分配。用 memory summary、snapshot 和分配时间线区分保留、碎片与其他 CUDA 内存。"
+            ],
+            [
+              "只降低 gradient accumulation steps 会减少每卡激活峰值吗？",
+              "若每次 microbatch 完成反向并释放图，峰值主要取决于 microbatch 形状。要测梯度生命周期、流水调度和是否保留计算图。"
+            ]
+          ],
+          "sources": [
+            [
+              "ZeRO 原论文",
+              "https://arxiv.org/abs/1910.02054"
+            ],
+            [
+              "PyTorch CUDA memory snapshot",
+              "https://docs.pytorch.org/docs/stable/torch_cuda_memory.html"
+            ]
+          ],
+          "related": [
+            "fsdp-zero-sharding",
+            "activation-recompute",
+            "context-parallel-ring"
+          ]
+        },
+        {
+          "id": "activation-recompute",
+          "title": "Activation Checkpointing 与重计算",
+          "summary": "改变 checkpoint 分段长度，寻找保存边界和回放中间量的平衡。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "基本机制",
+              "前向只保存断点输入，反向按需重跑该段前向恢复中间量。动态状态、随机数和副作用要与原来的前向保持一致或显式处理。"
+            ],
+            [
+              "分段取舍",
+              "短段产生较多常驻的输入边界，单次回放的中间量少。长段常驻边界少，但单次回放临时激活增多，峰值可能回升。"
+            ],
+            [
+              "选择性重计算",
+              "按中间量字节和重算算力选择保留哪些算子输出。全层重算的代价与具体实现相关，压力也可能转移到计算、调度和 RNG。"
+            ]
+          ],
+          "formula": "L 层、每段 k 层，模型中峰值 ≈ (L/k)·B + (k−1)·B + k·A。B 为层输入，A 为层内保存量",
+          "lab": {
+            "intro": "固定 24 层。假设检查点保存每段边界，回放首个反向段时额外保留段内输入和层内激活。完整回放一次，假定单层反向算量为前向的 2 倍。",
+            "controls": [
+              {
+                "key": "segment",
+                "label": "每段层数 k",
+                "value": "4",
+                "options": [
+                  [
+                    "1",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "2"
+                  ],
+                  [
+                    "3",
+                    "3"
+                  ],
+                  [
+                    "4",
+                    "4"
+                  ],
+                  [
+                    "6",
+                    "6"
+                  ],
+                  [
+                    "8",
+                    "8"
+                  ],
+                  [
+                    "12",
+                    "12"
+                  ],
+                  [
+                    "24",
+                    "24"
+                  ]
+                ]
+              },
+              {
+                "key": "boundary",
+                "label": "每层输入 B",
+                "min": 32,
+                "max": 256,
+                "step": 32,
+                "value": 64,
+                "unit": "MiB"
+              },
+              {
+                "key": "inside",
+                "label": "每层的额外保存量 A",
+                "min": 0,
+                "max": 512,
+                "step": 32,
+                "value": 128,
+                "unit": "MiB"
+              }
+            ],
+            "code": "const layers = 24;\nconst k = Number(p.segment);\nconst baseline = layers * (p.boundary + p.inside);\nconst saved = layers/k * p.boundary;\nconst replay = (k-1)*p.boundary + k*p.inside;\nconst peak = saved+replay;\nreturn {\n  metrics:[[\"不重算保存量\",fmt(baseline/1024)+\" GiB\"], [\"分段回放峰值\",fmt(peak/1024)+\" GiB\"],\n    [\"完整回放算力开销\",fmt(100/3,1)+\"%\"]],\n  bars:{title:\"选定段长的激活分解\",unit:\"MiB\",items:[\n    [\"不重算保存量\",baseline], [\"分段峰值\",peak], [\"分段常驻边界\",saved], [\"分段额外回放\",replay]]},\n  note:\"模拟的 checkpoint 回放为全段执行。真实实现可以提前停止重算，也会受算子设计和别的张量生命周期影响。\"\n};",
+            "tasks": [
+              "以默认 A/B 遍历 k，找出峰值最低的段长。",
+              "把层内额外保存量 A 调为 0，再比较短段与长段的差异。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "激活 checkpointing 的直接资源交换是什么？",
+              "options": [
+                "增加一些前向重算，减少持续保存的激活",
+                "减少模型层数，增加训练步数",
+                "提高剩余显存，降低存储带宽"
+              ],
+              "answer": 0,
+              "explanation": "保留断点输入，用反向前回放换显存。"
+            },
+            {
+              "question": "放在 checkpoint 区域中的 Dropout 最需要注意什么？",
+              "options": [
+                "层编号必须偶数",
+                "复算应得到兼容的随机掩码",
+                "Dropout 掩码需同步到所有 DP rank"
+              ],
+              "answer": 1,
+              "explanation": "重算要对应原前向，通常由 checkpoint 工具保存并恢复相关 RNG 状态。"
+            }
+          ],
+          "interview": [
+            [
+              "重计算和 offload 怎样选择？",
+              "重计算消耗额外 GPU 算力。offload 消耗主机容量、传输带宽和预取窗口，比较二者在关键路径上的暴露开销。"
+            ],
+            [
+              "怎样只重算便宜但占用大的部分？",
+              "从实际保存张量清单找出每字节重算代价较低的对象，再验证吞吐和数值。要考虑 fused kernel 是否已对相同张量做重算。"
+            ]
+          ],
+          "sources": [
+            [
+              "Megatron 的序列并行与选择性重计算",
+              "https://arxiv.org/abs/2205.05198"
+            ],
+            [
+              "PyTorch Activation Checkpointing API",
+              "https://docs.pytorch.org/docs/stable/checkpoint.html"
+            ]
+          ],
+          "related": [
+            "training-memory-budget",
+            "training-compute-mfu",
+            "training-flashattention-io"
+          ]
+        },
+        {
+          "id": "training-mixed-precision",
+          "title": "混合精度、Loss Scale 与溢出",
+          "summary": "用 FP16/BF16 的表示范围观察缩放前后的梯度舍入。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "动态范围与精度",
+              "FP16 有较多尾数位，指数范围窄。BF16 保留更宽的指数范围，尾数精度较低。低精度乘加可以配合 FP32 累加与优化器状态。"
+            ],
+            [
+              "Loss scaling",
+              "缩放 loss 会同比放大后向梯度，让小梯度有机会进入 FP16 表示范围。随后在高精度下 unscale，再裁剪和更新，发现非有限值时跳过更新并调整 scale。"
+            ],
+            [
+              "训练异常",
+              "训练 NaN 需要找第一个异常算子、张量和 rank。检查梯度范数、最大绝对值、溢出计数、权重更新幅度、输入与精度路径。"
+            ]
+          ],
+          "formula": "g_scaled = round_dtype(g·2^s)，g_unscaled = g_scaled / 2^s。FP16 最小 subnormal=2^−24，BF16 最小 subnormal=2^−133",
+          "lab": {
+            "intro": "模拟保留 subnormal 的单次舍入。小梯度取 1.3×2^e，另两项为 0.013 和可调尖峰。缩放后的值先按低精度舍入，随后解缩放。",
+            "controls": [
+              {
+                "key": "dtype",
+                "label": "梯度存储格式",
+                "value": "fp16",
+                "options": [
+                  [
+                    "fp16",
+                    "FP16"
+                  ],
+                  [
+                    "bf16",
+                    "BF16"
+                  ]
+                ]
+              },
+              {
+                "key": "exponent",
+                "label": "最小梯度指数 e",
+                "min": -140,
+                "max": -8,
+                "step": 1,
+                "value": -28
+              },
+              {
+                "key": "scale",
+                "label": "Loss scale 指数 s",
+                "min": 0,
+                "max": 24,
+                "step": 1,
+                "value": 10
+              },
+              {
+                "key": "outlier",
+                "label": "梯度尖峰",
+                "min": 0,
+                "max": 128,
+                "step": 1,
+                "value": 16
+              }
+            ],
+            "code": "const fp16 = p.dtype === \"fp16\";\nconst fraction = fp16 ? 10 : 7;\nconst emin = fp16 ? -14 : -126;\nconst emax = fp16 ? 15 : 127;\nconst max = (2 - 2 ** -fraction) * (2 ** emax);\nconst scale = 2 ** p.scale;\nconst gradients = [1.3 * 2 ** p.exponent, 0.013, p.outlier];\nconst rounded = gradients.map(x => {\n  if (x === 0) return 0;\n  const v = x * scale;\n  if (v >= max + 2 ** (emax - fraction - 1)) return Infinity;\n  const unit = 2 ** (Math.max(emin, Math.floor(Math.log2(v))) - fraction);\n  const units = v / unit;\n  const nearest = Math.floor(units);\n  const rest = units - nearest;\n  return unit * (nearest + (rest > 0.5 || (rest === 0.5 && nearest % 2 !== 0) ? 1 : 0));\n});\nconst sci = x => Number.isFinite(x) ? x.toExponential(3) : \"∞\";\nreturn {\n  metrics:[[\"缩放系数\",scale], [\"模拟更新\",rounded.some(x => !Number.isFinite(x)) ? \"跳过：溢出\" : \"允许更新\"],\n    [\"舍入到零的非零项\",rounded.filter((x,i) => x === 0 && gradients[i] !== 0).length]],\n  table:{headers:[\"原梯度\", \"缩放后，舍入前\", \"低精度存储\", \"解缩放后\"], rows:gradients.map((x,i) =>\n    [sci(x),sci(x*scale),sci(rounded[i]),sci(rounded[i]/scale)])},\n  note:\"示例只模拟单次舍入，实际训练依赖算子精度策略和硬件的 subnormal 行为。\"\n};",
+            "tasks": [
+              "默认 FP16 将 scale 指数改到 0、10、12，观察小梯度和尖峰的变化。",
+              "切换 BF16 后把 e 降到 −135。调整 scale，检查何时从零恢复。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "通常何时做以原始梯度范数为准的 clipping？",
+              "options": [
+                "在 unscale 之后、optimizer 更新之前",
+                "在 scale loss 之前",
+                "训练结束后"
+              ],
+              "answer": 0,
+              "explanation": "先解缩放才能让裁剪阈值和原梯度使用一致的尺度。"
+            },
+            {
+              "question": "FP16 和 BF16 相较，哪个格式的指数范围更宽？",
+              "options": [
+                "FP16",
+                "两者一样",
+                "BF16"
+              ],
+              "answer": 2,
+              "explanation": "BF16 使用 8 个指数位，FP16 使用 5 个指数位。"
+            }
+          ],
+          "interview": [
+            [
+              "几千步才出现一次 NaN，你会记录什么？",
+              "自动记录异常前后的全局 step、样本或 shard 标识、各 rank 的 non-finite 计数、loss scale、梯度和权重统计。保留可回放的 checkpoint。"
+            ],
+            [
+              "为什么用了 BF16 还可能炸？",
+              "宽指数范围降低表示溢出的概率。异常输入、过大学习率、mask 或归约错误等也会让训练失稳，仍需定位最早的非有限操作。"
+            ]
+          ],
+          "sources": [
+            [
+              "Mixed Precision Training 原论文",
+              "https://arxiv.org/abs/1710.03740"
+            ],
+            [
+              "PyTorch AMP 示例",
+              "https://docs.pytorch.org/docs/stable/notes/amp_examples.html"
+            ]
+          ],
+          "related": [
+            "training-checkpoint-restart",
+            "training-memory-budget"
+          ]
+        },
+        {
+          "id": "training-compute-mfu",
+          "title": "训练 FLOPs、MFU 与工期",
+          "summary": "从参数量、token 吞吐和峰值算力反推训练效率及 GPU-hours。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "计算量近似",
+              "对 dense 自回归模型，主要权重矩阵一次前向约 2N FLOPs/token，反向约 4N。总量可先用 6N×有效训练 token 数估算。"
+            ],
+            [
+              "MFU 与 HFU",
+              "MFU 衡量有用模型 FLOPs 相对峰值的比例。HFU 的分子包含硬件实际执行的额外计算，如 activation recomputation，两者应报告不同的统计口径。"
+            ],
+            [
+              "统一吞吐口径",
+              "对齐全局 token/s 与峰值精度，说明有效 token、padding、embedding、长上下文的 attention 开销、MoE 激活参数与 checkpoint 停顿。"
+            ]
+          ],
+          "formula": "C_train≈6NT，MFU≈6N·global_tokens_per_second/(GPU_count·F_peak)，GPU-hours = wall_hours × GPU_count",
+          "lab": {
+            "intro": "选择 dense 模型并输入实测全局吞吐。固定 2T 有效训练 token，使用可设的 dense 峰值算力估算不含停机的工期。",
+            "controls": [
+              {
+                "key": "model",
+                "label": "Dense 参数量",
+                "value": "7",
+                "options": [
+                  [
+                    "7",
+                    "7B"
+                  ],
+                  [
+                    "14",
+                    "14B"
+                  ],
+                  [
+                    "32",
+                    "32B"
+                  ],
+                  [
+                    "70",
+                    "70B"
+                  ]
+                ]
+              },
+              {
+                "key": "gpus",
+                "label": "GPU 数",
+                "value": "64",
+                "options": [
+                  [
+                    "16",
+                    "16"
+                  ],
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ],
+                  [
+                    "128",
+                    "128"
+                  ],
+                  [
+                    "256",
+                    "256"
+                  ],
+                  [
+                    "512",
+                    "512"
+                  ]
+                ]
+              },
+              {
+                "key": "peak",
+                "label": "单卡峰值算力",
+                "min": 100,
+                "max": 2500,
+                "step": 50,
+                "value": 500,
+                "unit": "TFLOP/s"
+              },
+              {
+                "key": "throughput",
+                "label": "全局有效 token 吞吐",
+                "min": 10,
+                "max": 2000,
+                "step": 10,
+                "value": 250,
+                "unit": "千 token/s"
+              }
+            ],
+            "code": "const gpus = Number(p.gpus), n = Number(p.model) * 1e9;\nconst tokens = p.throughput * 1000;\nconst useful = 6 * n * tokens / 1e15;\nconst peak = gpus * p.peak / 1000;\nconst hours = 2e12 / tokens / 3600;\nreturn {\n  metrics:[[\"估算 MFU\",fmt(100*useful/peak,1)+\"%\"], [\"2T token 训练工期\",fmt(hours/24,1)+\" 天\"],\n    [\"2T token 的 GPU-hours\",fmt(hours*gpus,0)]],\n  bars:{title:\"集群训练算力\",unit:\"PFLOP/s\",items:[[\"由实测吞吐反推\",useful],[\"dense 理论峰值\",peak]]},\n  note: useful > peak ? \"近似 MFU 超过 100%。检查吞吐是否为有效全局 token、参数口径与峰值精度。\" :\n    \"6N 近似省略 O(S²) attention 等非权重矩阵计算。工期假定吞吐稳定，停机、保存等成本按测量口径另计。\"\n};",
+            "tasks": [
+              "默认配置下把 GPU 数翻倍，同时保持吞吐不变，观察 MFU 和 GPU-hours。",
+              "在固定算力下切换到 70B，从 100% MFU 上界反推可能的吞吐区间。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "增加 activation recomputation，在有效 token/s 保持不变时，6N 估算的 MFU 怎样变？",
+              "options": [
+                "保持不变",
+                "随重算 FLOPs 等比例上涨",
+                "一定为 100%"
+              ],
+              "answer": 0,
+              "explanation": "模型有用 FLOPs 的口径固定，重算是额外的硬件执行。"
+            },
+            {
+              "question": "估算 7B dense 模型训练 1T token 的计算量，6N 近似结果是哪项？",
+              "options": [
+                "4.2×10¹⁹ FLOPs",
+                "4.2×10²² FLOPs",
+                "4.2×10²⁵ FLOPs"
+              ],
+              "answer": 1,
+              "explanation": "6×7×10⁹×10¹²=4.2×10²²。"
+            }
+          ],
+          "interview": [
+            [
+              "长序列上 6N 估算还能用吗？",
+              "作为起点可以，把与序列长度有关的 QKᵀ 和 PV 算力加回。根据 mask 和实际 kernel 明确计算的有效位置。"
+            ],
+            [
+              "从 64 卡扩到 128 卡怎样报告扩展效率？",
+              "固定模型、吞吐口径及训练语义，报告吞吐提升除以卡数提升。解释全局 batch、microbatch 和并行布局是否变化，并比较 MFU 与暴露通信。"
+            ]
+          ],
+          "sources": [
+            [
+              "PaLM 原论文的 MFU 与 HFU 定义",
+              "https://arxiv.org/html/2204.02311"
+            ],
+            [
+              "Megatron-LM 的并行组合与 1F1B 调度",
+              "https://arxiv.org/abs/2104.04473"
+            ]
+          ],
+          "related": [
+            "gpu-roofline",
+            "gpu-profile-timeline",
+            "training-rank-topology",
+            "design-training-budget"
+          ]
+        },
+        {
+          "id": "training-input-pipeline",
+          "title": "数据管线、Padding 与 Packing",
+          "summary": "模拟有序预取和 GPU 消费，比较 padding 浪费与输入等待。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "供给链路",
+              "文件读、解码/分词、批处理、host buffer、H2D 和 GPU 消费组成流水。预取缓冲、CPU worker 和页锁定内存需要按 bottleneck 配置，过多 worker 会增加内存与 I/O 竞争。"
+            ],
+            [
+              "有效 token",
+              "按长度分桶可以降低 batch 内 padding。Packing 把多个样本放入较长序列，需处理文档边界、attention mask、position ID 和 loss mask。报告吞吐时明确是否包含 padding。"
+            ],
+            [
+              "分布式一致性",
+              "全局样本 batch≈microbatch样本数×累积步数×DP 副本数。变长输入另统计有效 token。固定数据版本、分片与 shuffle 游标，控制重复、遗漏和恢复行为。"
+            ]
+          ],
+          "formula": "利用率 = 有效 token / GPU 处理的位置数。GPU batch start = max(上批结束, 本批 ready)",
+          "lab": {
+            "intro": "用固定的 24 个样本。普通和分桶模式每批 4 个样本并补至批内最长。Packing 依次填 1024 token 的块，每批最多四块。CPU worker 在空闲时准备下一批，GPU 按顺序取。",
+            "controls": [
+              {
+                "key": "batching",
+                "label": "批处理方式",
+                "value": "plain",
+                "options": [
+                  [
+                    "plain",
+                    "按原顺序 Padding"
+                  ],
+                  [
+                    "bucket",
+                    "按长度分组"
+                  ],
+                  [
+                    "pack",
+                    "拼成 1024 token 块"
+                  ]
+                ]
+              },
+              {
+                "key": "workers",
+                "label": "独立 CPU worker",
+                "min": 1,
+                "max": 6,
+                "step": 1,
+                "value": 2
+              },
+              {
+                "key": "preparation",
+                "label": "CPU 每千有效 token 的准备时间",
+                "min": 1,
+                "max": 40,
+                "step": 1,
+                "value": 14,
+                "unit": "ms"
+              },
+              {
+                "key": "gpu",
+                "label": "GPU 每千位置的时间",
+                "min": 1,
+                "max": 20,
+                "step": 1,
+                "value": 5,
+                "unit": "ms"
+              }
+            ],
+            "code": "const samples = [64,800,220,1024,128,400,768,192,512,96,1024,384,480,900,256,760,440,624,80,480,688,208,1010,380];\nconst packs = [];\nfor (const length of samples) {\n  const index = packs.findIndex(total => total+length <= 1024);\n  if (index < 0) packs.push(length);\n  else packs[index] += length;\n}\nconst chosen = p.batching === \"pack\" ? packs : p.batching === \"bucket\" ? [...samples].sort((a,b) => b-a) : samples;\nconst readyAt = Array(p.workers).fill(0);\nlet source = 0, dense = 0, finish = 0, idle = 0;\nconst rows = [];\nfor (let i=0;i<chosen.length;i+=4) {\n  const group = chosen.slice(i,i+4);\n  const valid = group.reduce((a,b) => a+b,0);\n  const count = group.length * (p.batching === \"pack\" ? 1024 : Math.max(...group));\n  source += valid;\n  dense += count;\n  const worker = readyAt.indexOf(Math.min(...readyAt));\n  readyAt[worker] += p.preparation*valid/1000;\n  const start = Math.max(finish,readyAt[worker]);\n  idle += start-finish;\n  finish = start+p.gpu*count/1000;\n  rows.push([rows.length+1,valid,count,fmt(readyAt[worker]),fmt(start),fmt(finish)]);\n}\nreturn {\n  metrics:[[\"位置利用率\",fmt(100*source/dense,1)+\"%\"],[\"端到端有效吞吐\",fmt(source*1000/finish,0)+\" token/s\"],\n    [\"GPU 等待含冷启动\",fmt(idle)+\" ms\"]],\n  table:{headers:[\"批次\",\"有效 token\",\"处理位置\",\"CPU Ready (ms)\",\"GPU Start (ms)\",\"GPU Done (ms)\"],rows},\n  note:\"Packing 用 first-fit 填块，假定 attention 正确隔离样本。模拟忽略带宽竞争、H2D 成本和有界预取。\"\n};",
+            "tasks": [
+              "固定默认 worker，对比按原顺序、分桶和 packing 三种方式处理的位置数。",
+              "提高 CPU 准备时间，再增加 worker，观察 GPU 空闲能否完全消除。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "把两条无关训练样本塞进同一个序列时，保留独立训练语义要处理什么？",
+              "options": [
+                "只调整文件名",
+                "样本之间的 attention 隔离、边界和 loss 目标",
+                "把两个 loss 都删掉"
+              ],
+              "answer": 1,
+              "explanation": "位置、mask 和目标应匹配问题所需的语义。否则可能产生跨样本信息流或错误的 next-token 目标。"
+            },
+            {
+              "question": "增加 worker 后 tokens/s 没变化，同时 GPU 没有输入空闲，接下来查什么？",
+              "options": [
+                "GPU 或通信关键路径",
+                "无限增大 worker",
+                "换一种 checkpoint 文件命名"
+              ],
+              "answer": 0,
+              "explanation": "CPU 数据供给可能已经足够，进一步收益来自 GPU 消费或其他关键路径。"
+            }
+          ],
+          "interview": [
+            [
+              "DataLoader 在多卡下为什么会重复或漏样本？",
+              "确认 sampler 为每个 rank 分配的数据区间、分布式 padding/drop_last 规则与 iterable worker 的拆分。断点恢复后验证全局样本 ID 或 token 游标。"
+            ],
+            [
+              "全局 batch 样本数没变，换成 packing 后训练还是同配方吗？",
+              "有效 token 数、序列长度分布、位置/attention mask 与全局 loss 归一化可能改变。比较这些量并据此检查 LR schedule 与评估可比性。"
+            ]
+          ],
+          "sources": [
+            [
+              "PyTorch DataLoader 与 DistributedSampler",
+              "https://docs.pytorch.org/docs/stable/data.html"
+            ],
+            [
+              "Megatron Core Data Loading at Scale",
+              "https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/data-loading.html"
+            ]
+          ],
+          "related": [
+            "ddp-gradient-buckets",
+            "gpu-profile-timeline",
+            "training-checkpoint-restart"
+          ]
+        },
+        {
+          "id": "training-checkpoint-restart",
+          "title": "分布式 Checkpoint、恢复与保存频率",
+          "summary": "计算保存停顿、失败重跑和恢复开销之间的取舍。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "完整训练状态",
+              "要恢复训练，保存模型、optimizer、scheduler、global step、RNG、AMP scaler 和数据游标，连同数据和配置版本对齐。通常在一致的 optimizer step 边界保存。"
+            ],
+            [
+              "分片与发布",
+              "多 rank 各写自己的 shard。所有 shard 校验和元数据确认后再发布可加载版本。恢复时只选择完整 checkpoint，并验证拓扑变化时依赖的 reshard 支持。"
+            ],
+            [
+              "同步与异步",
+              "异步保存将部分写入从 step 关键路径移开。快照拷贝、CPU pinned memory、后台吞吐和落盘完成滞后仍有成本，需按完成的 checkpoint 度量可恢复点。"
+            ]
+          ],
+          "formula": "额外时间比 ≈ C/I + I/(2M) + R/M。I 为有效训练间隔，M 为作业 MTBF，近似最优 I≈√(2CM)",
+          "lab": {
+            "intro": "在长时间训练、独立小概率失败的假设下，失败平均重跑半个 checkpoint 间隔。保存成本输入可见暂停时间，恢复成本包括拉起、读取和初始化。",
+            "controls": [
+              {
+                "key": "interval",
+                "label": "两次保存间有效训练量",
+                "min": 10,
+                "max": 180,
+                "step": 5,
+                "value": 45,
+                "unit": "min"
+              },
+              {
+                "key": "pause",
+                "label": "每次保存可见停顿",
+                "min": 0.5,
+                "max": 15,
+                "step": 0.5,
+                "value": 3,
+                "unit": "min"
+              },
+              {
+                "key": "mtbf",
+                "label": "全作业平均故障间隔 MTBF",
+                "min": 4,
+                "max": 168,
+                "step": 1,
+                "value": 20,
+                "unit": "h"
+              },
+              {
+                "key": "restart",
+                "label": "每次故障恢复开销",
+                "min": 1,
+                "max": 45,
+                "step": 1,
+                "value": 10,
+                "unit": "min"
+              }
+            ],
+            "code": "const mtbf = 60 * p.mtbf;\nconst save = 100 * p.pause/p.interval;\nconst replay = 100 * p.interval/(2*mtbf);\nconst restart = 100 * p.restart/mtbf;\nreturn {\n  metrics:[[\"预计额外时间 / 有效训练时间\",fmt(save+replay+restart,1)+\"%\"],\n    [\"单次故障平均重跑\",fmt(p.interval/2,1)+\" min\"],\n    [\"近似最优保存间隔\",fmt(Math.sqrt(2*p.pause*mtbf),1)+\" min\"]],\n  bars:{title:\"预计额外成本\",unit:\"%\",items:[[\"保存停顿\",save],[\"重跑\",replay],[\"恢复\",restart]]},\n  note:\"一阶模型忽略保存期间再次发生故障、异步落盘滞后和故障聚集。小 MTBF 或大暂停比例下误差会增大。\"\n};",
+            "tasks": [
+              "在默认 MTBF 下将间隔从 45 分钟调到 85 分钟，比较三项开销。",
+              "把保存停顿降至 0.5 分钟，观察近似最优间隔如何移动。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "作业失败时最新 checkpoint 仍有一个 shard 未完成，恢复系统通常选择什么？",
+              "options": [
+                "拼接最新已写 shard 和老版本某个 shard",
+                "最新的完整且已发布 checkpoint",
+                "只加载 missing shard 的参数初始化"
+              ],
+              "answer": 1,
+              "explanation": "所有 rank 的 shard 和元数据必须对应同一个一致状态。"
+            },
+            {
+              "question": "只保存模型权重，继续训练时最可能缺失什么？",
+              "options": [
+                "Adam 动量、步数以及随机数与数据游标等状态",
+                "GPU PCI 设备名",
+                "NVIDIA 驱动的安装目录"
+              ],
+              "answer": 0,
+              "explanation": "这些状态决定优化器更新、样本次序与续训可比性。"
+            }
+          ],
+          "interview": [
+            [
+              "怎样证明可恢复，而不是只证明文件写出来？",
+              "定期在相同或受支持的新并行拓扑上拉起并完成若干训练步，验证 step、数据覆盖、参数校验、loss 与训练指标，测量故障到恢复的时间。"
+            ],
+            [
+              "异步保存后为什么可能抢占训练？",
+              "staging 会消耗 CPU 内存、设备到主机带宽及同步时机。后台 I/O 也可能与 DataLoader 或其他作业争用，需测快照延迟、积压、吞吐和磁盘占用。"
+            ]
+          ],
+          "sources": [
+            [
+              "PyTorch Distributed Checkpoint",
+              "https://docs.pytorch.org/docs/stable/distributed.checkpoint.html"
+            ],
+            [
+              "PyTorch DCP 异步保存",
+              "https://docs.pytorch.org/tutorials/recipes/distributed_async_checkpoint_recipe.html"
+            ],
+            [
+              "Young/Daly 近似的迭代任务分析",
+              "https://people.bordeaux.inria.fr/gaupy/ressources/pub/confs/icpp20_robustness.pdf"
+            ]
+          ],
+          "related": [
+            "fsdp-zero-sharding",
+            "training-input-pipeline",
+            "training-mixed-precision"
+          ]
+        }
+      ]
+    }
+  ]
+}

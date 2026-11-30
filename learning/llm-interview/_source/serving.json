@@ -1,0 +1,2589 @@
+{
+  "title": "推理与 Serving Infra",
+  "description": "推理执行、GPU 调度、在线服务架构与容量验证。",
+  "sections": [
+    {
+      "id": "serving-execution",
+      "title": "推理执行与 KV Cache",
+      "description": "从请求的两段计算出发，估算模型权重、注意力和缓存流量。",
+      "lessons": [
+        {
+          "id": "serving-prefill-decode",
+          "title": "Prefill、Decode 与推理 Roofline",
+          "summary": "用理想计算和带宽下界解释两阶段瓶颈，以及 decode batching 的收益。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "首 token 与后续迭代",
+              "Prefill 并行处理 prompt 中的 token，在因果掩码下构建各层 KV，并给出首个输出 token 的 logits。后续 decode 每轮消费上一个输出，写入增量 KV 并读取历史 KV 来预测下一 token。"
+            ],
+            [
+              "访存与计算",
+              "小 batch decode 里相同权重对每轮可重用的 token 少。增大 batch 可分摊权重读取，但每条序列仍有自身的历史 KV 流量。长 prompt 和长历史都可能改变瓶颈。"
+            ],
+            [
+              "报告条件",
+              "先说清参数量、精度、每步处理 token 数、并发和上下文长度。用峰值算上界时单独列出实际效率、带宽争用和调度开销。"
+            ]
+          ],
+          "formula": "F ≈ 2 P B；D ≈ P × bytes_weight + B × T × bytes_KV；step ≥ max(F / C, D / BW)",
+          "lab": {
+            "intro": "固定 8B 模型、BF16 权重、240 TFLOP/s、2.4 TB/s，以及每历史 token 128 KiB KV。比较两个理想单步下界。Prefill 估算忽略注意力项，Decode 估算忽略 KV 写入与启动。",
+            "controls": [
+              {
+                "key": "prompt",
+                "label": "输入长度",
+                "min": 128,
+                "max": 8192,
+                "step": 128,
+                "value": 2048,
+                "unit": "token"
+              },
+              {
+                "key": "batch",
+                "label": "Decode 并发",
+                "min": 1,
+                "max": 256,
+                "step": 1,
+                "value": 32,
+                "unit": "请求"
+              },
+              {
+                "key": "history",
+                "label": "每请求历史",
+                "min": 128,
+                "max": 8192,
+                "step": 128,
+                "value": 2048,
+                "unit": "token"
+              }
+            ],
+            "code": "const weight = 16e9;\nconst rows = [\n  ['Prefill', p.prompt, 16e9 * p.prompt, weight],\n  ['Decode', p.batch, 16e9 * p.batch, weight + p.batch * p.history * 128 * 1024],\n].map(([name, tokens, flop, bytes]) => {\n  const compute = flop / 240e12 * 1000;\n  const memory = bytes / 2.4e12 * 1000;\n  return [name, tokens, fmt(compute), fmt(memory), compute >= memory ? '计算' : '访存', fmt(Math.max(compute, memory))];\n});\nreturn {metrics:[['硬件转折强度','100 FLOP/byte'],['Decode 理想聚合速率',fmt(p.batch * 1000 / Math.max(16e9 * p.batch / 240e12 * 1000, (weight + p.batch * p.history * 128 * 1024) / 2.4e12 * 1000), 0) + ' token/s']],\n  table:{headers:['阶段','本步 token','计算 ms','访存 ms','主导下界','步耗时下界 ms'],rows}};",
+            "tasks": [
+              "固定短历史，增加 Decode 并发，观察权重摊薄时的聚合速率。",
+              "把历史长度调长，比较 Decode 的吞吐变化。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "单请求、小 batch Decode 常受什么限制？",
+              "options": [
+                "权重和历史 KV 的带宽消耗",
+                "只有因果 mask 的生成",
+                "只有输入 tokenizer"
+              ],
+              "answer": 0,
+              "explanation": "每轮为单请求仅生成一个 token，权重摊薄不足，历史 KV 也需要读取。"
+            },
+            {
+              "question": "增加 Decode batch 最直接分摊哪项？",
+              "options": [
+                "每条序列的上下文 token 数",
+                "每步模型权重读取",
+                "各请求的 KV 数据本身"
+              ],
+              "answer": 1,
+              "explanation": "批内 token 共享权重，KV 通常随各自历史增加。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么 Prefill 常比一次 Decode 慢，但更容易利用 Tensor Core？",
+              "Prefill 一次处理大量 token，矩阵乘 M 维增大，权重被更多 token 重用。同一步工作量也更大。"
+            ],
+            [
+              "想验证 Decode 是带宽受限，如何设计实验？",
+              "固定模型和上下文，扫 batch 并做 GPU profile，记录 HBM 吞吐、计算利用率与 step latency，再固定 batch 扫上下文，分辨权重和 KV 流量。"
+            ]
+          ],
+          "sources": [
+            [
+              "Sarathi-Serve 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/agrawal"
+            ],
+            [
+              "FlashAttention 论文",
+              "https://arxiv.org/abs/2205.14135"
+            ]
+          ],
+          "related": [
+            "serving-kv-cache",
+            "serving-capacity"
+          ]
+        },
+        {
+          "id": "serving-kv-cache",
+          "title": "KV Cache 容量与 MHA、GQA、MQA",
+          "summary": "从层数、KV 头数和精度推导每 token 内存，估算可容纳的活跃请求数。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "按层保存历史",
+              "自回归 Decode 用新 token 的 Q 与历史 K 计算注意力，再对历史 V 做加权求和。各层 K/V 都要保留，Q 可即时生成。"
+            ],
+            [
+              "头共享",
+              "MHA 的 KV 头数等于 Q 头数，GQA 让一组 Q 头共享一个 KV 头，MQA 共享单个 KV 头。逻辑 KV 内存取决于 KV 头数。"
+            ],
+            [
+              "换算到每卡",
+              "TP 只有在 KV 头或对应张量确实分片时才压缩单卡占用。遇到 KV 头数小于 TP 数或者实现复制 KV 时，核算真实布局。"
+            ]
+          ],
+          "formula": "bytes_KV/token = 2 × layers × KV heads × head dim × bytes/element",
+          "lab": {
+            "intro": "固定 32 层和 128 维 head，预留 24 GiB 给 KV。假设单卡完整 KV、等长请求，忽略 block rounding、工作区和复制。",
+            "controls": [
+              {
+                "key": "heads",
+                "label": "KV 头数",
+                "value": "8",
+                "options": [
+                  [
+                    "32",
+                    "32 · MHA"
+                  ],
+                  [
+                    "8",
+                    "8 · GQA"
+                  ],
+                  [
+                    "1",
+                    "1 · MQA"
+                  ]
+                ]
+              },
+              {
+                "key": "bytes",
+                "label": "每元素存储",
+                "value": "2",
+                "options": [
+                  [
+                    "2",
+                    "2 B · BF16"
+                  ],
+                  [
+                    "1",
+                    "1 B · 8-bit"
+                  ]
+                ]
+              },
+              {
+                "key": "length",
+                "label": "每请求已保留历史",
+                "min": 256,
+                "max": 32768,
+                "step": 256,
+                "value": 4096,
+                "unit": "token"
+              }
+            ],
+            "code": "const perToken = 2 * 32 * Number(p.heads) * 128 * Number(p.bytes);\nconst perRequest = perToken * p.length;\nconst limit = Math.floor(24 * 1024 ** 3 / perRequest);\nreturn {metrics:[['逻辑 KV / token',fmt(perToken / 1024, 0) + ' KiB'],['逻辑 KV / 请求',fmt(perRequest / 1024 ** 2) + ' MiB'],['可驻留的完整请求',limit]],\n  bars:{title:'各头配置的每请求 KV 内存',unit:'MiB',items:[['MHA',perRequest * 32 / Number(p.heads) / 1024 ** 2],['GQA',perRequest * 8 / Number(p.heads) / 1024 ** 2],['MQA',perRequest / Number(p.heads) / 1024 ** 2]]}};",
+            "tasks": [
+              "在 4096 token 下比较 MHA 与 GQA 的每请求开销。",
+              "把历史翻倍，再把元素字节减半，观察两种变化是否正好抵消。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "32 层、8 个 KV 头、head dim 128、BF16 时每 token 的逻辑 KV 是多少？",
+              "options": [
+                "64 KiB",
+                "128 KiB",
+                "512 KiB"
+              ],
+              "answer": 1,
+              "explanation": "2 × 32 × 8 × 128 × 2 = 131072 字节。"
+            },
+            {
+              "question": "如果 TP=8 且 KV 头只有 1 个，能保证每卡 KV 恰好是单卡的 1/8 吗？",
+              "options": [
+                "能，每个张量都按照 TP 等比切",
+                "能，只要是 BF16",
+                "取决于内核与网络布局，可能发生复制"
+              ],
+              "answer": 2,
+              "explanation": "某些布局会复制少量 KV 头。也可能有特定 head dim 分片设计，须核查。"
+            }
+          ],
+          "interview": [
+            [
+              "KV cache 如何改善复杂度？",
+              "历史 K/V 的投影不必逐轮重算。全注意力下一步仍要扫描先前可见的 KV，单步注意力开销随历史长度增大。"
+            ],
+            [
+              "显存 80 GiB 为什么不能全用作 KV？",
+              "先扣权重和其他常驻数据，再扣 workspace、Graph capture、通信缓冲与安全水位。页面容量还受尾块碎片和前缀共享影响。"
+            ]
+          ],
+          "sources": [
+            [
+              "GQA 论文",
+              "https://arxiv.org/abs/2305.13245"
+            ],
+            [
+              "PagedAttention 论文",
+              "https://arxiv.org/abs/2309.06180"
+            ]
+          ],
+          "related": [
+            "serving-paged-attention",
+            "serving-kv-quantization",
+            "serving-parallel-inference",
+            "gqa-mqa"
+          ]
+        },
+        {
+          "id": "serving-paged-attention",
+          "title": "PagedAttention 与块式 KV 分配",
+          "summary": "用块表解释非连续 KV、动态分配和尾块碎片。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "逻辑到物理",
+              "每个请求有逻辑 token 位置。逻辑块经块表映射到物理块，kernel 按映射访问 KV，使序列增量可从任意空闲块扩展。"
+            ],
+            [
+              "内部碎片和共享",
+              "单个普通序列的未填尾块最多浪费 block_size − 1 个 slot。空闲块可供其他请求使用。共享前缀的块需要引用计数，写入共享尾块前可做 copy-on-write。"
+            ],
+            [
+              "块大小影响",
+              "小块减少尾部浪费，提高共享粒度。大块可能减少表项和访存间接开销。最优点取决于长度分布和 kernel 布局。"
+            ]
+          ],
+          "formula": "blocks_i = ceil(tokens_i / block_size)；tail_waste = Σ(blocks_i × block_size − tokens_i)",
+          "lab": {
+            "intro": "让 4 个不同长度的请求共享物理块池，对比为每个请求预留最大长度的朴素连续布局。固定其余 3 条请求长度为 91、249、511 token。",
+            "controls": [
+              {
+                "key": "current",
+                "label": "请求 A 当前长度",
+                "min": 1,
+                "max": 512,
+                "step": 1,
+                "value": 129,
+                "unit": "token"
+              },
+              {
+                "key": "block",
+                "label": "块大小",
+                "value": "16",
+                "options": [
+                  [
+                    "8",
+                    "8 token"
+                  ],
+                  [
+                    "16",
+                    "16 token"
+                  ],
+                  [
+                    "32",
+                    "32 token"
+                  ],
+                  [
+                    "64",
+                    "64 token"
+                  ]
+                ]
+              },
+              {
+                "key": "limit",
+                "label": "连续布局预留上限",
+                "min": 512,
+                "max": 2048,
+                "step": 128,
+                "value": 1024,
+                "unit": "token / 请求"
+              }
+            ],
+            "code": "const block = Number(p.block);\nconst requests = [p.current,91,249,511];\nconst rows = requests.map((n, i) => [String.fromCharCode(65 + i),n,Math.ceil(n/block),Math.ceil(n/block)*block-n]);\nconst occupied = requests.reduce((sum, n) => sum + Math.ceil(n / block) * block, 0);\nreturn {metrics:[['有效 token',requests.reduce((a,b)=>a+b,0)],['分页分配 slot',occupied],['朴素连续预留 slot',4*p.limit]],table:{headers:['请求','逻辑 token','已分配块','尾块空 slot'],rows},\n  note:'这里只展示无共享的块分配。旧块可以释放和复用，实际预留方案也可以采取更灵活的增长策略。'};",
+            "tasks": [
+              "把请求 A 设为块大小的整数倍，再加一个 token，观察尾块。",
+              "保持长度不变，比较 8 和 64 token 块的表项数和尾部浪费。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "块大小 16，单请求已有 17 token，占几个块？",
+              "options": [
+                "1",
+                "2",
+                "17"
+              ],
+              "answer": 1,
+              "explanation": "第 17 个 token 占用第二块，第二块剩余 15 slots。"
+            },
+            {
+              "question": "块表的主要作用是什么？",
+              "options": [
+                "把逻辑 KV 块映射到物理显存块",
+                "改变注意力的因果关系",
+                "对激活权重做 int4 量化"
+              ],
+              "answer": 0,
+              "explanation": "attention kernel 通过映射访问非连续的物理块。"
+            }
+          ],
+          "interview": [
+            [
+              "PagedAttention 和 FlashAttention 各解决什么问题？",
+              "块式分配和访问解决 KV 地址和容量利用，FlashAttention tiling 解决注意力中间矩阵的 HBM IO。一套 engine 可以兼用。"
+            ],
+            [
+              "beam 的两个分支共享块，什么时候复制？",
+              "共享完整只读前缀。若多个分支对同一共享尾块继续写入，先隔离可写副本，再各自追加，引用归零后回收块。"
+            ]
+          ],
+          "sources": [
+            [
+              "PagedAttention 论文",
+              "https://arxiv.org/abs/2309.06180"
+            ],
+            [
+              "vLLM 前缀缓存设计",
+              "https://docs.vllm.ai/en/stable/design/prefix_caching/"
+            ]
+          ],
+          "related": [
+            "serving-prefix-cache",
+            "serving-flash-decode",
+            "serving-kv-preemption"
+          ]
+        },
+        {
+          "id": "serving-prefix-cache",
+          "title": "Prefix Cache 命中、共享与隔离",
+          "summary": "区分请求命中率与 token 命中率，估算可复用的 Prefill 工作。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "什么可复用",
+              "同模型配置下，因果模型的某个位置只依赖它的前缀。块哈希可以绑定父块、当前位置对应的 token、适配器等影响计算的额外身份。中间一段字符串相同并不足以复用。"
+            ],
+            [
+              "统计口径",
+              "请求命中率以请求数为分母，可复用 token 比例以 prompt token 为分母。对长短混合 workload，两个指标可能反向变化。"
+            ],
+            [
+              "隔离与尾块",
+              "不同模型版本、adapter、位置语义和租户隔离策略关系到缓存命名空间。只缓存完整块的实现会舍去最后一个不足块的共享尾部。"
+            ]
+          ],
+          "formula": "reused = hits × floor(min(prefix, prompt − 1) / block) × block；token_hit = reused / all_prompt_tokens",
+          "lab": {
+            "intro": "固定 100 个 2048-token 请求和 16-token 块。假设复用完整块，至少留最后一个 token 求 logits。调节重复请求数、共同前缀和缓存实际可用比例。",
+            "controls": [
+              {
+                "key": "hot",
+                "label": "可复用同一前缀的请求",
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "value": 70,
+                "unit": "请求"
+              },
+              {
+                "key": "prefix",
+                "label": "共同前缀长度",
+                "min": 0,
+                "max": 2048,
+                "step": 1,
+                "value": 1537,
+                "unit": "token"
+              },
+              {
+                "key": "warm",
+                "label": "命中候选中的缓存可用率",
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "value": 80,
+                "unit": "%"
+              }
+            ],
+            "code": "const shared = Math.floor(Math.min(p.prefix, 2047) / 16) * 16;\nconst hits = shared > 0 ? Math.floor(p.hot * p.warm / 100) : 0;\nconst saved = hits * shared;\nreturn {metrics:[['请求命中率',hits + '%'],['整体 token 命中率',fmt(saved / 204800 * 100) + '%'],['单个命中请求复用',shared + ' token']],\n  bars:{title:'Prefill token 计量',unit:'token',items:[['需要处理（无缓存）',204800],['需要处理（按完整块复用）',204800 - saved],['KV 已复用',saved]]},\n  note:'复用可省掉已缓存 token 的投影等工作。后缀 token 仍可能读取前缀 KV，因此该图无法直接推导端到端加速。'};",
+            "tasks": [
+              "把共同前缀从 31 改为 32，找出完整块边界。",
+              "把共同前缀调短，解释为什么高请求命中率可能只节省少量工作。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "要衡量复用掉多少输入工作，先看哪组数？",
+              "options": [
+                "请求命中数和 prompt token 的命中量",
+                "输出 token 与温度",
+                "模型参数量与 tokenizer 文件大小"
+              ],
+              "answer": 0,
+              "explanation": "输入长度差异大时，请求命中率无法反映整体 token 复用量。"
+            },
+            {
+              "question": "替换 LoRA adapter 后，同 token 文本如何处理？",
+              "options": [
+                "沿用全部 KV",
+                "使用正确的 adapter 命名空间并核查兼容性",
+                "一律丢弃 PAD token 后沿用"
+              ],
+              "answer": 1,
+              "explanation": "adapter 可能改变隐状态和投影，缓存身份必须绑定计算条件。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么共享 system prompt 更容易提升命中？",
+              "字符模板需要转换成实际 token，并且共同部分应位于请求起始处。把变化的字段放在共同模板之后，可以延长匹配前缀。"
+            ],
+            [
+              "开了 prefix cache 为何 TTFT p99 反而更高？",
+              "按命中和未命中分别打点，检查热点 worker 排队、缓存驱逐、哈希或路由负担，并把节省的 prefill 时间与新增等待比较。"
+            ]
+          ],
+          "sources": [
+            [
+              "vLLM 前缀缓存设计",
+              "https://docs.vllm.ai/en/stable/design/prefix_caching/"
+            ],
+            [
+              "SGLang 与 RadixAttention",
+              "https://arxiv.org/abs/2312.07104"
+            ]
+          ],
+          "related": [
+            "serving-cache-routing",
+            "serving-streaming-metrics"
+          ]
+        },
+        {
+          "id": "serving-flash-decode",
+          "title": "FlashAttention 到 Flash-Decoding",
+          "summary": "亲手把多个 KV 分块的 softmax 统计合并，理解长上下文、小 batch decode 的并行。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "FlashAttention 的 IO 优化",
+              "以 tile 在片上计算局部点积和 softmax 统计，避免把整张 attention score / probability 矩阵写回 HBM。稠密全注意力依然处理所有可见的 Q、K 配对。"
+            ],
+            [
+              "沿 KV 维并行",
+              "Decode 常只有一个 query token，query 或 batch 维度可能不足以占满 GPU。Flash-Decoding 将 KV 序列切分后并行求局部注意力和归一化统计，末尾再归并。"
+            ],
+            [
+              "归并稳定性",
+              "块内减局部最大值可防止指数溢出。不同块的归一化基准各异，合并时把块的分母和加权和重标定到同一个全局最大值。"
+            ]
+          ],
+          "formula": "m=max_i m_i；Z=Σ_i e^(m_i−m) Z_i；output=Σ_i e^(m_i−m) N_i / Z",
+          "lab": {
+            "intro": "用一个 query 与四个已经算好的 logits，把标量 V 的 softmax 加权输出分别按全局和分块计算。块末行展示该块对全局归一化的权重。",
+            "controls": [
+              {
+                "key": "delta",
+                "label": "最后一个 logit 加值",
+                "min": -10,
+                "max": 20,
+                "step": 0.5,
+                "value": 7
+              },
+              {
+                "key": "parts",
+                "label": "KV 分块",
+                "value": "2",
+                "options": [
+                  [
+                    "1",
+                    "1 块"
+                  ],
+                  [
+                    "2",
+                    "2 块"
+                  ],
+                  [
+                    "4",
+                    "4 块"
+                  ]
+                ]
+              }
+            ],
+            "code": "const scores = [0.4, 1.4, 0.9, 0.4 + p.delta];\nconst values = [1, 3, -2, 8];\nconst blockSize = scores.length / Number(p.parts);\nconst parts = [];\nfor (let start = 0; start < scores.length; start += blockSize) {\n  const block = scores.slice(start, start + blockSize);\n  const max = Math.max(...block);\n  const exp = block.map(x => Math.exp(x-max));\n  parts.push({max, z: exp.reduce((a,b)=>a+b,0), n: exp.reduce((acc,x,i)=>acc+x*values[start+i],0)});\n}\nconst globalMax = Math.max(...scores);\nconst global = scores.map(x => Math.exp(x-globalMax));\nconst direct = global.reduce((sum,x,i)=>sum+x*values[i],0)/global.reduce((a,b)=>a+b,0);\nconst weights = parts.map(x => Math.exp(x.max - globalMax));\nconst z = parts.reduce((acc,x,i)=>acc+x.z*weights[i],0);\nconst out = parts.reduce((acc,x,i)=>acc+x.n*weights[i],0) / z;\nreturn {metrics:[['全局 softmax',fmt(direct, 6)],['分块归并',fmt(out, 6)],['绝对误差',Math.abs(direct-out).toExponential(2)]],\n  table:{headers:['块','局部 max','局部 Z','局部输出 N/Z','对全局 Z 的占比'],rows:parts.map((x,i)=>[i+1,fmt(x.max),fmt(x.z),fmt(x.n/x.z),fmt(x.z*weights[i]/z*100)+'%'])}};",
+            "tasks": [
+              "把 2 块变成 4 块，检查全局结果。",
+              "增大最后一个 logit，查看末块权重，判断直接平均各块输出的偏差。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "分块输出能否直接取平均？",
+              "options": [
+                "可以，每块 token 数相同时",
+                "可以，只要减去局部最大值",
+                "一般不行，要按全局 softmax 质量加权"
+              ],
+              "answer": 2,
+              "explanation": "块大小相同仍不保证各块的指数权重总和相同。"
+            },
+            {
+              "question": "Flash-Decoding 在什么情形增加有用的工作并行度？",
+              "options": [
+                "query 很少且 KV 历史长",
+                "KV 只有一个元素",
+                "输出 token 已经预先确定"
+              ],
+              "answer": 0,
+              "explanation": "沿 KV 维分块为更多 thread blocks 提供并行工作。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么切更多 KV 分块不一定更快？",
+              "计算和显存流量之外，还有部分输出写回和二次 reduction。短序列或大 batch 已有足够并行时，这些成本可能盖过收益。"
+            ],
+            [
+              "FlashAttention 会改变全注意力的模型结果吗？",
+              "算法计算同一个稠密注意力。低精度和运算重排会带来数值误差，应按 dtype 对比参考输出容差。"
+            ]
+          ],
+          "sources": [
+            [
+              "FlashAttention 论文",
+              "https://arxiv.org/abs/2205.14135"
+            ],
+            [
+              "PyTorch Flash-Decoding 实现说明",
+              "https://pytorch.org/blog/flash-decoding/"
+            ]
+          ],
+          "related": [
+            "serving-prefill-decode",
+            "serving-paged-attention",
+            "training-flashattention-io"
+          ]
+        },
+        {
+          "id": "serving-sliding-window",
+          "title": "滑动窗口与混合长上下文 KV",
+          "summary": "按逐层注意力模式估算可保留窗口和全局 KV 的增长。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "局部与全局层",
+              "局部注意力层只访问近期的窗口，已确定不会被后续 query 使用的旧 KV 槽可循环覆盖。全局层仍需保留完整历史。"
+            ],
+            [
+              "堆叠与可见性",
+              "局部层叠加可以逐层传播更远的信息，但依赖路径和全注意力不同。缩短一个全注意力模型的历史会改变其语义，应通过质量评测验证。"
+            ],
+            [
+              "位置连续性",
+              "循环缓冲槽位是物理地址。RoPE 等位置处理仍要使用模型定义的逻辑 token 位置，别把环形下标当位置 ID。"
+            ]
+          ],
+          "formula": "bytes = bytes_per_layer_token × (L_global × T + L_local × min(T,W))",
+          "lab": {
+            "intro": "固定 BF16、每层 8 个 KV 头和 128 维 head、总共 32 层。窗口包括当前 token，且每层 KV 的分配粒度一致。图中分别呈现同样上下文下的不同层配置。",
+            "controls": [
+              {
+                "key": "history",
+                "label": "历史含当前 token",
+                "min": 1024,
+                "max": 65536,
+                "step": 1024,
+                "value": 32768,
+                "unit": "token"
+              },
+              {
+                "key": "window",
+                "label": "局部窗口",
+                "min": 512,
+                "max": 16384,
+                "step": 512,
+                "value": 4096,
+                "unit": "token"
+              },
+              {
+                "key": "global",
+                "label": "全局层数量",
+                "min": 0,
+                "max": 32,
+                "step": 1,
+                "value": 8,
+                "unit": "层"
+              }
+            ],
+            "code": "const gib = 2 * 8 * 128 * 2 / 1024**3;\nconst retained = Math.min(p.history,p.window);\nconst full = 32*p.history*gib;\nconst mixed = (p.global*p.history + (32-p.global)*retained)*gib;\nreturn {metrics:[['全局层保留',p.history + ' token / 层'],['局部层最多保留',retained + ' token / 层'],['混合配置节省空间',fmt((1-mixed/full)*100)+'%']],\n  bars:{title:'当前单请求逻辑 KV',unit:'GiB',items:[['全局层 32 个',full],['当前混合配置',mixed],['全局层 0 个',32*retained*gib]]}};",
+            "tasks": [
+              "固定 8 个全局层，把历史逐渐拉长，解释窗口之外的容量增长。",
+              "让历史进入局部窗口内，观察全局与局部布局。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "混合模型里缓存多长的 KV，首先要按什么划分？",
+              "options": [
+                "不同层的可见窗口",
+                "tokenizer 的词表行号",
+                "前端 API URL"
+              ],
+              "answer": 0,
+              "explanation": "全局层与局部层对旧 token 的访问范围有差异。"
+            },
+            {
+              "question": "超过窗口后，所有注意力层的 KV 都会停止增长吗？",
+              "options": [
+                "一定会",
+                "只有固定局部窗口的层可以有界，全局层仍增长",
+                "仅多 GQA 头时增长"
+              ],
+              "answer": 1,
+              "explanation": "全局注意力层需要可见的整个历史。"
+            }
+          ],
+          "interview": [
+            [
+              "窗口缩短可能牺牲哪些能力？",
+              "长距精确检索、跨段引用和多步相关性会受影响，程度由层布局和训练过程决定。用长度分桶的任务验证。"
+            ],
+            [
+              "插入 attention sink 会怎么改变预算？",
+              "除了最近 W 个位置，还要保留指定的早期 token 或其他全局位置集合。容量预算按两集合并集计算。"
+            ]
+          ],
+          "sources": [
+            [
+              "Mistral 7B 论文",
+              "https://arxiv.org/abs/2310.06825"
+            ],
+            [
+              "StreamingLLM 论文",
+              "https://arxiv.org/abs/2309.17453"
+            ]
+          ],
+          "related": [
+            "serving-kv-cache",
+            "serving-kv-quantization"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serving-scheduler",
+      "title": "批处理、调度与执行优化",
+      "description": "跟踪每轮活跃序列、等待和 KV 空间，理解吞吐与延迟如何相互影响。",
+      "lessons": [
+        {
+          "id": "serving-continuous-batching",
+          "title": "Continuous Batching 与迭代级调度",
+          "summary": "对比固定批与迭代级补位，观察短请求完成后的空槽是否有效利用。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "固定批",
+              "整个 batch 的成员在启动时确定。已结束请求可返回结果，但如果下一批必须等同批长请求完成，结束后的空槽会空闲。"
+            ],
+            [
+              "逐轮重新选择",
+              "一次 Decode 迭代给每条活跃请求推进一个 token。下一轮把结束或取消的请求移除，再按可用 token 和 KV 预算补进新请求。"
+            ],
+            [
+              "容量和延迟",
+              "越主动补位通常越能提高利用率。真实迭代时间还依赖 token shape、显存和 prefill 占用，批太大时单请求 TPOT 可能上升。"
+            ]
+          ],
+          "formula": "slot utilization = Σ completed output tokens / (B_max × elapsed iterations)",
+          "lab": {
+            "intro": "请求 A、B 同时到达，各有一长一短。C 到 F 按间隔到达。每轮耗时固定，只模拟 Decode，一槽同一时刻容纳一条请求。开始轮从 0 计，完成轮为边界时刻。",
+            "controls": [
+              {
+                "key": "long",
+                "label": "请求 A 输出长度",
+                "min": 4,
+                "max": 24,
+                "step": 1,
+                "value": 12,
+                "unit": "token"
+              },
+              {
+                "key": "gap",
+                "label": "C 到 F 的到达间隔",
+                "min": 1,
+                "max": 5,
+                "step": 1,
+                "value": 2,
+                "unit": "轮"
+              },
+              {
+                "key": "slots",
+                "label": "最大活跃请求数",
+                "min": 1,
+                "max": 4,
+                "step": 1,
+                "value": 2,
+                "unit": "个"
+              }
+            ],
+            "code": "const jobs = [p.long,2,3,2,4,3].map((length,i)=>({name:String.fromCharCode(65+i), length, arrival: Math.max(0,i-1)*p.gap}));\nfunction simulate(continuous) {\n  const pending = jobs.map(job=>({...job, left:job.length}));\n  let active = [];\n  let tick = 0;\n  const done = [];\n  while (pending.length || active.length) {\n    if (continuous || !active.length) {\n      while (active.length < p.slots && pending.length && pending[0].arrival <= tick) {\n        const job = pending.shift();\n        job.start = tick;\n        active.push(job);\n      }\n    }\n    tick += 1;\n    for (const job of active) {\n      job.left -= 1;\n      if (!job.left) done.push({...job,end:tick});\n    }\n    active = active.filter(job=>job.left);\n  }\n  return {tick, done:Object.fromEntries(done.map(job=>[job.name,job]))};\n}\nconst staticBatch = simulate(false);\nconst continuous = simulate(true);\nconst work = jobs.reduce((sum,job)=>sum+job.length,0);\nreturn {metrics:[['固定批总轮数',staticBatch.tick],['连续批总轮数',continuous.tick],['固定批 / 连续批槽位利用率',fmt(work/(staticBatch.tick*p.slots)*100,1)+'% / '+fmt(work/(continuous.tick*p.slots)*100,1)+'%']], table:{headers:['请求','到达轮','输出 token','固定等待轮','连续等待轮','固定完成轮','连续完成轮'],rows:jobs.map(({name,arrival,length})=>[name,arrival,length,staticBatch.done[name].start-arrival,continuous.done[name].start-arrival,staticBatch.done[name].end,continuous.done[name].end])}};",
+            "tasks": [
+              "固定 2 槽，延长请求 A，观察 C 到 F 的等待。",
+              "改为 1 槽，验证两种策略为什么合并成同一个结果。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "Continuous batching 重新选活跃请求的典型粒度？",
+              "options": [
+                "模型训练 epoch",
+                "请求迭代",
+                "服务副本重启"
+              ],
+              "answer": 1,
+              "explanation": "每轮按完成、取消、到达和资源决定批的成员。"
+            },
+            {
+              "question": "为什么连续批通常还配合页式 KV 管理？",
+              "options": [
+                "请求的生命周期和缓存增长彼此独立",
+                "要求所有请求长度相同",
+                "需要清空 GPU 权重才能换槽"
+              ],
+              "answer": 0,
+              "explanation": "动态增删请求时，独立的块表可以回收并重用 KV 槽。"
+            }
+          ],
+          "interview": [
+            [
+              "固定批长请求拖住另一个已结束请求，是客户端一定拿不到结果吗？",
+              "实现可以立即发完短请求的最后输出。关键是引擎能否在长请求结束前用腾出的 GPU 槽处理新请求。"
+            ],
+            [
+              "配置 max_num_seqs 后吞吐仍受限，下一步查什么？",
+              "查看单轮 token budget、KV 可用块、prefill chunk、batch shape 分布、schedule 与 GPU trace，再区分 slot 上限与真实资源约束。"
+            ]
+          ],
+          "sources": [
+            [
+              "Orca 论文",
+              "https://www.usenix.org/conference/osdi22/presentation/yu"
+            ],
+            [
+              "PagedAttention 论文",
+              "https://arxiv.org/abs/2309.06180"
+            ]
+          ],
+          "related": [
+            "serving-chunked-prefill",
+            "serving-admission-control",
+            "serving-capacity"
+          ]
+        },
+        {
+          "id": "serving-chunked-prefill",
+          "title": "Chunked Prefill 与 Decode 干扰",
+          "summary": "改变单轮 Prefill token 预算，观察首 token 与在途流式请求卡顿的权衡。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "大段 Prefill 干扰",
+              "长输入通常集中消耗较多算力。若一轮排入整个 prompt，在途请求等待当前轮结束后才得到下一个 token，ITL 会出现尖峰。"
+            ],
+            [
+              "切块的调度",
+              "把 prompt 按可用 token 预算切成块，块之间可推进 Decode。后继块需要已有块的 KV 以满足因果依赖。"
+            ],
+            [
+              "两种成本",
+              "更小的块限制单轮停顿，可能增加调度次数和构建部分请求的总时间。过长的块会重新制造尾延迟。"
+            ]
+          ],
+          "formula": "chunks = ceil(prompt / chunk)；chunk stall ≈ tokens_chunk / R_prefill + a",
+          "lab": {
+            "intro": "用串行教学模型比较。一轮先处理 3 ms 的 Decode，再做 0.25 ms 固定开销与每 token 0.005 ms 的 Prefill。每一个合并轮结束时发出 Decode token，最后一轮结束后发出新请求首 token。",
+            "controls": [
+              {
+                "key": "prompt",
+                "label": "新请求的 prompt",
+                "min": 256,
+                "max": 32768,
+                "step": 256,
+                "value": 4096,
+                "unit": "token"
+              },
+              {
+                "key": "chunk",
+                "label": "每轮 Prefill 上限",
+                "min": 128,
+                "max": 4096,
+                "step": 128,
+                "value": 512,
+                "unit": "token"
+              }
+            ],
+            "code": "const chunks = Math.ceil(p.prompt/p.chunk);\nconst step = 3 + 0.25 + Math.min(p.prompt,p.chunk)*0.005;\nconst unchunked = 3 + 0.25 + p.prompt*0.005;\nconst ttft = 3.25*chunks + p.prompt*0.005;\nreturn {metrics:[['分块轮数',chunks],['在途流的最大 ITL',fmt(step)+' ms'],['新请求 TTFT',fmt(ttft)+' ms']], bars:{title:'同一输入的两个延迟指标',unit:'ms',items:[['整段 Prefill · 在途 ITL',unchunked],['切块 Prefill · 在途 ITL',step],['整段 Prefill · 新请求 TTFT',unchunked],['切块 Prefill · 新请求 TTFT',ttft]]},\n  note:'真实 fused batch 的耗时取决于两类 token 的并行与硬件利用率，需要用实际延迟曲线选预算。'};",
+            "tasks": [
+              "把 chunk 从 4096 降到 512，比较两个延迟指标的变化方向。",
+              "固定较小的 chunk 后增加 prompt，检查在途最大 ITL 与新请求 TTFT 的差别。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "Chunked prefill 直接改善的是哪种干扰？",
+              "options": [
+                "多个模型版本的词表冲突",
+                "长 prompt 抢占一整个很长的 GPU 迭代",
+                "缓存分配中 K/V 的 dtype 不同"
+              ],
+              "answer": 1,
+              "explanation": "让长 prompt 工作分散到多个迭代，给 decode 在中间推进的机会。"
+            },
+            {
+              "question": "切块越小越好？",
+              "options": [
+                "对 TTFT 和 ITL 都总是更好",
+                "只有当不做 Decode 时才总更好",
+                "存在折中，轮次与固定开销会上升"
+              ],
+              "answer": 2,
+              "explanation": "较小的 chunk 通常降低单轮停顿，同时可能增加新请求的首 token 时间。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么把 max batched tokens 设得很大可能让 ITL 恶化？",
+              "一轮容纳的 prompt token 更多，即使整体 throughput 变好，活跃流仍需等更长的一轮结束。分长度与负载测 p95/p99。"
+            ],
+            [
+              "Chunked Prefill 与 P/D 分离怎样选？",
+              "先通过同机切块验证干扰是否可控。若严格 ITL、阶段容量不匹配或隔离要求主导，再估算分离新增的传输与调度开销。"
+            ]
+          ],
+          "sources": [
+            [
+              "Sarathi-Serve 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/agrawal"
+            ],
+            [
+              "vLLM 优化说明",
+              "https://docs.vllm.ai/en/stable/configuration/optimization/"
+            ]
+          ],
+          "related": [
+            "serving-continuous-batching",
+            "serving-pd-disaggregation"
+          ]
+        },
+        {
+          "id": "serving-kv-preemption",
+          "title": "KV 压力、抢占与恢复",
+          "summary": "估算主机换页和重算成本，判断何时应优先管住 admission。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "何时抢占",
+              "Decode 需要为下一步追加 KV。若物理块不足，可以暂停部分序列回收它们的块。持续抢占意味着入场请求数与内存预算失衡。"
+            ],
+            [
+              "重算与换入",
+              "重算保留 token ID，恢复时重新构建缺失 KV。换页把 KV 搬出和搬回 GPU，消耗链路带宽和主机内存。若部分 KV 仍可复用，只计缺失段。"
+            ],
+            [
+              "对流式客户端的影响",
+              "暂停期间客户端会看到 ITL 变长。被抢占的生成序列回放时需保留已采样 token 与位置，恢复后只发送增量。"
+            ]
+          ],
+          "formula": "t_swap ≈ 2 × missing_bytes / bandwidth + fixed overhead；t_recompute ≈ missing_tokens / replay_rate",
+          "lab": {
+            "intro": "固定每 token 128 KiB KV，双向 swap 串行叠加 2 ms 固定开销。用有效带宽和实测等效回放速率估算，时间均包含恢复所需的工作。",
+            "controls": [
+              {
+                "key": "missing",
+                "label": "缺失缓存",
+                "min": 128,
+                "max": 32768,
+                "step": 128,
+                "value": 4096,
+                "unit": "token"
+              },
+              {
+                "key": "bandwidth",
+                "label": "主机链路有效带宽",
+                "min": 4,
+                "max": 128,
+                "step": 2,
+                "value": 24,
+                "unit": "GB/s"
+              },
+              {
+                "key": "rate",
+                "label": "等效回放速率",
+                "min": 2000,
+                "max": 100000,
+                "step": 2000,
+                "value": 32000,
+                "unit": "token/s"
+              }
+            ],
+            "code": "const bytes = p.missing*128*1024;\nconst swap = 2*bytes/(p.bandwidth*1e9)*1000+2;\nconst recompute = p.missing/p.rate*1000;\nreturn {metrics:[['需移出的数据',fmt(bytes/1024**2)+' MiB'],['估算更短',swap<recompute?'换页':swap>recompute?'重算':'持平'],['恢复成本之差',fmt(Math.abs(swap-recompute))+' ms']], bars:{title:'缺失 KV 的恢复策略',unit:'ms',items:[['移出 + 换回',swap],['重新构建缺失 KV',recompute]]},\n  note:'若换页能与其他工作重叠，客户端观测到的开销可能低于两次传输的总和。大量并发共享链路时也可能更高。'};",
+            "tasks": [
+              "增大回放速率，找到更适合重算的区间。",
+              "降低有效链路带宽，再判断加主机缓存是否能缓解 ITL。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "重算模式保留什么以正确恢复？",
+              "options": [
+                "至少保存 token 序列和计算所需身份",
+                "只保存每个 token 的 UTF-8 字符数",
+                "只保存最新的输出词"
+              ],
+              "answer": 0,
+              "explanation": "输入及已生成 token 决定要重放的因果历史。"
+            },
+            {
+              "question": "近期频繁抢占最直接查什么？",
+              "options": [
+                "显存 KV 高水位、等待队列、并发与长度分布",
+                "网页字体",
+                "日志保留天数"
+              ],
+              "answer": 0,
+              "explanation": "结合 GPU KV blocks、队列和请求长短判断是否超量 admission。"
+            }
+          ],
+          "interview": [
+            [
+              "缓存不足时为什么不能只看显存使用率？",
+              "多数引擎预先分配 KV 池，设备总体显存可能一直很高。重点看空闲块、active KV、回收速度、排队与 preemption 事件。"
+            ],
+            [
+              "如何避免一个请求反复被抢占？",
+              "限制入场 token 与活跃数，长请求分档，给在途请求留增长余量，采用带等待补偿或重试上限的调度策略。"
+            ]
+          ],
+          "sources": [
+            [
+              "vLLM 优化说明",
+              "https://docs.vllm.ai/en/stable/configuration/optimization/"
+            ],
+            [
+              "FastServe 论文",
+              "https://www.usenix.org/conference/nsdi26/presentation/wu-bingyang"
+            ]
+          ],
+          "related": [
+            "serving-paged-attention",
+            "serving-admission-control",
+            "serving-trace-diagnosis"
+          ]
+        },
+        {
+          "id": "serving-admission-control",
+          "title": "流量准入、Deadline 与公平性",
+          "summary": "用小队列比较 FIFO 和 deadline 调度，量化过载时继续接单的代价。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "准入看剩余预算",
+              "估算排队与执行是否能在 deadline 前完成。超预算可快速拒绝、进入离线队列、降级或让客户端退避。"
+            ],
+            [
+              "首 token 与生成中间隔",
+              "等待中的请求关注首 token deadline，在途流还要保证每次输出间隔。调度器可保留 Decode 预算并对等待者提供 aging 或按租户分配份额。"
+            ],
+            [
+              "公平性",
+              "EDF 优先绝对 deadline 较早的工作，适用于对剩余服务有可靠估计的场景。拥挤时仍需容量限制，长期的严格优先级可能饿死背景流量。"
+            ]
+          ],
+          "formula": "slack_i = deadline_i − now − estimated_service_i",
+          "lab": {
+            "intro": "四个 Prefill 请求在 t=0 同时排队。A 最先入队且较长，B/C 更紧急。模拟单执行槽、非抢占的 FIFO 与 EDF。跳过已经无法按时完成的工作可作为简化的准入。",
+            "controls": [
+              {
+                "key": "long",
+                "label": "请求 A 的执行耗时",
+                "min": 20,
+                "max": 180,
+                "step": 5,
+                "value": 100,
+                "unit": "ms"
+              },
+              {
+                "key": "deadline",
+                "label": "请求 B 的绝对 deadline",
+                "min": 30,
+                "max": 140,
+                "step": 5,
+                "value": 55,
+                "unit": "ms"
+              },
+              {
+                "key": "reject",
+                "label": "跳过预计超时请求",
+                "value": "no",
+                "options": [
+                  [
+                    "no",
+                    "继续服务"
+                  ],
+                  [
+                    "yes",
+                    "快速拒绝"
+                  ]
+                ]
+              }
+            ],
+            "code": "const jobs = [['A',p.long,150],['B',35,p.deadline],['C',25,85],['D',40,220]];\nfunction simulate(edf) {\n  const sorted = edf ? [...jobs].sort((a,b)=>a[2]-b[2]) : jobs;\n  let now = 0;\n  const rows = sorted.map(([name,service,deadline])=>{\n    const end = now + service;\n    if (end > deadline && p.reject === 'yes') return [name,deadline,now,service,'—','拒绝'];\n    const row = [name,deadline,now,service,end,end<=deadline?'达标':'超时'];\n    now = end;\n    return row;\n  });\n  return rows;\n}\nconst fifo = simulate(false), edf = simulate(true);\nconst count = rows=>rows.filter(r=>r[5]==='达标').length;\nreturn {metrics:[['FIFO 达标请求',count(fifo)+' / 4'],['EDF 达标请求',count(edf)+' / 4']],\n  table:{headers:['策略','请求','截止 ms','决定或开始 ms','服务 ms','完成 ms','状态'],rows:[...fifo.map(r=>['FIFO',...r]),...edf.map(r=>['EDF',...r])]},\n  note:'真实 serving 需要同时处理已在生成中的流，动态更新耗时估计，并给低优先级请求最小份额。'};",
+            "tasks": [
+              "先不拒绝，增加请求 A 的执行时间，比较 B/C 状态。",
+              "允许拒绝后，用同一负载观察后续请求是否被释放的服务时间救回。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "持续过载，单纯把请求排队更久会怎样？",
+              "options": [
+                "增加超时与在途资源压力",
+                "保证每个请求用时低于 deadline",
+                "提高每卡可容纳的 KV token"
+              ],
+              "answer": 0,
+              "explanation": "超过服务能力时队列持续累积，排队本身消耗 SLO 预算。"
+            },
+            {
+              "question": "只有严格高优先级调度时低优先级请求可能遇到什么？",
+              "options": [
+                "只影响模型输出温度",
+                "始终优先完成",
+                "长时间得不到执行"
+              ],
+              "answer": 2,
+              "explanation": "需要份额、预留时间片或随等待增长的优先级。"
+            }
+          ],
+          "interview": [
+            [
+              "网关该如何处理取消？",
+              "把取消传递给引擎和数据面，及时停止调度、回收 KV、断开流并将取消单独计数。处理已排到流水线的工作与同步竞态。"
+            ],
+            [
+              "用户请求跨副本重试该怎么限？",
+              "从同一端到端 deadline 扣减，限制重试预算并退避。已经流式发出内容时要定义幂等或续传语义，避免重复输出。"
+            ]
+          ],
+          "sources": [
+            [
+              "FastServe 论文",
+              "https://www.usenix.org/conference/nsdi26/presentation/wu-bingyang"
+            ],
+            [
+              "Sarathi-Serve 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/agrawal"
+            ]
+          ],
+          "related": [
+            "serving-streaming-metrics",
+            "serving-goodput",
+            "serving-kv-preemption"
+          ]
+        },
+        {
+          "id": "serving-cuda-graphs",
+          "title": "CUDA Graph 捕获、Batch Bucket 与 Padding",
+          "summary": "比较 eager launch 和图重放，找到形状填充压过启动节省的区间。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "Graph 重放",
+              "把固定工作拓扑的一组 kernel 和依赖捕获成图，减少后续 dispatch 开销。重放一般要求稳定的地址和布局，内容可写入预分配缓冲。"
+            ],
+            [
+              "离散捕获形状",
+              "引擎为若干 batch bucket 预捕获，根据本轮形状向上找适配的 bucket，并对无效项作掩码。超过覆盖形状或遇到未支持的动态算子，可回退。"
+            ],
+            [
+              "工程代价",
+              "更多 bucket 有机会减少填充，但通常增加捕获时间、图和 workspace 占用。CPU launch 主导的小 Decode 步更容易从图重放受益。"
+            ]
+          ],
+          "formula": "t_eager ≈ n_kernels × launch + B × t_lane；t_graph ≈ replay + bucket(B) × t_lane",
+          "lab": {
+            "intro": "对比两种可捕获集合。80 个 kernel 的单次 eager dispatch 采用你选择的开销，图重放固定 10 μs，按每个槽 3 μs 估算工作。这里只做串行加法模型。",
+            "controls": [
+              {
+                "key": "batch",
+                "label": "真实 batch size",
+                "min": 1,
+                "max": 256,
+                "step": 1,
+                "value": 35,
+                "unit": "请求"
+              },
+              {
+                "key": "launch",
+                "label": "每次 eager launch",
+                "min": 0.5,
+                "max": 6,
+                "step": 0.5,
+                "value": 2,
+                "unit": "μs"
+              },
+              {
+                "key": "scheme",
+                "label": "捕获集合",
+                "value": "powers",
+                "options": [
+                  [
+                    "powers",
+                    "2 的整数次幂，直到 128"
+                  ],
+                  [
+                    "dense",
+                    "1、8、16、32、48、64、96、128、192、256"
+                  ]
+                ]
+              }
+            ],
+            "code": "const pools = {powers:[1,2,4,8,16,32,64,128],dense:[1,8,16,32,48,64,96,128,192,256]};\nconst bucket = pools[p.scheme].find(n=>n>=p.batch);\nconst eager = 80*p.launch + 3*p.batch;\nconst graph = bucket ? 10 + 3*bucket : eager;\nreturn {metrics:[['重放 bucket',bucket ?? '超出，回退 eager'],['填充空槽',bucket?bucket-p.batch:0],['估算 eager / 执行耗时',fmt(eager/graph,2)+'×']],\n  bars:{title:'单个迭代开销',unit:'μs',items:[['Eager',eager],['当前捕获方案',graph]]},\n  note:'实际 kernel 的耗时不一定和 batch 大小线性，Graph 内存、捕获形状限制和重放并行也应测量。'};",
+            "tasks": [
+              "在 batch=33 时切换 bucket 策略，比较填充与耗时。",
+              "把 eager launch 调小，再挑一个接近翻倍边界的形状，检查重放是否还划算。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "Graph 重放对哪类问题最直接？",
+              "options": [
+                "CPU 每轮发射很多小 kernel 的开销",
+                "生成样本中类别不均衡",
+                "路由缓存被驱逐"
+              ],
+              "answer": 0,
+              "explanation": "将多个 kernel launch 提交为图的 replay。"
+            },
+            {
+              "question": "捕获更多 bucket 的主要成本是什么？",
+              "options": [
+                "输入 token 必须加密",
+                "图、状态与 workspace 的显存以及启动捕获时间",
+                "强制改变输出采样算法"
+              ],
+              "answer": 1,
+              "explanation": "形状越多，捕获、存储和预热成本累积。"
+            }
+          ],
+          "interview": [
+            [
+              "Graph 下同一地址可以处理不同请求吗？",
+              "可以把不同批的数据拷入图引用的静态缓冲区。还要更新索引、长度与 mask，并确保不会在前轮完成前覆盖活跃缓冲。"
+            ],
+            [
+              "为什么只能捕获部分 batch 或算子？",
+              "动态控制流、形状、内存分配和个别 kernel 可能不满足捕获约束。用预定义 bucket、piecewise graphs 或 eager fallback。"
+            ]
+          ],
+          "sources": [
+            [
+              "vLLM CUDA Graphs 设计",
+              "https://docs.vllm.ai/en/stable/design/cuda_graphs/"
+            ],
+            [
+              "CUDA 编程指南 · CUDA Graphs",
+              "https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html"
+            ]
+          ],
+          "related": [
+            "serving-continuous-batching",
+            "serving-trace-diagnosis"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serving-optimization",
+      "title": "量化、推测解码与模型部署",
+      "description": "比较更换数据精度和投机路径所产生的成本，理解并行服务的带宽边界。",
+      "lessons": [
+        {
+          "id": "serving-weight-quantization",
+          "title": "权重量化、激活量化与 Kernel 支持",
+          "summary": "估算带分组元数据的权重存储，将容量变化与吞吐变化分开。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "精度记法",
+              "W4A16 常表示权重为 4-bit，激活以 16-bit 计算，具体由内核决定。W8A8 则需要权重和激活的量化及适配的整数或 FP8 矩阵乘。"
+            ],
+            [
+              "带元数据的压缩",
+              "每组需 scale，有些格式还保存 zero point。张量 padding、对齐、部分高精度权重和加载阶段的临时内存也要预算。"
+            ],
+            [
+              "标定与性能",
+              "AWQ 以激活统计保护更敏感的权重通道，SmoothQuant 通过等价缩放把部分量化难度从激活转向权重。跑任务质量和不同 batch/上下文的实际 kernel 基准。"
+            ]
+          ],
+          "formula": "effective_bits ≈ weight_bits + scale_and_zero_bits / group_size",
+          "lab": {
+            "intro": "估算所有权重都按同一格式打包的空间，忽略混合精度、组末对齐与临时反量化缓冲。模型参数量按十亿计，存储结果以 GiB 显示。",
+            "controls": [
+              {
+                "key": "model",
+                "label": "参数规模",
+                "min": 1,
+                "max": 100,
+                "step": 1,
+                "value": 13,
+                "unit": "B"
+              },
+              {
+                "key": "bits",
+                "label": "量化格式",
+                "value": "4",
+                "options": [
+                  [
+                    "4",
+                    "W4"
+                  ],
+                  [
+                    "8",
+                    "W8"
+                  ]
+                ]
+              },
+              {
+                "key": "group",
+                "label": "每组参数数",
+                "value": "128",
+                "options": [
+                  [
+                    "32",
+                    "32"
+                  ],
+                  [
+                    "64",
+                    "64"
+                  ],
+                  [
+                    "128",
+                    "128"
+                  ],
+                  [
+                    "256",
+                    "256"
+                  ]
+                ]
+              },
+              {
+                "key": "metadata",
+                "label": "每组元数据",
+                "value": "16",
+                "options": [
+                  [
+                    "16",
+                    "16-bit scale"
+                  ],
+                  [
+                    "32",
+                    "16-bit scale + 16-bit zero"
+                  ]
+                ]
+              }
+            ],
+            "code": "const n = p.model * 1e9, group = Number(p.group), bits = Number(p.bits), meta = Number(p.metadata);\nconst raw = n*bits/8/1024**3;\nconst metadata = Math.ceil(n/group)*meta/8/1024**3;\nconst bf16 = n*2/1024**3;\nconst quant = raw + metadata;\nreturn {metrics:[['等效位宽',fmt(quant*1024**3*8/n,3)+' bit/参数'],['相对 BF16 压缩比',fmt(bf16/quant)+'×'],['量化后合计',fmt(quant)+' GiB']],\n  bars:{title:'权重和元数据',unit:'GiB',items:[['BF16',bf16],['量化参数本体',raw],['量化元数据',metadata],['量化合计',quant]]},\n  note:'没有计入 KV、算子 workspace、通信缓冲与捕获额外占用。显存减少也需要内核支持才能变成时延收益。'};",
+            "tasks": [
+              "把 group size 从 128 调到 32，比较元数据比例变化。",
+              "比较 W4 和 W8，计算当前模型可给 KV 留下多少额外显存。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "W4A16 表示 KV cache 必须是 4-bit 吗？",
+              "options": [
+                "必须",
+                "KV 精度是另一个选择",
+                "只有 GQA 时必须"
+              ],
+              "answer": 1,
+              "explanation": "权重、激活、KV 的 dtype 独立选型并由 kernel 支持约束。"
+            },
+            {
+              "question": "减小量化分组对空间的直接影响是什么？",
+              "options": [
+                "每参数元数据开销可能上升",
+                "scale 数量下降",
+                "模型参数数下降"
+              ],
+              "answer": 0,
+              "explanation": "每组一个 scale，组越小，需存 scale 的组越多。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么 W4 weight-only 在大 batch 上有时加速有限？",
+              "大 batch 权重复用更好，瓶颈可能转到矩阵乘或 KV。反量化、packing 布局、融合与低比特 Tensor Core 路径也决定真实耗时。"
+            ],
+            [
+              "灰度验证关注哪些输出？",
+              "用领域任务、长输入、稀有 token、结构化输出与多语言等分片比较质量，记录同请求对照、近似 logits 漂移和端到端延迟。"
+            ]
+          ],
+          "sources": [
+            [
+              "AWQ 论文",
+              "https://arxiv.org/abs/2306.00978"
+            ],
+            [
+              "SmoothQuant 论文",
+              "https://arxiv.org/abs/2211.10438"
+            ]
+          ],
+          "related": [
+            "serving-kv-quantization",
+            "serving-prefill-decode"
+          ]
+        },
+        {
+          "id": "serving-kv-quantization",
+          "title": "KV Cache 量化与长上下文",
+          "summary": "计算低比特 KV 的元数据与未量化近期缓存，分辨收益对上下文长度的依赖。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "压缩的是状态",
+              "Decode 每步读取历史 KV。量化可节省驻留空间与读带宽，实际速度取决于读写路径、反量化和量化内核的融合。"
+            ],
+            [
+              "轴与残差段",
+              "KIVI 在其方案中按通道量化 Key，按 token 量化 Value，并保留近期半精度残差段。它们是根据所观察分布选择的轴。"
+            ],
+            [
+              "质量与兼容性",
+              "要核对 FP8/int8 量化 scale 和 kernel 支持，按输入长度、上下文信息位置、长文本检索与生成质量分别评估。"
+            ]
+          ],
+          "formula": "cache ≈ elements × [(T−R) × (b/8 + scale_bytes/group) + R × 2]",
+          "lab": {
+            "intro": "使用 BF16 基线每 token 128 KiB、简化为每 64 元素一个 16-bit scale。最近 R 个 token 仍用 BF16，其余做统一位宽量化。",
+            "controls": [
+              {
+                "key": "history",
+                "label": "已保留历史",
+                "min": 256,
+                "max": 65536,
+                "step": 256,
+                "value": 8192,
+                "unit": "token"
+              },
+              {
+                "key": "residual",
+                "label": "近期 BF16 缓冲",
+                "min": 0,
+                "max": 4096,
+                "step": 128,
+                "value": 512,
+                "unit": "token"
+              },
+              {
+                "key": "bits",
+                "label": "较旧 KV 位宽",
+                "value": "4",
+                "options": [
+                  [
+                    "8",
+                    "8 bit"
+                  ],
+                  [
+                    "4",
+                    "4 bit"
+                  ],
+                  [
+                    "2",
+                    "2 bit"
+                  ]
+                ]
+              }
+            ],
+            "code": "const recent = Math.min(p.residual,p.history);\nconst elements = 64*1024;\nconst quantPath = (p.history-recent)*elements*(Number(p.bits)/8 + 2/64)/1024**2;\nconst recentPath = recent*elements*2/1024**2;\nconst orig = p.history*elements*2/1024**2;\nreturn {metrics:[['量化 + BF16 合计',fmt(quantPath+recentPath)+' MiB'],['较 BF16 压缩',fmt(orig/(quantPath+recentPath))+'×'],['量化 token 占比',fmt((p.history-recent)/p.history*100)+'%']],\n  bars:{title:'单个请求的 KV 驻留',unit:'MiB',items:[['全 BF16',orig],['较老的 KV（含 scale）',quantPath],['近期 BF16',recentPath],['混合总量',quantPath+recentPath]]},\n  note:'轴、分组、对齐和处理方式因具体格式而异。该教学模型没有模拟质量和反量化开销。'};",
+            "tasks": [
+              "把 BF16 残差长度提高到超过历史，检查低位量化的节省。",
+              "保持近期残差不变，拉长历史，观察压缩比的极限。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "近期窗口用 BF16 时短请求能否必然得到低比特方案的最大压缩比？",
+              "options": [
+                "能",
+                "只有 prompt 与输出等长时可以",
+                "不能，可能全部历史都在 BF16 残差内"
+              ],
+              "answer": 2,
+              "explanation": "有效量化长度是 max(T − R, 0)。"
+            },
+            {
+              "question": "低比特 KV 为什么可能没有端到端加速？",
+              "options": [
+                "查阅 K/V 时仍有元数据与反量化开销",
+                "较低位宽一定会加速",
+                "它只影响训练数据顺序"
+              ],
+              "answer": 0,
+              "explanation": "只有带宽收益超过转换和 kernel 开销时延迟才会下降。"
+            }
+          ],
+          "interview": [
+            [
+              "权重量化后显存仍爆，为什么先看 KV？",
+              "权重近似固定，活跃请求、上下文长度和保留策略决定增长的 KV。拆分各类占用并观测内存高水位。"
+            ],
+            [
+              "怎样确认 cache dtype 的更改不会引入静默问题？",
+              "验证量化 scale 加载与 schema、缓存传输/重用的 dtype 一致性，再以同样数据、种子、采样配置对比质量与 GPU trace。"
+            ]
+          ],
+          "sources": [
+            [
+              "KIVI 论文",
+              "https://arxiv.org/abs/2402.02750"
+            ],
+            [
+              "vLLM 量化 KV Cache 文档",
+              "https://docs.vllm.ai/en/stable/features/quantization/quantized_kvcache/"
+            ]
+          ],
+          "related": [
+            "serving-kv-cache",
+            "serving-weight-quantization"
+          ]
+        },
+        {
+          "id": "serving-speculative-decoding",
+          "title": "Speculative Decoding 与接受率",
+          "summary": "用期望提交 token 数和验证开销推导投机速度边界。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "提议与验证",
+              "小 draft 一次提议 k 个后续 token，target 可并行算各候选位置的分布。按从左到右的顺序验证，首处拒绝以后丢弃本轮余下 draft。"
+            ],
+            [
+              "保持目标分布",
+              "对 draft 分布 q 提议的 token x，用 min(1, p(x)/q(x)) 接受。拒绝时从归一化的正部 (p−q)₊ 中补采样，全部接受则额外从下一步 target 分布采一个 token。这里的 p 是目标采样分布。"
+            ],
+            [
+              "性能条件",
+              "收益由有效连续接受长度与验证回合成本共同决定。高并发、draft 显存、低接受率或验证 kernel 效率都可能抵消收益。"
+            ]
+          ],
+          "formula": "E[committed] = 1 + Σ_{i=1..k} a^i；speedup ≈ E[committed] / (t_verify + k × t_draft)",
+          "lab": {
+            "intro": "将普通 target 单步归一为 1。实验假设每个 draft token 在前面的提议全通过时都有相同条件接受概率 a，忽略 EOS，且验证成本按设定常数近似。",
+            "controls": [
+              {
+                "key": "accept",
+                "label": "条件接受率",
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "value": 80,
+                "unit": "%"
+              },
+              {
+                "key": "lookahead",
+                "label": "草稿长度 k",
+                "min": 1,
+                "max": 12,
+                "step": 1,
+                "value": 5,
+                "unit": "token"
+              },
+              {
+                "key": "draft",
+                "label": "单步 draft 成本",
+                "min": 0.05,
+                "max": 0.6,
+                "step": 0.05,
+                "value": 0.15,
+                "unit": "×"
+              },
+              {
+                "key": "verify",
+                "label": "一轮 target 验证成本",
+                "min": 1,
+                "max": 3,
+                "step": 0.1,
+                "value": 1.3,
+                "unit": "×"
+              }
+            ],
+            "code": "const probability = p.accept/100;\nconst rows = Array.from({length:p.lookahead},(_,i)=>{\n  const k = i+1;\n  const bonus = Array.from({length:k},(_,j)=>probability**(j+1)).reduce((a,b)=>a+b,0);\n  const cost = p.verify + k*p.draft;\n  return [k,fmt(probability**k*100)+'%',fmt(1+bonus),fmt(cost),fmt((1+bonus)/cost)+'×'];\n});\nconst last = rows[rows.length-1];\nreturn {metrics:[['本轮全接受概率',last[1]],['期望总提交 token',last[2]],['估算加速',last[4]]],\n  table:{headers:['k','全部接受','期望提交','轮成本 / target 单步','相对逐步生成'],rows},\n  note:'真实 target 验证成本会随 k、batch 和 kernel 增长，且任务与位置会改变接受率。'};",
+            "tasks": [
+              "把接受率降到 40%，找出增大 k 何时不再有效。",
+              "将接受率设为 100%，解释期望提交为何是 k+1。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "随机采样时首个拒绝的位置怎么补 token？",
+              "options": [
+                "直接从原 target 分布重抽，无条件接受",
+                "从归一化的正部 (p−q)₊ 采样",
+                "保留被拒绝的 token"
+              ],
+              "answer": 1,
+              "explanation": "被接受的概率质量是 min(p,q)，补上差额才能恢复 p。"
+            },
+            {
+              "question": "接受率 100%、k=4 且未到 EOS，单轮经典算法可提交多少 token？",
+              "options": [
+                "1",
+                "4",
+                "5"
+              ],
+              "answer": 2,
+              "explanation": "4 个全部接受，再用 target 在下一位置的分布采 1 个。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么 n-gram 草案可能很快？",
+              "复述或复制型输入有较长的相同 token 串，候选可通过查找生成，避免再跑一个模型。开放生成任务可能接受率很低。"
+            ],
+            [
+              "怎样定位投机上线后 P99 变差？",
+              "按流量分片查看连续接受长度、验证轮耗时、草稿和目标共存的显存压力、每轮发出的 token 数及客户端观测 ITL。"
+            ]
+          ],
+          "sources": [
+            [
+              "Fast Inference from Transformers via Speculative Decoding",
+              "https://arxiv.org/abs/2211.17192"
+            ],
+            [
+              "Speculative Sampling",
+              "https://arxiv.org/abs/2302.01318"
+            ]
+          ],
+          "related": [
+            "serving-prefill-decode",
+            "serving-streaming-metrics",
+            "decoding-sampling"
+          ]
+        },
+        {
+          "id": "serving-parallel-inference",
+          "title": "推理里的 TP、DP 和通信成本",
+          "summary": "比较 TP 切权重的收益与 collective 成本，再看同一 GPU 预算下的副本数。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "容量与单请求时延",
+              "TP 将一层权重的计算切到多个设备，降低每设备的权重占用与读取量。每层通常需要聚合部分结果，decode 步的通信启动延迟可能成为主导。"
+            ],
+            [
+              "DP 副本",
+              "推理中的数据并行路由把请求放到独立副本，不同步训练梯度。副本复制权重，各自维护缓存，并可隔离故障和承载不同请求。"
+            ],
+            [
+              "拓扑与并行计划",
+              "优先把高频 collective 放在高带宽低延迟域。模型超过单节点容量时再衡量 PP、跨节点 TP，或 MoE 的 EP 与 all-to-all 热点。"
+            ]
+          ],
+          "formula": "ring all-reduce per rank ≈ 2(D−1)/D × message_bytes；step ≈ weight_time + n_collectives × (α + bytes/BW)",
+          "lab": {
+            "intro": "固定 32B BF16、32 层、hidden=5120、每层 2 次全规约、单卡有效 HBM 2.4 TB/s。8 GPU 为总预算。给每个副本同样的 decode batch，估算只含权重读取和串行通信的带宽模型。",
+            "controls": [
+              {
+                "key": "tp",
+                "label": "每副本 TP",
+                "value": "4",
+                "options": [
+                  [
+                    "1",
+                    "1 GPU"
+                  ],
+                  [
+                    "2",
+                    "2 GPU"
+                  ],
+                  [
+                    "4",
+                    "4 GPU"
+                  ],
+                  [
+                    "8",
+                    "8 GPU"
+                  ]
+                ]
+              },
+              {
+                "key": "batch",
+                "label": "每副本 Decode batch",
+                "min": 1,
+                "max": 512,
+                "step": 1,
+                "value": 64,
+                "unit": "token"
+              },
+              {
+                "key": "bw",
+                "label": "collective 有效链路带宽",
+                "min": 10,
+                "max": 400,
+                "step": 5,
+                "value": 100,
+                "unit": "GB/s"
+              },
+              {
+                "key": "latency",
+                "label": "每次 collective 固定延迟",
+                "min": 1,
+                "max": 100,
+                "step": 1,
+                "value": 20,
+                "unit": "μs"
+              }
+            ],
+            "code": "function cost(ranks) {\n  const weight = 64e9/ranks/2.4e12*1000;\n  const message = p.batch*5120*2;\n  const comm = ranks>1 ? 64 * (p.latency/1000 + 2*(ranks-1)/ranks*message/p.bw/1e6) : 0;\n  return {ranks,weight,comm,total:weight+comm};\n}\nconst chosen = cost(Number(p.tp));\nreturn {metrics:[['该 TP 的副本数',8/chosen.ranks],['每卡权重',fmt(64e9/chosen.ranks/1024**3)+' GiB'],['估算单步耗时',fmt(chosen.total)+' ms']],\n  table:{headers:['TP','副本数','权重读取 ms','通信 ms','合计 ms','全组理想 token/s'], rows:[1,2,4,8].map(r=>{const c=cost(r); return [r,8/r,fmt(c.weight),fmt(c.comm),fmt(c.total),fmt(8/r*p.batch*1000/c.total,0)];})},\n  note:'省略注意力/KV、实算和重叠。各 TP 行假设每副本同样满批，因此全组同时活跃的请求数不同。'};",
+            "tasks": [
+              "降低带宽并增大固定延迟，找出哪种 TP 开销明显上升。",
+              "对比最短单步耗时和最大聚合速率两行，检查两种目标是否一致。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "对少 token 的 Decode，TP collective 上哪项尤其值得量？",
+              "options": [
+                "消息固定时延",
+                "tokenizer 词表大小",
+                "请求文本大小写比例"
+              ],
+              "answer": 0,
+              "explanation": "小消息在大范围内可能主要由跨设备启动与同步决定。"
+            },
+            {
+              "question": "若一个模型能用一张卡且只需扩容请求吞吐，优先比较哪两种布局？",
+              "options": [
+                "只比较多机 TP",
+                "同卡数下更多独立副本和更大的 TP",
+                "只比较数据精度"
+              ],
+              "answer": 1,
+              "explanation": "独立副本可避开高频 TP 通信。TP 仍可能有单步延迟、显存或更大 batch 收益。"
+            }
+          ],
+          "interview": [
+            [
+              "为什么同机 TP 快，跨机后的收益可能消失？",
+              "跨节点链路延迟升高、带宽下降时，高频 all-reduce 会拖住每个 decode step。用同尺寸 collective 微基准与真实 GPU trace 对照。"
+            ],
+            [
+              "MoE 用 EP 时，有效 token throughput 由谁决定？",
+              "层内关键路径常由最慢 rank 或热门 expert 决定。看专家 token 分布、dispatch/combine all-to-all、拓扑及是否发生额外 padding。"
+            ]
+          ],
+          "sources": [
+            [
+              "NCCL Collectives",
+              "https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html"
+            ],
+            [
+              "Megatron-LM 并行方法",
+              "https://arxiv.org/abs/1909.08053"
+            ]
+          ],
+          "related": [
+            "serving-kv-cache",
+            "serving-capacity"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serving-architecture",
+      "title": "服务架构、路由与容量",
+      "description": "以连接、队列、KV 传输和故障余量为约束，设计可扩展的在线服务。",
+      "lessons": [
+        {
+          "id": "serving-pd-disaggregation",
+          "title": "Prefill/Decode 分离与 KV 传输",
+          "summary": "计算一次跨池交接的最小传输成本，找到消除干扰能覆盖它的区间。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "分离阶段",
+              "Prefill worker 跑 prompt，Decode worker 承接历史状态后继续生成。两个池可独立选并行布局和容量，并隔离 Prefill 对 Decode 迭代的干扰。"
+            ],
+            [
+              "交接的关键路径",
+              "传输至少涉及 KV、位置与 request metadata。跨池布局不同还可能需要重排或再分片。首 token 在交接前后哪一步发送，由协议决定。"
+            ],
+            [
+              "回压与生命周期",
+              "分离产生两条队列和网络压力。Decode 无法接新状态时应回压 Prefill，限制无下游 slot 的处理中请求，处理成功确认和失败回收。"
+            ]
+          ],
+          "formula": "t_transfer ≈ prompt_tokens × KV_bytes/token / effective_bandwidth + setup；wins if saved interference > added critical cost",
+          "lab": {
+            "intro": "固定 KV 为 128 KiB/token，纯串行交接固定 0.5 ms，忽略重叠与两池额外排队。比较同机干扰节省与交接增加的 decode-ready 延迟，不把首 token 发送位置写死。",
+            "controls": [
+              {
+                "key": "prompt",
+                "label": "要交接的 prompt 长度",
+                "min": 256,
+                "max": 65536,
+                "step": 256,
+                "value": 8192,
+                "unit": "token"
+              },
+              {
+                "key": "bw",
+                "label": "有效传输带宽",
+                "min": 5,
+                "max": 200,
+                "step": 5,
+                "value": 40,
+                "unit": "GB/s"
+              },
+              {
+                "key": "saved",
+                "label": "隔离节约的同机等待",
+                "min": 0,
+                "max": 200,
+                "step": 1,
+                "value": 35,
+                "unit": "ms"
+              }
+            ],
+            "code": "const bytes = p.prompt*128*1024;\nconst network = bytes/(p.bw*1e9)*1000+0.5;\nconst net = p.saved-network;\nreturn {metrics:[['传输数据',fmt(bytes/1024**2)+' MiB'],['交接额外耗时',fmt(network)+' ms'],['估算节省的关键路径时间',fmt(net)+' ms']],\n  bars:{title:'分离方案的收益与成本',unit:'ms',items:[['隔离节约',p.saved],['交接增加',network]]},\n  note:'负节省表示交接成本更大。生产环境还需加入两池排队、排布和网络争用，以及重叠传输后的实际关键路径。'};",
+            "tasks": [
+              "延长 prompt，使交接开销超过隔离收益。",
+              "查找提升带宽能够找回收益的区间。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "为什么计算池分离之后仍要观测链路？",
+              "options": [
+                "每个交接的传输量随 KV 大小增长，网络可能成为新瓶颈",
+                "链路决定 tokenizer 词表",
+                "所有跨池交接都无需搬运状态"
+              ],
+              "answer": 0,
+              "explanation": "高并发从 Prefill pool 搬 KV 会消耗可观的带宽与连接资源。"
+            },
+            {
+              "question": "Decode pool 不足，Prefill pool 该怎么做？",
+              "options": [
+                "忽略下游并无限产出",
+                "实施反压与 admission，给待交接请求设置上限",
+                "缩短所有用户回答且无需告知"
+              ],
+              "answer": 1,
+              "explanation": "交接过多会堆积已分配 KV，消耗显存和连接。"
+            }
+          ],
+          "interview": [
+            [
+              "P/D 分离能改善 TTFT 吗？",
+              "视 Prefill 隔离、队列、路由、交接和首 token 发送时序而定。应分别采样 prefill done、first token、handoff done 和 first decode token。"
+            ],
+            [
+              "P/D 横跨节点，70 GiB/s 名义带宽可直接用于设计吗？",
+              "测实用吞吐，包含链路共享、传输分片、设备拓扑、队列深度、链路方向、压缩与序列化。统一 GB/s 和 GiB/s 的换算。"
+            ]
+          ],
+          "sources": [
+            [
+              "DistServe 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin"
+            ],
+            [
+              "Dynamo 的 P/D 分离架构",
+              "https://docs.nvidia.com/dynamo/latest/knowledge-base/concepts/system-architecture/disaggregated-serving"
+            ]
+          ],
+          "related": [
+            "serving-chunked-prefill",
+            "serving-capacity",
+            "serving-trace-diagnosis"
+          ]
+        },
+        {
+          "id": "serving-cache-routing",
+          "title": "KV-aware 路由与热点控制",
+          "summary": "模拟缓存丰富但排队繁忙的副本，寻找应该将请求改发空闲节点的边界。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "局部性与负载",
+              "缓存感知路由用可复用的 prompt token 抵扣 Prefill 成本，再加上排队与活跃 decode 压力。只按重叠打分容易把热点前缀都塞给同一副本。"
+            ],
+            [
+              "索引一致性",
+              "路由器跟踪 worker 产生与驱逐的块。信息有延迟或掉线时，索引可能暂时高估命中。worker 仍以自己的实际缓存查找为准。"
+            ],
+            [
+              "选择与退避",
+              "利用最短预计完成时间、候选采样、亲和上限与热点前缀复制，在缓存和均衡之间选择。按模型或租户维护合法候选和缓存身份。"
+            ]
+          ],
+          "formula": "estimated_ttft ≈ queued_ms + (prompt_tokens − reusable_tokens) / effective_prefill_rate",
+          "lab": {
+            "intro": "固定 prompt 4096 token、有效 Prefill 32k token/s。B 无命中并固定排队 12 ms，C 可复用 1024 token 并固定排队 36 ms。拖动缓存最多的 A，观察分数反转。",
+            "controls": [
+              {
+                "key": "hit",
+                "label": "A 的可复用 token",
+                "min": 0,
+                "max": 4080,
+                "step": 16,
+                "value": 3072,
+                "unit": "token"
+              },
+              {
+                "key": "queue",
+                "label": "A 的已有排队",
+                "min": 0,
+                "max": 250,
+                "step": 1,
+                "value": 75,
+                "unit": "ms"
+              },
+              {
+                "key": "confidence",
+                "label": "A 缓存状态可信系数",
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "value": 100,
+                "unit": "%"
+              }
+            ],
+            "code": "const estimate = (hit,queue)=>queue+(4096-hit)/32;\nconst policies = [['A',p.hit,p.hit*p.confidence/100,p.queue],['B',0,0,12],['C',1024,1024,36]];\nconst rows = policies.map(([name,hit,credit,queue])=>[name,hit,fmt(credit,0),queue,fmt(estimate(credit,queue)),estimate(credit,queue)]);\nconst ranked = [...rows].sort((a,b)=>a[5]-b[5]);\nreturn {metrics:[['预计最优副本',ranked[0][0]],['最优估算 TTFT',ranked[0][4]+' ms'],['A 的队列盈亏阈值',fmt(Math.min(rows[1][5],rows[2][5])-(4096-p.hit*p.confidence/100)/32)+' ms']],\n  table:{headers:['副本','索引命中 token','计入打分的命中 token','队列 ms','估算 TTFT ms'],rows:rows.map(row=>row.slice(0,5))},\n  note:'负阈值表示 A 即使没有排队也无法胜出。线上可把不同阶段排布、缓存过期与 decode 容量纳入评分。'};",
+            "tasks": [
+              "逐渐调大 A 排队，看最优副本什么时候变化。",
+              "降低缓存可信度，再看 A 可容忍的排队阈值。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "同一前缀总在 A 命中，但 A 的 TTFT p99 在上涨，先怎么办？",
+              "options": [
+                "比较命中收益和排队净成本",
+                "忽略端到端延迟，只优化命中率",
+                "把所有请求都固定发 A"
+              ],
+              "answer": 0,
+              "explanation": "局部性带来的 prefill 节省必须覆盖等待。"
+            },
+            {
+              "question": "路由索引认为块存在，worker 查不到，正确处理？",
+              "options": [
+                "硬返回命中以保持指标",
+                "按缺失重算并收敛索引状态",
+                "从另一个租户直接复制"
+              ],
+              "answer": 1,
+              "explanation": "worker 实际状态是事实来源，索引只是调度信号。"
+            }
+          ],
+          "interview": [
+            [
+              "短期缓存命中过低是否应该立刻关闭缓存路由？",
+              "先区分长短 prompt、热点、同冷启动或回滚、块驱逐、适配器身份与索引时间。看命中 token 和对 TTFT 的真实贡献。"
+            ],
+            [
+              "如何避免路由器依据瞬时值导致请求不断在两副本摆动？",
+              "给活动请求的负载立即预记账，对成本做适量平滑，随机打散同分决策，留迁移/重试预算。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA Dynamo 的 KV-aware Routing",
+              "https://docs.nvidia.com/dynamo/knowledge-base/concepts/system-architecture/kv-aware-routing"
+            ],
+            [
+              "vLLM 前缀缓存设计",
+              "https://docs.vllm.ai/en/stable/design/prefix_caching/"
+            ]
+          ],
+          "related": [
+            "serving-prefix-cache",
+            "serving-pd-disaggregation",
+            "serving-admission-control"
+          ]
+        },
+        {
+          "id": "serving-capacity",
+          "title": "容量规划 · RPS、token/s 与 KV 并发",
+          "summary": "把业务到达速率换成两段 token/s 和 Decode KV，给出分池的初始副本数。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "用工作量代替请求数",
+              "不同输入和输出长度对 Prefill、Decode 的负载不同。估算分别使用每秒有效输入 token 与生成 token，再用实测下的单池速率和 SLO 做校准。"
+            ],
+            [
+              "活跃流与 KV",
+              "Little 定律给出稳态平均在服务数等于到达率乘平均停留时间。每条活跃流的 KV 随生成增长，容量设计还需考虑并发峰值和长度相关性。"
+            ],
+            [
+              "成本瓶颈",
+              "计算、显存和网络都可能限制容量。最终副本数取相应约束的最大值，并补上失败、滚动更新与到达波动的预算。"
+            ]
+          ],
+          "formula": "N_live ≈ λ × E[T_decode]；KV_live ≈ N_live × E[resident tokens] × bytes_KV/token",
+          "lab": {
+            "intro": "教学用独立 P/D 池。每个 P 副本有效 16000 输入 token/s，每个 D 副本有效 2000 输出 token/s 且 KV 24 GiB。工作量与内存只用 75%，固定 128 KiB/token，假设请求等长、无前缀命中。",
+            "controls": [
+              {
+                "key": "rps",
+                "label": "到达率",
+                "min": 1,
+                "max": 100,
+                "step": 1,
+                "value": 12,
+                "unit": "请求/s"
+              },
+              {
+                "key": "prompt",
+                "label": "每请求输入",
+                "min": 128,
+                "max": 8192,
+                "step": 128,
+                "value": 1024,
+                "unit": "token"
+              },
+              {
+                "key": "output",
+                "label": "每请求输出",
+                "min": 16,
+                "max": 2048,
+                "step": 16,
+                "value": 256,
+                "unit": "token"
+              },
+              {
+                "key": "itl",
+                "label": "Decode 每个间隔",
+                "min": 5,
+                "max": 100,
+                "step": 5,
+                "value": 25,
+                "unit": "ms"
+              }
+            ],
+            "code": "const inRate = p.rps*p.prompt;\nconst outRate = p.rps*(p.output-1);\nconst active = p.rps*(p.output-1)*p.itl/1000;\nconst kvGiB = active*(p.prompt + (p.output-1)/2)*128*1024/1024**3;\nconst pReplicas = Math.ceil(inRate/(16000*0.75));\nconst dReplicas = Math.max(Math.ceil(outRate/(2000*0.75)),Math.ceil(kvGiB/(24*0.75)));\nreturn {metrics:[['Prefill 副本（初估）',pReplicas],['Decode 副本（初估）',dReplicas],['稳态活跃 Decode 流',fmt(active,1)]],\n  table:{headers:['预算','总需求','单副本规划容量','对应副本'],rows:[['输入速率',fmt(inRate,0)+' token/s','12000 token/s',pReplicas],['Decode 输出速率',fmt(outRate,0)+' token/s','1500 token/s',Math.ceil(outRate/1500)],['Decode KV',fmt(kvGiB)+' GiB','18 GiB',Math.ceil(kvGiB/18)]]},\n  note:'首 token 算在 Prefill。表用平均值和展开后的请求确定性长度做初估，未纳入队列非线性、缓存共享、网络与机架失效。'};",
+            "tasks": [
+              "延长输出并抬高 ITL，观察 KV 约束如何超过 D 池算力。",
+              "保持输出长度，增大 prompt，判断 P 与 D 两池哪一条约束在改变。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "同样 10 RPS，长 prompt 和短 prompt 会给出同一 Prefill 容量吗？",
+              "options": [
+                "会，只看请求数",
+                "不会，输入 token/s 和工作形状可能不同",
+                "会，只看输出采样温度"
+              ],
+              "answer": 1,
+              "explanation": "输入工作量、长度和缓存命中都影响 prefill。"
+            },
+            {
+              "question": "为何平均值估出的 KV 容量可能偏小？",
+              "options": [
+                "长度和停留相关、并发尖峰、页舍入和故障都影响峰值",
+                "因为 KV 只存输出 token",
+                "因为 Little 定律只适用 GPU 高精度运算"
+              ],
+              "answer": 0,
+              "explanation": "长请求通常驻留更久并占用更多 KV，要用流量重放和极端分位确认。"
+            }
+          ],
+          "interview": [
+            [
+              "如何从压测反推出一个模型的可服务容量？",
+              "按真实长度和到达分布做开环递增压测。对各流量类找同时满足 TTFT、TPOT/ITL、可用率和错误预算的最大 RPS，再预留故障或滚动更新容量。"
+            ],
+            [
+              "何时应将长上下文请求单独分池？",
+              "当它们在负载上和主流显著不同，造成严重干扰或需要不同精度/并行配置，并且隔离收益大于专池利用率下降与扩容成本时。"
+            ]
+          ],
+          "sources": [
+            [
+              "DistServe 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin"
+            ],
+            [
+              "NVIDIA 推理基准术语",
+              "https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/"
+            ]
+          ],
+          "related": [
+            "serving-kv-cache",
+            "serving-goodput",
+            "serving-autoscaling"
+          ]
+        },
+        {
+          "id": "serving-autoscaling",
+          "title": "推理自动扩容与冷启动预算",
+          "summary": "量化扩容生效前的新增积压，理解预热和容量余量的作用。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "要看有效负载",
+              "Prefill 队列长度可用排队 token 或预计工作时长，Decode 可参考活跃生成 token、KV 占用与 ITL。CPU 利用率和 GPU 忙碌度单独看容易误判。"
+            ],
+            [
+              "热副本与冷启动",
+              "模型拉取、权重加载、显存分配、Graph 捕获和 warmup 都推迟新副本可用。容量本身持平时可以处理新请求，但不能消化已有积压。"
+            ],
+            [
+              "连续控制",
+              "突增由预留和限流承接，较慢扩容补齐容量。使用阈值、滞后和稳定窗口，并在缩容前 drain 已存在的流。"
+            ]
+          ],
+          "formula": "backlog_at_ready ≈ max(0, arrival − warm_capacity) × cold_start；drain = backlog / (new_capacity − arrival)",
+          "lab": {
+            "intro": "常驻 3 个热副本，每个稳定 4 请求/s，突增后触发增加若干副本。所有请求成本相同、无拒绝、按确定性流体队列累积。",
+            "controls": [
+              {
+                "key": "rate",
+                "label": "突增后的到达率",
+                "min": 8,
+                "max": 40,
+                "step": 1,
+                "value": 22,
+                "unit": "请求/s"
+              },
+              {
+                "key": "ready",
+                "label": "新副本就绪等待",
+                "min": 0,
+                "max": 120,
+                "step": 5,
+                "value": 45,
+                "unit": "s"
+              },
+              {
+                "key": "extra",
+                "label": "新增副本数",
+                "min": 1,
+                "max": 10,
+                "step": 1,
+                "value": 4,
+                "unit": "个"
+              }
+            ],
+            "code": "const oldRate=12, newRate=4*(3+p.extra);\nconst queued=Math.max(0,p.rate-oldRate)*p.ready;\nconst margin=newRate-p.rate;\nconst drain=queued===0&&margin>=0?'0 s':margin>0?fmt(queued/margin)+' s':'无法消化积压';\nfunction backlog(t) {\n  const first=Math.min(t,p.ready)*Math.max(0,p.rate-oldRate);\n  return Math.max(0,first+Math.max(0,t-p.ready)*(p.rate-newRate));\n}\nreturn {metrics:[['就绪时积压',fmt(queued,0)+' 请求'],['扩容后稳态容量',newRate+' 请求/s'],['就绪后消化时间',drain],['扩容后的负载余量',String(margin)+' 请求/s']],\n  table:{headers:['突增后时间 s','可服务请求/s','当前积压'],rows:[0,p.ready,p.ready+15,p.ready+30,p.ready+60,p.ready+120].filter((t,i,a)=>i===0||t!==a[i-1]).map(t=>[t,t<p.ready?oldRate:newRate,fmt(backlog(t),0)])},\n  note:'请求在真实系统中可能超时、被拒绝或需要不同工作量，瞬时扩容也会受调度与模型加载限制。'};",
+            "tasks": [
+              "保持到达率 22，改变冷启动时间，比较扩容后消化所需时间。",
+              "让扩容后吞吐等于到达率，解释为什么积压仍留在队列。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "过载时新副本 60 秒后才可用，何种方法能立即影响等待？",
+              "options": [
+                "把扩容阈值调低且假设瞬时就绪",
+                "热备容量、即时限流或流量降级",
+                "延长所有队列直到不超时"
+              ],
+              "answer": 1,
+              "explanation": "冷启动限制扩容执行速度，热容量与准入是更快的控制手段。"
+            },
+            {
+              "question": "扩容后服务率恰好等于到达率，能否消化冷启动期间已积压的请求？",
+              "options": [
+                "可以，花 1 秒",
+                "取决于模型位置编码",
+                "持续等速时不能"
+              ],
+              "answer": 2,
+              "explanation": "新增流量正好吃光容量，没有剩余速率排空队列。"
+            }
+          ],
+          "interview": [
+            [
+              "缩容为何要 drain？",
+              "在途流有 KV、已返回 token 和连接状态。先停止新 admission，再允许存量完成或按定义迁移，随后回收副本。"
+            ],
+            [
+              "P/D 分离要怎么选扩容信号？",
+              "分别观测排队 prefill tokens、在途 decode/KV、各池健康和最终 TTFT/ITL，避免只加 Prefill 副本后让交接与 Decode 排队更严重。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA Dynamo Planner 设计",
+              "https://docs.nvidia.com/dynamo/latest/knowledge-base/modular-components/planner/planner-design"
+            ],
+            [
+              "DistServe 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin"
+            ]
+          ],
+          "related": [
+            "serving-capacity",
+            "serving-admission-control",
+            "serving-release-rollout"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serving-operations",
+      "title": "性能测量、可观测性与上线",
+      "description": "从 token 时间序列还原用户体验，用负载实验和分阶段指标验证优化。",
+      "lessons": [
+        {
+          "id": "serving-streaming-metrics",
+          "title": "TTFT、ITL、TPOT 与端到端时间",
+          "summary": "拖动中间卡顿，观察同一流式请求的平均生成时间与最大间隔。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "统一时钟与端点",
+              "客户端 TTFT 从发出请求到收到第一个有效输出 token。E2E 要说明截止于最后 token 或协议完成事件。本页用最后 token。引擎内部指标的起点可以不同。"
+            ],
+            [
+              "逐间隔和请求均值",
+              "ITL 在本页指每对相邻输出 token 的到达间隔。TPOT 指按请求取第一个到最后一个 token 的时间，再除以 n−1。单 token 请求没有这个均值。"
+            ],
+            [
+              "采集口径",
+              "流式框架可能将多个 token 合在一个 chunk。可以分别记录 chunk 间隔与引擎真实 token 时刻，并区分客户端网络、缓冲和 GPU step。"
+            ]
+          ],
+          "formula": "TTFT = t₁ − t₀；ITL_i = tᵢ − tᵢ₋₁；TPOT = (tₙ − t₁)/(n−1)",
+          "lab": {
+            "intro": "从客户端请求时刻 0 开始，输入第一个 token 到达时间。从第 2 个输出开始，在中间某个间隔叠加额外停顿，之后恢复相同节奏。",
+            "controls": [
+              {
+                "key": "first",
+                "label": "第一个 token 到达",
+                "min": 20,
+                "max": 1000,
+                "step": 10,
+                "value": 180,
+                "unit": "ms"
+              },
+              {
+                "key": "base",
+                "label": "常规生成间隔",
+                "min": 5,
+                "max": 120,
+                "step": 5,
+                "value": 25,
+                "unit": "ms"
+              },
+              {
+                "key": "count",
+                "label": "总输出 token",
+                "min": 1,
+                "max": 18,
+                "step": 1,
+                "value": 8,
+                "unit": "个"
+              },
+              {
+                "key": "stall",
+                "label": "中段附加停顿",
+                "min": 0,
+                "max": 500,
+                "step": 5,
+                "value": 100,
+                "unit": "ms"
+              }
+            ],
+            "code": "let now = p.first;\nconst intervals=[];\nconst stallAt=Math.floor((p.count+2)/2);\nconst rows=[[1,now,'—']];\nfor (let i=2;i<=p.count;i++) {\n  const gap=p.base+(i===stallAt?p.stall:0);\n  now+=gap;\n  intervals.push(gap);\n  rows.push([i,now,gap]);\n}\nreturn {metrics:[['客户端 TTFT',p.first+' ms'],['逐请求 TPOT',p.count>1?fmt((now-p.first)/(p.count-1))+' ms':'—'],['最大 ITL',intervals.length?Math.max(...intervals)+' ms':'—'],['末 token E2E',now+' ms']],\n  table:{headers:['输出位置','到达时刻 ms','距上一个 token ms'],rows}};",
+            "tasks": [
+              "增加中段卡顿，比较 TTFT、TPOT 和最大 ITL 分别如何变化。",
+              "固定一处卡顿并增加输出 token 数，比较平均值对异常的敏感度。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "TPOT 中为何通常除以 n−1？",
+              "options": [
+                "token id 从 1 开始",
+                "n 个输出 token 之间只有 n−1 个间隔",
+                "为了把请求量算进分母"
+              ],
+              "answer": 1,
+              "explanation": "首 token 以前的等待由 TTFT 记录。"
+            },
+            {
+              "question": "两次请求的 TPOT 一样，最大 ITL 一定相同吗？",
+              "options": [
+                "一定相同",
+                "如果输出 token 总数一样就一定相同",
+                "可能不同，均值会掩盖局部卡顿"
+              ],
+              "answer": 2,
+              "explanation": "例如 20/20/20 ms 与 5/5/50 ms 平均一样，体验不同。"
+            }
+          ],
+          "interview": [
+            [
+              "如何比较两个工具报告的 ITL？",
+              "先核对是单个 gap、chunk 间隔按 token 平均还是逐请求 TPOT。再确认聚合维度、起点、超时和无输出请求的处理。"
+            ],
+            [
+              "为什么 p99(TTFT)+p99(Decode) 通常不等于 p99(E2E)？",
+              "两段 p99 可能来自不同请求，它们的相关性也未知。要逐个请求求和再聚合端到端分位。"
+            ]
+          ],
+          "sources": [
+            [
+              "NVIDIA 推理基准术语",
+              "https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/"
+            ],
+            [
+              "NVIDIA AIPerf 指标说明",
+              "https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/"
+            ]
+          ],
+          "related": [
+            "serving-goodput",
+            "serving-trace-diagnosis"
+          ]
+        },
+        {
+          "id": "serving-goodput",
+          "title": "SLO Goodput 与开环压测",
+          "summary": "在同一批请求上分别统计 TTFT、TPOT 和联合达标，找出峰值吞吐与有效吞吐的差别。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "联合达标",
+              "吞吐统计处理的工作量。请求 goodput 可定义为单位时间内同时满足响应成功、TTFT 与 TPOT 等 SLO 的请求数。必须公布时间窗和超时处理。"
+            ],
+            [
+              "开环与闭环",
+              "开环独立产生到达，避免慢服务自动压低发送速率。闭环固定客户端并发，响应变慢时新请求也变慢，适合特定用户模型但可能掩盖排队。"
+            ],
+            [
+              "对齐用户体验",
+              "将输入长度、输出长度、负载、区域、流量优先级分桶，固定观测口径。单独观察通过率和各阶段尾延迟，避免平均值掩盖少数类。"
+            ]
+          ],
+          "formula": "goodput = count(success ∧ TTFT≤A ∧ TPOT≤B) / elapsed_seconds",
+          "lab": {
+            "intro": "固定 12 次请求。用可调的到达率合成 TTFT 和 TPOT，再计入一次高负载下的失败。假设固定采集窗 12/到达率秒，结束时另做等待完成，所有请求均归到到达窗。",
+            "controls": [
+              {
+                "key": "rps",
+                "label": "模拟到达率",
+                "min": 1,
+                "max": 30,
+                "step": 1,
+                "value": 14,
+                "unit": "请求/s"
+              },
+              {
+                "key": "ttft",
+                "label": "TTFT SLO",
+                "min": 80,
+                "max": 650,
+                "step": 10,
+                "value": 250,
+                "unit": "ms"
+              },
+              {
+                "key": "tpot",
+                "label": "TPOT SLO",
+                "min": 10,
+                "max": 125,
+                "step": 5,
+                "value": 45,
+                "unit": "ms"
+              }
+            ],
+            "code": "const first=[110,170,95,210,130,110,290,150,122,195,145,260];\nconst decode=[27,14,35,36,31,20,29,25,40,19,38,31];\nconst load=Math.max(p.rps-8,0);\nconst records=first.map((x,i)=>{\n  const ttft=x+load*(5+(i%3)*3);\n  const tpot=decode[i]+load*(1+(i%4)*0.6);\n  const failed=p.rps>=21&&i===8;\n  return {ttft,tpot,failed,firstOk:!failed&&ttft<=p.ttft,nextOk:!failed&&tpot<=p.tpot};\n});\nconst firstOk=records.filter(r=>r.firstOk).length;\nconst nextOk=records.filter(r=>r.nextOk).length;\nconst joint=records.filter(r=>r.firstOk&&r.nextOk).length;\nreturn {metrics:[['通过 TTFT',firstOk+' / 12'],['通过 TPOT',nextOk+' / 12'],['联合达标',joint+' / 12'],['Goodput',fmt(joint*p.rps/12)+' 请求/s']],\n  table:{headers:['请求','TTFT ms','TPOT ms','联合结果'],rows:records.map((r,i)=>[i+1,r.failed?'—':fmt(r.ttft,0),r.failed?'—':fmt(r.tpot,1),r.failed?'失败':r.firstOk&&r.nextOk?'达标':'超出 SLO'])},\n  note:'合成延迟用于演示指标差异，真实容量需对同一 workload 逐级增加开环负载并重复测量。'};",
+            "tasks": [
+              "提高到达率，找出 goodput 开始下滑的位置。",
+              "把两条 SLO 分别放宽，找出当前限制更多请求的指标。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "一批请求有 95% 过 TTFT、95% 过 TPOT，能保证联合达标率为 95% 吗？",
+              "options": [
+                "能",
+                "不能，缺失部分可能是不同请求",
+                "只能保证 50% 达标"
+              ],
+              "answer": 1,
+              "explanation": "联合率取交集。在相同分母下，两个 95% 的交集范围为 90% 到 95%。"
+            },
+            {
+              "question": "容量压测为何要将 timeout 计入分母？",
+              "options": [
+                "这会增加生成速率",
+                "剔除超时会高估达标率",
+                "端到端延迟会自动变成 0"
+              ],
+              "answer": 1,
+              "explanation": "容量压力下超时属于用户未成功请求。"
+            }
+          ],
+          "interview": [
+            [
+              "怎么设计可重复的压测？",
+              "固定到达过程、随机种子、长度分布、机器与模型，说明是否热缓存、是否含网关和客户端。重复测量并记录性能曲线。"
+            ],
+            [
+              "压测 reported throughput 变高而 goodput 变低，优先排查什么？",
+              "看过载区队列和失败、按长度分桶的 TTFT/ITL、活跃 KV 水位与步时，查新增吞吐是否来自超预算的大批处理。"
+            ]
+          ],
+          "sources": [
+            [
+              "DistServe 论文",
+              "https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin"
+            ],
+            [
+              "NVIDIA AIPerf 指标说明",
+              "https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/"
+            ]
+          ],
+          "related": [
+            "serving-streaming-metrics",
+            "serving-capacity",
+            "serving-trace-diagnosis"
+          ]
+        },
+        {
+          "id": "serving-trace-diagnosis",
+          "title": "推理 Trace 与尾延迟定位",
+          "summary": "把首 token 的时间拆成网关、排队、Prefill、KV 交接和流式回传，比较常见的异常位置。",
+          "priority": "P0",
+          "concepts": [
+            [
+              "串联请求路径",
+              "用 request/trace ID 连接客户端、网关、调度器、engine、缓存与网络。为每个关键事件打相同口径的时间，跨节点聚合关注时钟误差。"
+            ],
+            [
+              "阶段归因",
+              "TTFT 高时可检查 gateway rate limit、Prefill queue、prefill 执行、KV handoff、token 缓冲。ITL 高时对照 step 时长、调度干扰、KV 抢占与下游反压。"
+            ],
+            [
+              "交叉验证",
+              "GPU 指标说明资源状况，trace 说明同一请求在哪一段等。先按长度、命中、版本、节点和压测分组，再找指标共变。"
+            ]
+          ],
+          "formula": "串行近似 TTFT = gateway + queue + prefill + handoff + first_decode + stream_flush",
+          "lab": {
+            "intro": "教学路径把 KV 交接放在首次回传之前。切换异常的阶段并调整额外延迟。ITL 中的网络回传卡顿仅在代理端拥堵场景增加。",
+            "controls": [
+              {
+                "key": "fault",
+                "label": "异常场景",
+                "value": "queue",
+                "options": [
+                  [
+                    "queue",
+                    "队列积压"
+                  ],
+                  [
+                    "prefill",
+                    "Prefill 执行变慢"
+                  ],
+                  [
+                    "handoff",
+                    "KV 交接拥塞"
+                  ],
+                  [
+                    "flush",
+                    "流式代理缓冲"
+                  ],
+                  [
+                    "decode",
+                    "Decode 抢占/恢复"
+                  ]
+                ]
+              },
+              {
+                "key": "delay",
+                "label": "该阶段额外耗时",
+                "min": 0,
+                "max": 400,
+                "step": 5,
+                "value": 160,
+                "unit": "ms"
+              }
+            ],
+            "code": "const stages=[['gateway','网关解析',10],['queue','调度排队',20],['prefill','执行 Prefill',45],['handoff','KV 交接',8],['first','首个可返回输出',12],['flush','流式回传',15]];\nlet end=0;\nconst rows=stages.map(([key,name,baseline])=>{\n  const start=end;\n  const observed=baseline+(p.fault===key?p.delay:0);\n  end+=observed;\n  return [name,baseline,observed,start,end];\n});\nconst engineItl=26+(p.fault==='decode'?p.delay:0);\nconst itl=engineItl+(p.fault==='flush'?p.delay:0);\nreturn {metrics:[['客户端首 token',end+' ms'],['客户端异常轮 ITL',itl+' ms'],['引擎异常轮 ITL',engineItl+' ms']],\n  table:{headers:['阶段','基线 ms','当前耗时 ms','开始 ms','结束 ms'],rows},\n  note:'这里的设定是串行。实际请求的网络和设备工作可能重叠，排查时应比对请求关键路径。'};",
+            "tasks": [
+              "用相同额外耗时切换排队与 KV 交接，解释为什么只看 TTFT 无法定位。",
+              "在 Decode 抢占和流式代理之间切换，用客户端与引擎 ITL 区分异常。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "客户端 ITL 尖峰，engine step 和输出间隔都正常，优先排查哪一层？",
+              "options": [
+                "KV 内部数据类型",
+                "模型训练语料过滤",
+                "网关、网络、流式缓冲和客户端消费速度"
+              ],
+              "answer": 2,
+              "explanation": "客户端时间在引擎交付之后可能被缓冲或阻塞。"
+            },
+            {
+              "question": "将多个 worker 的 p99 用平均合成集群 p99 是否可靠？",
+              "options": [
+                "不可靠，应合并可聚合直方图或全量样本",
+                "可靠，只要每台 GPU 型号相同",
+                "可靠，只要把单位都改成毫秒"
+              ],
+              "answer": 0,
+              "explanation": "各 worker 样本数不同，分位也不可直接求平均。"
+            }
+          ],
+          "interview": [
+            [
+              "KV 抢占与上下文变长可能同时出现，怎么分辨哪个造成 ITL？",
+              "对比同长度、有无 preemption 的流，按抢占/恢复事件关联 token 时间，固定活跃并发后再扫历史长度。"
+            ],
+            [
+              "GPU 利用率低但 TTFT 高会是什么原因？",
+              "排队、CPU tokenizer、排布不足、内存同步、KV 交接或网关网络都可能增加 TTFT。查每段耗时、GPU timeline 与 CPU schedule。"
+            ]
+          ],
+          "sources": [
+            [
+              "vLLM 生产指标",
+              "https://docs.vllm.ai/en/stable/usage/metrics/"
+            ],
+            [
+              "NVIDIA AIPerf 指标说明",
+              "https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/"
+            ]
+          ],
+          "related": [
+            "serving-streaming-metrics",
+            "serving-kv-preemption",
+            "serving-pd-disaggregation"
+          ]
+        },
+        {
+          "id": "serving-release-rollout",
+          "title": "推理模型灰度、质量守门与故障余量",
+          "summary": "计算灰度样本是否足以观察低概率失败，并检查滚动更新时的容量缺口。",
+          "priority": "P1",
+          "concepts": [
+            [
+              "端到端版本",
+              "上线单元包含模型权重、tokenizer、模板、采样、量化、adapter 与 cache schema。对照环境应核对这些版本，避免错误共用旧 KV。"
+            ],
+            [
+              "灰度与回滚",
+              "先可重复回放，再将小比例真实请求路由到候选版本。比较 TTFT/ITL、错误率和质量指标。候选副本完成 warm-up 与 readiness 后再接流量。旧版本保留到回滚窗口结束。"
+            ],
+            [
+              "小样本风险",
+              "稀有故障在少量样本里可能一次也观察不到。用流量分片设计样本量，关键长尾场景可单独重放。滚动更新和故障重叠时也要保住容量。"
+            ]
+          ],
+          "formula": "P(观察到 ≥1 次故障) = 1 − (1 − failure_rate)^(canary_requests)",
+          "lab": {
+            "intro": "一个评估窗内总流量固定 20000 请求，按灰度比例入候选版本。以独立等概率故障计算观测概率。另假定 8 副本满载时提供 80 RPS，日常高峰为 55 RPS，更新时恰有 1 个额外故障。",
+            "controls": [
+              {
+                "key": "share",
+                "label": "灰度流量比例",
+                "min": 1,
+                "max": 50,
+                "step": 1,
+                "value": 5,
+                "unit": "%"
+              },
+              {
+                "key": "fault",
+                "label": "故障真实发生率",
+                "min": 0.01,
+                "max": 1,
+                "step": 0.01,
+                "value": 0.1,
+                "unit": "%"
+              },
+              {
+                "key": "unavailable",
+                "label": "更新中不可用副本",
+                "min": 0,
+                "max": 5,
+                "step": 1,
+                "value": 1,
+                "unit": "个"
+              }
+            ],
+            "code": "const n=20000*p.share/100;\nconst r=p.fault/100;\nconst observed=-Math.expm1(n*Math.log1p(-r));\nconst available=8-1-p.unavailable;\nconst margin=available*10-55;\nreturn {metrics:[['候选版采样请求',fmt(n,0)],['至少看到 1 次故障的概率',fmt(observed*100)+'%'],['主流量容量剩余',String(margin)+' 请求/s']],\n  table:{headers:['更新负载场景','可用副本','估算容量','边际容量'],rows:[[ '仅发生故障',7,'70 请求/s','15 请求/s'],['更新叠加故障',available,available*10+' 请求/s',margin+' 请求/s']]},\n  note:'至少看见一次只作样本直觉。确定回归仍需对照基线、置信区间、请求相关性和停止规则。'};",
+            "tasks": [
+              "把故障率降到 0.01%，比较灰度 1% 与 20% 观察到故障的概率。",
+              "把滚动更新不可用副本设为 2，查看叠加故障后是否满足高峰。"
+            ]
+          },
+          "quiz": [
+            {
+              "question": "灰度没有观察到一次稀有错误，能推出真实概率为零吗？",
+              "options": [
+                "能",
+                "不能，小样本仍可能漏检",
+                "只有模型版本较大时能"
+              ],
+              "answer": 1,
+              "explanation": "即使真实错误率固定大于零，零次错误仍有正概率。"
+            },
+            {
+              "question": "模型切回旧量化权重时，跨版本 KV 复用应如何设计？",
+              "options": [
+                "只按文本匹配即可",
+                "靠请求 id 随机复用",
+                "先核验版本及格式兼容，版本默认独立命名空间"
+              ],
+              "answer": 2,
+              "explanation": "不兼容的模型状态可能悄悄改变结果，或使 kernel 读取错误。"
+            }
+          ],
+          "interview": [
+            [
+              "怎样定义具备接流量条件？",
+              "权重完整且 checksum/version 对齐，tokenizer 与模板核验通过，缓存与图预热完成，健康请求预测无误，资源信号在预算内，再加入路由。"
+            ],
+            [
+              "灰度 TTFT 变差但质量变好，如何决定是否切全量？",
+              "按流量和长度评估是否跨过 SLO 与容量成本边界，定位性能回退。提前定义质量门槛和性能门槛，必要时保留分流或回滚。"
+            ]
+          ],
+          "sources": [
+            [
+              "Kubernetes Deployment 滚动更新",
+              "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+            ],
+            [
+              "Kubernetes 容器探针",
+              "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+            ],
+            [
+              "vLLM 生产指标",
+              "https://docs.vllm.ai/en/stable/usage/metrics/"
+            ]
+          ],
+          "related": [
+            "serving-autoscaling",
+            "serving-prefix-cache",
+            "serving-trace-diagnosis"
+          ]
+        }
+      ]
+    }
+  ]
+}
