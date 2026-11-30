@@ -6,13 +6,153 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2024-12资料案例。一个位置只教下一词，会错过更远的训练信号吗？ MTP 增加未来位置的监督，辅助权重控制其在总目标中的作用。">
   <title>DeepSeek-V3 · 多 token 预测怎样增加学习信号 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css">
-<link rel="stylesheet" href="../../_assets/katex/katex.min.css">
-  <script defer src="../../_assets/katex/katex.min.js"></script>
-  <script defer src="../../_assets/lesson.js"></script>
-  <script defer src="../../_assets/schematic.js"></script>
-  <script defer src="../../_assets/state-matrix.js"></script>
-  <script defer src="../../_assets/lab.js"></script>
+  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+<link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
+<style id="diagram-critical-styles">
+/* Critical component styles are embedded in every lesson for consistent rendering. */
+.mechanism-figure, .state-laboratory {
+  --bg: #f2f6f8;
+  --panel: #ffffff;
+  --ink: #12212b;
+  --muted: #536976;
+  --line: #d0dfe5;
+  --teal: #0b7780;
+  --teal-bg: #e3f2f1;
+  --amber: #996403;
+  --amber-bg: #fff4da;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--ink);
+  font: 16px/1.85 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  box-sizing: border-box;
+}
+.mechanism-figure *, .state-laboratory * { box-sizing: border-box; }
+.mechanism-figure button, .state-laboratory button {
+  color: var(--teal); background: var(--panel); border: 1px solid var(--teal);
+  border-radius: 99px; padding: 7px 16px; min-height: 42px; font: inherit; cursor: pointer;
+}
+.mechanism-figure button:disabled, .state-laboratory button:disabled { opacity: .45; cursor: default; }
+.mechanism-figure [hidden], .state-laboratory [hidden] { display: none !important; }
+.mechanism-figure h3, .state-laboratory h3 { margin: 0; line-height: 1.6; }
+.mechanism-figure a { color: var(--teal); text-underline-offset: .2em; }
+/* Mechanism diagrams use tensor/module geometry and named connections. */
+.mechanism-figure { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 14px; padding: 22px; background: var(--panel); }
+.mechanism-figure > figcaption h3 { font-size: 18px; }
+.mechanism-figure > figcaption p { color: var(--muted); font-size: 14px; margin-top: 7px; }
+.schematic-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-block: 16px 6px; }
+.schematic-tools button { padding: 6px 12px; font-size: 12px; }
+.schematic-tools label { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-left: auto; }
+.schematic-tools input { width: 90px; min-height: 28px; accent-color: var(--teal); }
+.schematic-tools output, [data-graph-position] { min-width: 40px; font: 12px var(--mono); color: var(--muted); text-align: center; }
+.schematic-help { font-size: 12px; color: var(--muted); margin-block: 7px 10px; }
+.schematic-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 0; max-height: none; }
+.mechanism-svg { display: block; height: auto; max-width: none; overflow: visible; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.sg-region { fill: var(--bg); fill-opacity: .75; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 7 5; }
+.sg-region-label { fill: var(--muted); font-size: 14px; font-weight: 650; }
+.sg-node { cursor: pointer; outline: none; }
+.sg-node-shape { fill: var(--panel); stroke: #68828e; stroke-width: 1.5; }
+.sg-store-top { fill: none; stroke: #68828e; stroke-width: 1.3; }
+.sg-node.tone-teal .sg-node-shape { fill: var(--teal-bg); stroke: var(--teal); }
+.sg-node.tone-amber .sg-node-shape { fill: var(--amber-bg); stroke: var(--amber); }
+.sg-node.tone-blue .sg-node-shape { fill: #edf2fe; stroke: #5573a1; }
+.sg-node.tone-violet .sg-node-shape { fill: #f1edfa; stroke: #8373a1; }
+.sg-node.tone-red .sg-node-shape { fill: #fff0ec; stroke: #a96a59; }
+.sg-node.selected .sg-node-shape, .sg-node:focus-visible .sg-node-shape { stroke: var(--teal); stroke-width: 3.5; }
+.sg-label { fill: var(--ink); font-size: 16px; font-weight: 650; }
+.sg-sub { fill: var(--muted); font-size: 13px; }
+.sg-edge { fill: none; stroke: #58727f; stroke-width: 1.7; }
+.sg-arrow { fill: #58727f; }
+.sg-edge-gradient { stroke: var(--amber); stroke-dasharray: 7 4; }
+.sg-arrow-gradient { fill: var(--amber); }
+.sg-edge-control { stroke: var(--muted); stroke-dasharray: 5 4; }
+.sg-edge-residual, .sg-edge-return { stroke: var(--teal); }
+.sg-edge-return { stroke-dasharray: 6 4; }
+.sg-arrow-residual, .sg-arrow-return { fill: var(--teal); }
+.sg-connection.selected .sg-edge { stroke-width: 3; }
+.sg-edge-label { fill: var(--ink); font-size: 12px; paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+.sg-matrix-value { fill: var(--ink); font: 11px var(--mono); }
+.matrix-positive { fill: var(--teal); }
+.matrix-negative { fill: var(--amber); }
+.sg-note { fill: var(--muted); font-size: 13px; }
+.schematic-detail { padding: 15px 18px; background: var(--teal-bg); border-left: 3px solid var(--teal); margin-top: 16px; border-radius: 0 9px 9px 0; }
+.schematic-detail h4 { font-size: 15px; margin: 0 0 6px; }
+.schematic-detail p { font-size: 14px; margin: 0; }
+.diagram-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+.diagram-key span::before { content: ""; display: inline-block; width: 21px; border-top: 2px solid #58727f; vertical-align: middle; margin-right: 7px; }
+.diagram-key .key-gradient::before { border-top-style: dashed; border-color: var(--amber); }
+.diagram-key .key-residual::before { border-color: var(--teal); }
+.mechanism-figure:fullscreen { padding: 24px; overflow-y: auto; background: var(--panel); border: 0; border-radius: 0; }
+.mechanism-figure:fullscreen .schematic-scroll { max-height: none; }
+.state-laboratory { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-top: 24px; }
+.state-laboratory > p { margin-top: 9px; font-size: 14px; }
+.state-laboratory > h3 { font-size: 20px; }
+.state-parameters { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 20px; background: var(--bg); padding: 16px; border-radius: 10px; margin-top: 18px; }
+.state-parameters label { display: block; font-size: 14px; }
+.state-parameters select { display: block; width: 100%; margin-top: 6px; border: 1px solid var(--line); padding: 7px; border-radius: 7px; background: var(--panel); color: var(--ink); font-size: 13px; }
+.state-parameters input { display: block; width: 100%; accent-color: var(--teal); min-height: 30px; }
+.state-parameters input:disabled { opacity: .4; }
+.state-parameters output { float: right; font: 13px var(--mono); color: var(--teal); }
+.state-tokens { display: flex; flex-wrap: wrap; gap: 7px; margin: 18px 0 12px; }
+.state-token { border: 1px solid var(--line); border-radius: 8px; min-height: 38px; padding: 6px 13px; background: var(--panel); color: var(--muted); }
+.state-token.done { border-color: var(--teal); background: var(--teal-bg); color: var(--teal); }
+.state-token.current { background: var(--teal); color: var(--panel); }
+.state-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.state-actions [data-state-next] { background: var(--teal); color: var(--panel); }
+.state-matrices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.matrix-stage h4 { margin: 0 0 9px; font-size: 14px; font-weight: 550; color: var(--muted); }
+.state-grid { width: 100%; table-layout: fixed; border-spacing: 4px; }
+.state-grid td { text-align: center; border: 1px solid var(--line); border-radius: 6px; padding: 12px 2px; font: 13px var(--mono); }
+.state-grid .positive { background: color-mix(in srgb, var(--teal) calc(var(--strength) * 100%), var(--panel)); }
+.state-grid .negative { background: color-mix(in srgb, var(--amber) calc(var(--strength) * 100%), var(--panel)); }
+.matrix-legend { font-size: 12px !important; color: var(--muted); }
+.state-vectors { display: grid; gap: 6px; padding: 14px; background: var(--bg); border-radius: 10px; margin-top: 16px; }
+.state-vector { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(4, minmax(0, .4fr)); gap: 6px; align-items: center; font-size: 13px; }
+.vector-value { font: 12px var(--mono); text-align: center; padding: 7px 1px; background: var(--panel); border-radius: 4px; }
+.state-status { padding: 13px 16px; border-left: 3px solid var(--teal); background: var(--teal-bg); font-size: 14px !important; margin-top: 16px !important; }
+@media (max-width: 650px) {
+  .mechanism-figure, .state-laboratory { padding: 15px; }
+  .schematic-tools label { margin-left: 0; }
+  .schematic-tools { gap: 8px 5px; }
+  .state-parameters { grid-template-columns: 1fr; }
+  .state-matrices { gap: 13px; }
+  .state-grid { border-spacing: 2px; }
+  .state-grid td { padding: 9px 1px; font-size: 10px; }
+  .state-vector { grid-template-columns: repeat(4, 1fr); }
+  .vector-label { grid-column: 1 / -1; }
+}
+@media (prefers-color-scheme: dark) {
+  .sg-node.tone-blue .sg-node-shape { fill: #203248; stroke: #849ec3; }
+  .sg-node.tone-violet .sg-node-shape { fill: #322b45; stroke: #b4a0d0; }
+  .sg-node.tone-red .sg-node-shape { fill: #412b25; stroke: #d89785; }
+  .sg-edge { stroke: #a3b7c2; }
+  .sg-arrow { fill: #a3b7c2; }
+  .sg-edge-residual, .sg-edge-return { stroke: var(--teal); }
+  .sg-arrow-residual, .sg-arrow-return { fill: var(--teal); }
+  .sg-edge-gradient { stroke: var(--amber); }
+  .sg-arrow-gradient { fill: var(--amber); }
+}
+@media (min-width: 1180px) {
+  .mechanism-figure, .state-laboratory { width: min(1120px, calc(100vw - 64px)); position: relative; left: 50%; transform: translateX(-50%); }
+  .state-matrices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+  .mechanism-figure:fullscreen { left: 0; transform: none; width: 100%; }
+}
+
+body.diagram-expanded { overflow: hidden; }
+.mechanism-figure.is-expanded { position: fixed; inset: 0; z-index: 100; left: 0; transform: none; width: 100%; height: 100dvh; margin: 0; padding: 24px; overflow: auto; background: var(--panel); border: 0; border-radius: 0; }
+.mechanism-figure.is-expanded .schematic-scroll { max-height: none; }
+
+@media (prefers-color-scheme: dark) {
+  .mechanism-figure, .state-laboratory {
+    --bg: #0e1a21; --panel: #16252e; --ink: #e6eef2; --muted: #a3b7c2;
+    --line: #324955; --teal: #57c5ce; --teal-bg: #1a3b42; --amber: #f0b63c; --amber-bg: #392f1a;
+  }
+}
+
+</style>
+  <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
+  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
+  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>

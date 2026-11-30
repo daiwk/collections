@@ -8,6 +8,7 @@ compiles orthogonal connections that avoid node interiors.
 """
 
 import html
+import hashlib
 import json
 import os
 import re
@@ -150,14 +151,24 @@ def validate_lesson(lesson):
             require(low < high and low <= value <= high and step > 0, f"invalid range for {key}")
 
 
+def asset_url(page, name):
+    asset = INTERVIEW / "_assets" / name
+    digest = hashlib.sha256(asset.read_bytes()).hexdigest()[:16]
+    return relative_url(page, asset) + "?v=" + digest
+
+
 def document(page, title, description, body, script=None):
     asset_dir = INTERVIEW / "_assets"
-    style = relative_url(page, asset_dir / "learning.css")
+    style = asset_url(page, "learning.css")
     scripts = [script] if script else []
     if script == "lab.js":
         scripts = ["katex/katex.min.js", "lesson.js", "schematic.js", "state-matrix.js", "lab.js"]
-    script_tag = "\n  ".join(f'<script defer src="{relative_url(page, asset_dir / name)}"></script>' for name in scripts)
-    math_style = f'<link rel="stylesheet" href="{relative_url(page, asset_dir / "katex/katex.min.css")}">' if script == "lab.js" else ""
+    script_tag = "\n  ".join(f'<script defer src="{asset_url(page, name)}"></script>' for name in scripts)
+    math_style = f'<link rel="stylesheet" href="{asset_url(page, "katex/katex.min.css")}">' if script == "lab.js" else ""
+    critical_style = ""
+    if script == "lab.js":
+        component_style = (asset_dir / "diagrams.css").read_text(encoding="utf-8")
+        critical_style = f'<style id="diagram-critical-styles">\n{component_style}\n</style>'
     home = relative_url(page, INTERVIEW / "index.html")
     return f"""<!doctype html>
 {GENERATED_MARKER}
@@ -169,6 +180,7 @@ def document(page, title, description, body, script=None):
   <title>{e(title)}</title>
   <link rel="stylesheet" href="{style}">
 {math_style}
+{critical_style}
   {script_tag}
 </head>
 <body>

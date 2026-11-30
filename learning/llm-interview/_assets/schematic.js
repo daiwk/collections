@@ -2,9 +2,33 @@
   "use strict";
   const ns = "http://www.w3.org/2000/svg";
 
+  const svgPresentation = {
+    "sg-node-shape": {fill: "#ffffff", stroke: "#68828e", "stroke-width": 1.5},
+    "sg-store-top": {fill: "none", stroke: "#68828e", "stroke-width": 1.3},
+    "sg-region": {fill: "#f2f6f8", "fill-opacity": .75, stroke: "#d0dfe5", "stroke-width": 1.4, "stroke-dasharray": "7 5"},
+    "sg-region-label": {fill: "#536976", "font-size": 14, "font-weight": 650},
+    "sg-label": {fill: "#12212b", "font-size": 16, "font-weight": 650},
+    "sg-sub": {fill: "#536976", "font-size": 13},
+    "sg-edge": {fill: "none", stroke: "#58727f", "stroke-width": 1.7},
+    "sg-edge-gradient": {stroke: "#996403", "stroke-dasharray": "7 4"},
+    "sg-edge-control": {stroke: "#536976", "stroke-dasharray": "5 4"},
+    "sg-edge-residual": {stroke: "#0b7780"},
+    "sg-edge-return": {stroke: "#0b7780", "stroke-dasharray": "6 4"},
+    "sg-arrow": {fill: "#58727f"},
+    "sg-arrow-gradient": {fill: "#996403"},
+    "sg-arrow-residual": {fill: "#0b7780"},
+    "sg-arrow-return": {fill: "#0b7780"},
+    "sg-edge-label": {fill: "#12212b", stroke: "#ffffff", "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round", "font-size": 12},
+    "sg-matrix-value": {fill: "#12212b", "font-size": 11, "font-family": "ui-monospace, monospace"},
+    "matrix-positive": {fill: "#0b7780"},
+    "matrix-negative": {fill: "#996403"},
+    "sg-note": {fill: "#536976", "font-size": 13}
+  };
+
   function svgElement(tag, attributes = {}, text) {
     const node = document.createElementNS(ns, tag);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+    const presentation = Object.assign({}, ...String(attributes.class || "").split(/\s+/).map((name) => svgPresentation[name]));
+    for (const [key, value] of Object.entries({...presentation, ...attributes})) node.setAttribute(key, String(value));
     if (text !== undefined) node.textContent = String(text);
     return node;
   }
@@ -134,7 +158,10 @@
     const graph = JSON.parse(figure.querySelector("[data-graph]").textContent);
     const byId = new Map(graph.nodes.map((node) => [node.id, node]));
     const viewport = figure.querySelector(".schematic-scroll");
-    const svg = svgElement("svg", {viewBox: `0 0 ${graph.width} ${graph.height}`, class: "mechanism-svg", role: "group", "aria-label": graph.title, "aria-describedby": "schematic-caption", xmlns: ns});
+    const svg = svgElement("svg", {viewBox: `0 0 ${graph.width} ${graph.height}`, class: "mechanism-svg", "font-family": 'system-ui, "PingFang SC", sans-serif', role: "group", "aria-label": graph.title, "aria-describedby": "schematic-caption", xmlns: ns});
+    svg.style.display = "block";
+    svg.style.height = "auto";
+    svg.style.maxWidth = "none";
     const defs = svgElement("defs");
     for (const kind of ["data", "gradient", "control", "residual", "return"]) {
       const marker = svgElement("marker", {id: "arrow-" + kind, markerWidth: 9, markerHeight: 7, refX: 8, refY: 3.5, orient: "auto", markerUnits: "userSpaceOnUse"});
