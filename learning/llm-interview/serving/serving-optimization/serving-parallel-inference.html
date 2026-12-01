@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="推理并行要在单请求延迟、每卡容量、通信和独立副本吞吐之间选择。">
   <title>推理里的 TP、DP 和通信成本 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q_{\mathrm{AR}}\approx2\frac{P-1}{P}Q,\qquad t\approx t_w+n\left(\alpha+\frac{Q_{\mathrm{AR}}}{B}\right)">Q_{\mathrm{AR}}\approx2\frac{P-1}{P}Q,\qquad t\approx t_w+n\left(\alpha+\frac{Q_{\mathrm{AR}}}{B}\right)</div></div>
-          <dl class="symbol-list"><div><dt>QAR</dt><dd>理想 ring AllReduce 每卡发送字节</dd></div><div><dt>P</dt><dd>TP 组设备数</dd></div><div><dt>Q</dt><dd>一次归约的输入张量字节数</dd></div><div><dt>t</dt><dd>简化单步时间</dd></div><div><dt>tw</dt><dd>权重读取与本地计算近似时间</dd></div><div><dt>n</dt><dd>本步集合通信次数</dd></div><div><dt>α</dt><dd>每次通信固定延迟近似</dd></div><div><dt>B</dt><dd>有效通信带宽</dd></div></dl><p>权重分摊可缩短本地部分，但每层归约不断支付固定延迟和传输时间。这里把通信串行相加用于保守教学比较，真实重叠与算法会改变结果。组越大，消息、复制和缓存布局也需重新核算。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="Q_{\mathrm{AR}}" data-display="inline">Q_{\mathrm{AR}}</span></dt><dd>理想 ring AllReduce 每卡发送字节</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>TP 组设备数</dd></div><div><dt><span class="latex-inline" data-latex="Q" data-display="inline">Q</span></dt><dd>一次归约的输入张量字节数</dd></div><div><dt><span class="latex-inline" data-latex="t" data-display="inline">t</span></dt><dd>简化单步时间</dd></div><div><dt><span class="latex-inline" data-latex="t_w" data-display="inline">t_w</span></dt><dd>权重读取与本地计算近似时间</dd></div><div><dt><span class="latex-inline" data-latex="n" data-display="inline">n</span></dt><dd>本步集合通信次数</dd></div><div><dt><span class="latex-inline" data-latex="\alpha" data-display="inline">\alpha</span></dt><dd>每次通信固定延迟近似</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>有效通信带宽</dd></div></dl><p>权重分摊可缩短本地部分，但每层归约不断支付固定延迟和传输时间。这里把通信串行相加用于保守教学比较，真实重叠与算法会改变结果。组越大，消息、复制和缓存布局也需重新核算。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>假设本地部分 6 毫秒，本步有 64 次通信。</li><li>每次固定开销 10 微秒，仅固定项就约 0.64 毫秒。</li><li>若跨机开销变为 50 微秒，固定项升到 3.2 毫秒，还未计消息传输。</li></ol><p class="worked-conclusion">增加 TP 应看延迟收益能否抵消同步与副本数量减少的成本。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 32B BF16、32 层、hidden=5120、每层 2 次全规约、单卡有效 HBM 2.4 TB/s。8 GPU 为总预算。给每个副本同样的 decode batch，估算只含权重读取和串行通信的带宽模型。</p></div>

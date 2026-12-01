@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="推测解码用便宜草稿换取一次验证交付更多 token，正确性依赖接受与补采样规则。">
   <title>Speculative Decoding 与接受率 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathbb{E}[n]=1+\sum_{i=1}^{k}a^i,\qquad S\approx\frac{\mathbb{E}[n]}{t_v+kt_d}">\mathbb{E}[n]=1+\sum_{i=1}^{k}a^i,\qquad S\approx\frac{\mathbb{E}[n]}{t_v+kt_d}</div></div>
-          <dl class="symbol-list"><div><dt>E[n]</dt><dd>一轮平均交付 token 数</dd></div><div><dt>k</dt><dd>草稿长度</dd></div><div><dt>a</dt><dd>教学模型中各位置独立接受概率</dd></div><div><dt>S</dt><dd>相对 target 单步的近似加速比</dd></div><div><dt>tv</dt><dd>验证时间，以 target 单步时间归一化</dd></div><div><dt>td</dt><dd>每个 draft token 时间，同样归一化</dd></div></dl><p>至少交付一个校正或额外 target token，再按连续接受长度增加交付量。该几何和假设独立且固定接受率，真实分布可能相关。加速比的分母必须使用相同时间单位，并计入草稿、验证、缓存与调度成本。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\mathbb{E}[n]" data-display="inline">\mathbb{E}[n]</span></dt><dd>一轮平均交付 token 数</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>草稿长度</dd></div><div><dt><span class="latex-inline" data-latex="a" data-display="inline">a</span></dt><dd>教学模型中各位置独立接受概率</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>相对 target 单步的近似加速比</dd></div><div><dt><span class="latex-inline" data-latex="t_v" data-display="inline">t_v</span></dt><dd>验证时间，以 target 单步时间归一化</dd></div><div><dt><span class="latex-inline" data-latex="t_d" data-display="inline">t_d</span></dt><dd>每个 draft token 时间，同样归一化</dd></div></dl><p>至少交付一个校正或额外 target token，再按连续接受长度增加交付量。该几何和假设独立且固定接受率，真实分布可能相关。加速比的分母必须使用相同时间单位，并计入草稿、验证、缓存与调度成本。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>k=4、a=0.8，平均交付约 3.3616 token。</li><li>验证加全部草稿耗时为原 target 单步的 2 倍。</li><li>近似加速比 3.3616÷2≈1.68，若总耗时升到 4 倍则反而低于 1。</li></ol><p class="worked-conclusion">接受率只是收益的一部分，应测端到端输出速率和总资源占用。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>将普通 target 单步归一为 1。实验假设每个 draft token 在前面的提议全通过时都有相同条件接受概率 a，忽略 EOS，且验证成本按设定常数近似。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="完整 checkpoint 与合适保存间隔共同决定故障后能恢复到哪里、要损失多少训练时间。">
   <title>分布式 Checkpoint、恢复与保存频率 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\epsilon(I)\approx\frac{C}{I}+\frac{I}{2M}+\frac{R}{M},\qquad I^*\approx\sqrt{2CM}">\epsilon(I)\approx\frac{C}{I}+\frac{I}{2M}+\frac{R}{M},\qquad I^*\approx\sqrt{2CM}</div></div>
-          <dl class="symbol-list"><div><dt>ε(I)</dt><dd>长期额外耗时占有效训练时间的近似比例</dd></div><div><dt>I</dt><dd>两次保存间的有效训练时长</dd></div><div><dt>C</dt><dd>每次保存阻塞或暴露在关键路径上的时长</dd></div><div><dt>M</dt><dd>整个作业平均故障间隔</dd></div><div><dt>R</dt><dd>每次故障后的恢复时长</dd></div><div><dt>I*</dt><dd>该简化模型的近似最优保存间隔</dd></div></dl><p>保存越频繁，第一项越大。间隔越长，故障平均丢掉半个间隔，第二项越大。平方根关系给出折中。它假定故障近似随机且长期稳定，异步保存、相关故障与写入积压需要按真实可恢复点重新建模。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\epsilon(I)" data-display="inline">\epsilon(I)</span></dt><dd>长期额外耗时占有效训练时间的近似比例</dd></div><div><dt><span class="latex-inline" data-latex="I" data-display="inline">I</span></dt><dd>两次保存间的有效训练时长</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>每次保存阻塞或暴露在关键路径上的时长</dd></div><div><dt><span class="latex-inline" data-latex="M" data-display="inline">M</span></dt><dd>整个作业平均故障间隔</dd></div><div><dt><span class="latex-inline" data-latex="R" data-display="inline">R</span></dt><dd>每次故障后的恢复时长</dd></div><div><dt><span class="latex-inline" data-latex="I^*" data-display="inline">I^*</span></dt><dd>该简化模型的近似最优保存间隔</dd></div></dl><p>保存越频繁，第一项越大。间隔越长，故障平均丢掉半个间隔，第二项越大。平方根关系给出折中。它假定故障近似随机且长期稳定，异步保存、相关故障与写入积压需要按真实可恢复点重新建模。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>所有时长用分钟，C=2、M=600。</li><li>近似最优间隔为 √2400≈49 分钟。</li><li>保存开销约 2÷49=4.1%，重做损失约 49÷1200=4.1%，再加恢复项。</li></ol><p class="worked-conclusion">这个结果是估算起点，最终应按真实存储吞吐、作业故障率与恢复演练调整。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>在长时间训练、独立小概率失败的假设下，失败平均重跑半个 checkpoint 间隔。保存成本输入可见暂停时间，恢复成本包括拉起、读取和初始化。</p></div>

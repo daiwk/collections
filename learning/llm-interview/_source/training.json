@@ -166,11 +166,11 @@
                   "实际计算速率，单位 FLOP/s"
                 ],
                 [
-                  "Pmax",
+                  "P_{\\max}",
                   "所选数据精度下的峰值计算速率"
                 ],
                 [
-                  "BHBM",
+                  "B_{\\mathrm{HBM}}",
                   "HBM 显存带宽，单位字节每秒"
                 ]
               ],
@@ -346,19 +346,19 @@
               "latex": "W_b=\\left\\lceil\\frac{T_b}{32}\\right\\rceil,\\qquad O=\\frac{n_b W_b}{W_{\\mathrm{SM}}}",
               "symbols": [
                 [
-                  "Wb",
+                  "W_b",
                   "每个 block 所需 warp 数"
                 ],
                 [
-                  "Tb",
+                  "T_b",
                   "每个 block 的线程数"
                 ],
                 [
-                  "nb",
+                  "n_b",
                   "资源约束下每个 SM 可驻留的 block 数"
                 ],
                 [
-                  "WSM",
+                  "W_{\\mathrm{SM}}",
                   "每个 SM 的最大驻留 warp 数"
                 ],
                 [
@@ -530,15 +530,15 @@
                   "相邻线程地址的跨度，以 4 字节元素计"
                 ],
                 [
-                  "ai",
+                  "a_i",
                   "线程访问的字节地址，假定基址对齐且为 0"
                 ],
                 [
-                  "sectori",
+                  "\\mathrm{sector}_i",
                   "32 字节显存 sector 编号"
                 ],
                 [
-                  "banki",
+                  "\\mathrm{bank}_i",
                   "示例 32-bank 共享内存中的 bank 编号"
                 ]
               ],
@@ -770,11 +770,11 @@
                   "矩阵乘法浮点运算次数，乘加算两次"
                 ],
                 [
-                  "M、N、K",
+                  "M,\\;N,\\;K",
                   "完整矩阵乘法的行、列和归约维度"
                 ],
                 [
-                  "m、n、k",
+                  "m,\\;n,\\;k",
                   "一次分块的输出行、输出列和 K 分段长度"
                 ],
                 [
@@ -782,11 +782,11 @@
                   "每个加载元素的字节数"
                 ],
                 [
-                  "Stile",
+                  "S_{\\mathrm{tile}}",
                   "一份 A/B tile 所需片上字节数"
                 ],
                 [
-                  "Sdouble",
+                  "S_{\\mathrm{double}}",
                   "双缓冲占用的字节数"
                 ]
               ],
@@ -978,11 +978,11 @@
               "latex": "Q_{\\mathrm{separate}}\\approx2kNb,\\qquad Q_{\\mathrm{fused}}\\approx2Nb",
               "symbols": [
                 [
-                  "Qseparate",
+                  "Q_{\\mathrm{separate}}",
                   "分开执行时的理想显存读写字节数"
                 ],
                 [
-                  "Qfused",
+                  "Q_{\\mathrm{fused}}",
                   "融合执行时的理想显存读写字节数"
                 ],
                 [
@@ -1188,23 +1188,23 @@
               "latex": "\\begin{aligned}m'&=\\max(m,\\max_j s_j)\\\\ \\ell'&=e^{m-m'}\\ell+\\sum_j e^{s_j-m'}\\\\ u'&=e^{m-m'}u+\\sum_j e^{s_j-m'}v_j,\\qquad o=\\frac{u'}{\\ell'}\\end{aligned}",
               "symbols": [
                 [
-                  "m、m′",
+                  "m,\\;m^{\\prime}",
                   "处理新块前后的全局最大分数"
                 ],
                 [
-                  "sj",
+                  "s_j",
                   "当前块第 j 个注意力分数"
                 ],
                 [
-                  "ℓ、ℓ′",
+                  "\\ell,\\;\\ell^{\\prime}",
                   "处理新块前后的缩放指数和"
                 ],
                 [
-                  "u、u′",
+                  "u,\\;u^{\\prime}",
                   "处理新块前后的缩放加权 value 和"
                 ],
                 [
-                  "vj",
+                  "v_j",
                   "当前位置的 value 向量"
                 ],
                 [
@@ -1400,19 +1400,19 @@
                   "示例单步墙钟时间"
                 ],
                 [
-                  "Tidle",
+                  "T_{\\mathrm{idle}}",
                   "执行前等待输入等空闲时间"
                 ],
                 [
-                  "Tcompute",
+                  "T_{\\mathrm{compute}}",
                   "计算区间持续时间"
                 ],
                 [
-                  "tstart",
+                  "t_{\\mathrm{start}}",
                   "以计算开始为零点的通信启动时刻"
                 ],
                 [
-                  "Tcomm",
+                  "T_{\\mathrm{comm}}",
                   "通信持续时间"
                 ]
               ],
@@ -1629,15 +1629,15 @@
               "latex": "T_{\\mathrm{exposed}}=\\max(0,T_{\\mathrm{last\\ comm}}-T_{\\mathrm{backward}})",
               "symbols": [
                 [
-                  "Texposed",
+                  "T_{\\mathrm{exposed}}",
                   "无法被反向计算覆盖的通信尾部时间"
                 ],
                 [
-                  "Tlast comm",
+                  "T_{\\mathrm{last\\ comm}}",
                   "最后一项通信的结束时刻"
                 ],
                 [
-                  "Tbackward",
+                  "T_{\\mathrm{backward}}",
                   "反向计算的结束时刻，二者使用同一起点"
                 ]
               ],
@@ -1851,11 +1851,11 @@
                   "每个 rank 的输入张量字节数"
                 ],
                 [
-                  "Qring",
+                  "Q_{\\mathrm{ring}}",
                   "每个 rank 在理想 ring 中发送的字节数"
                 ],
                 [
-                  "α",
+                  "\\alpha",
                   "每轮通信的近似启动延迟"
                 ],
                 [
@@ -2061,19 +2061,19 @@
                   "输入 token 的特征矩阵"
                 ],
                 [
-                  "W₁、W₂",
+                  "W_1,\\;W_2",
                   "两层 MLP 的完整权重"
                 ],
                 [
-                  "W₁ᵢ",
+                  "W_{1i}",
                   "按第一层输出列切给第 i 张卡的权重"
                 ],
                 [
-                  "W₂ᵢ",
+                  "W_{2i}",
                   "按第二层输入行切给第 i 张卡的权重"
                 ],
                 [
-                  "φ",
+                  "\\phi",
                   "逐元素激活函数"
                 ],
                 [
@@ -2259,7 +2259,7 @@
               "latex": "\\rho_{\\mathrm{bubble}}\\approx\\frac{P-1}{M+P-1}",
               "symbols": [
                 [
-                  "ρbubble",
+                  "\\rho_{\\mathrm{bubble}}",
                   "均衡同步流水线中理想气泡占比"
                 ],
                 [
@@ -2468,7 +2468,7 @@
               "latex": "M_{\\mathrm{state}}\\approx\\frac{N(b_w+b_g+b_o)}{P}",
               "symbols": [
                 [
-                  "Mstate",
+                  "M_{\\mathrm{state}}",
                   "完全分片后的单卡常驻模型状态字节数"
                 ],
                 [
@@ -2476,15 +2476,15 @@
                   "参数数量"
                 ],
                 [
-                  "bw",
+                  "b_w",
                   "每参数权重字节数"
                 ],
                 [
-                  "bg",
+                  "b_g",
                   "每参数梯度字节数"
                 ],
                 [
-                  "bo",
+                  "b_o",
                   "每参数优化器与主权重字节数"
                 ],
                 [
@@ -2698,7 +2698,7 @@
                   "TP 组中的分片设备数"
                 ],
                 [
-                  "Alocal",
+                  "A_{\\mathrm{local}}",
                   "该区域每卡保留的激活字节数"
                 ]
               ],
@@ -2914,7 +2914,7 @@
               "latex": "F_{\\mathrm{rank}}\\approx\\frac{4S^2 H_q}{P},\\qquad Q_{\\mathrm{block}}=2\\frac{S}{P}H_{kv}b",
               "symbols": [
                 [
-                  "Frank",
+                  "F_{\\mathrm{rank}}",
                   "未掩码注意力前向的近似每卡 FLOPs"
                 ],
                 [
@@ -2922,11 +2922,11 @@
                   "全局序列长度"
                 ],
                 [
-                  "Hq",
+                  "H_q",
                   "全部 query 头合计的通道宽度"
                 ],
                 [
-                  "Hkv",
+                  "H_{kv}",
                   "全部 KV 头合计的通道宽度"
                 ],
                 [
@@ -2938,7 +2938,7 @@
                   "每个元素字节数"
                 ],
                 [
-                  "Qblock",
+                  "Q_{\\mathrm{block}}",
                   "单个 KV 块的字节数，前面的 2 表示 K 和 V"
                 ]
               ],
@@ -3162,7 +3162,7 @@
                   "专家数"
                 ],
                 [
-                  "Aremote",
+                  "A_{\\mathrm{remote}}",
                   "跨设备的已接收分配数"
                 ],
                 [
@@ -3174,7 +3174,7 @@
                   "每元素字节数"
                 ],
                 [
-                  "Qremote",
+                  "Q_{\\mathrm{remote}}",
                   "单向输入激活流量"
                 ]
               ],
@@ -3383,15 +3383,15 @@
               "latex": "P_{\\mathrm{world}}=P_{\\mathrm{TP}}P_{\\mathrm{PP}}P_{\\mathrm{DP}},\\qquad \\mathrm{node}(r)=\\left\\lfloor\\frac{r_{\\mathrm{physical}}}{G}\\right\\rfloor",
               "symbols": [
                 [
-                  "Pworld",
+                  "P_{\\mathrm{world}}",
                   "简化并行网格的总进程数"
                 ],
                 [
-                  "PTP、PPP、PDP",
+                  "P_{\\mathrm{TP}},\\;P_{\\mathrm{PP}},\\;P_{\\mathrm{DP}}",
                   "张量、流水线、数据并行组大小"
                 ],
                 [
-                  "rphysical",
+                  "r_{\\mathrm{physical}}",
                   "映射后的物理 GPU 编号"
                 ],
                 [
@@ -3399,7 +3399,7 @@
                   "每个节点 GPU 数"
                 ],
                 [
-                  "node(r)",
+                  "\\mathrm{node}(r)",
                   "该 rank 所处节点编号"
                 ]
               ],
@@ -3639,27 +3639,27 @@
               "latex": "M_{\\mathrm{peak}}\\approx M_w+M_g+M_o+M_a+M_{\\mathrm{temporary}}",
               "symbols": [
                 [
-                  "Mpeak",
+                  "M_{\\mathrm{peak}}",
                   "某阶段显存峰值字节数"
                 ],
                 [
-                  "Mw",
+                  "M_w",
                   "权重占用"
                 ],
                 [
-                  "Mg",
+                  "M_g",
                   "梯度占用"
                 ],
                 [
-                  "Mo",
+                  "M_o",
                   "优化器与主权重占用"
                 ],
                 [
-                  "Ma",
+                  "M_a",
                   "该时刻存活的激活"
                 ],
                 [
-                  "Mtemporary",
+                  "M_{\\mathrm{temporary}}",
                   "参数收集、通信和算子临时缓冲等"
                 ]
               ],
@@ -4082,15 +4082,15 @@
                   "正的梯度缩放因子"
                 ],
                 [
-                  "roundd",
+                  "\\operatorname{round}_d",
                   "按目标低精度格式 d 舍入"
                 ],
                 [
-                  "g̃",
+                  "\\widetilde g",
                   "低精度表示的放大梯度"
                 ],
                 [
-                  "ĝ",
+                  "\\widehat g",
                   "恢复原尺度后的梯度近似"
                 ]
               ],
@@ -4335,7 +4335,7 @@
                   "GPU 数"
                 ],
                 [
-                  "Fmax",
+                  "F_{\\max}",
                   "每卡对应精度峰值 FLOP/s"
                 ],
                 [
@@ -4536,27 +4536,27 @@
               "latex": "\\eta_{\\mathrm{token}}=\\frac{N_{\\mathrm{valid}}}{N_{\\mathrm{processed}}},\\qquad t_{i,\\mathrm{start}}=\\max(t_{i-1,\\mathrm{end}},t_{i,\\mathrm{ready}})",
               "symbols": [
                 [
-                  "ηtoken",
+                  "\\eta_{\\mathrm{token}}",
                   "有效 token 占处理位置的比例"
                 ],
                 [
-                  "Nvalid",
+                  "N_{\\mathrm{valid}}",
                   "真正参与目标训练的有效 token 数"
                 ],
                 [
-                  "Nprocessed",
+                  "N_{\\mathrm{processed}}",
                   "GPU 实际处理的位置数，含填充"
                 ],
                 [
-                  "ti,start",
+                  "t_{i,\\mathrm{start}}",
                   "第 i 批 GPU 开始时刻"
                 ],
                 [
-                  "ti−1,end",
+                  "t_{i-1,\\mathrm{end}}",
                   "上一批完成时刻"
                 ],
                 [
-                  "ti,ready",
+                  "t_{i,\\mathrm{ready}}",
                   "当前批数据准备完成时刻"
                 ]
               ],
@@ -4748,7 +4748,7 @@
               "latex": "\\epsilon(I)\\approx\\frac{C}{I}+\\frac{I}{2M}+\\frac{R}{M},\\qquad I^*\\approx\\sqrt{2CM}",
               "symbols": [
                 [
-                  "ε(I)",
+                  "\\epsilon(I)",
                   "长期额外耗时占有效训练时间的近似比例"
                 ],
                 [
@@ -4768,7 +4768,7 @@
                   "每次故障后的恢复时长"
                 ],
                 [
-                  "I*",
+                  "I^*",
                   "该简化模型的近似最优保存间隔"
                 ]
               ],
@@ -4958,11 +4958,11 @@
               "latex": "T_s=n(t_l+t_c),\\qquad T_p\\approx t_l+t_c+(n-1)\\max(t_l,t_c)",
               "symbols": [
                 [
-                  "Ts",
+                  "T_s",
                   "串行耗时"
                 ],
                 [
-                  "Tp",
+                  "T_p",
                   "无额外衔接开销的流水耗时"
                 ],
                 [
@@ -4970,11 +4970,11 @@
                   "块数"
                 ],
                 [
-                  "tl",
+                  "t_l",
                   "每块搬运时间"
                 ],
                 [
-                  "tc",
+                  "t_c",
                   "每块计算时间"
                 ]
               ],
@@ -5157,11 +5157,11 @@
               "latex": "t_{\\mathrm{service}}\\approx\\frac{\\alpha}{k}+\\frac{Q}{B},\\qquad t_{\\mathrm{wait}}\\approx\\frac{(k-1)\\Delta}{2}",
               "symbols": [
                 [
-                  "tservice",
+                  "t_{\\mathrm{service}}",
                   "每轮摊销服务时间"
                 ],
                 [
-                  "α",
+                  "\\alpha",
                   "一次合并发送固定开销"
                 ],
                 [
@@ -5177,11 +5177,11 @@
                   "有效带宽"
                 ],
                 [
-                  "twait",
+                  "t_{\\mathrm{wait}}",
                   "均匀到达下的平均凑批等待"
                 ],
                 [
-                  "Δ",
+                  "\\Delta",
                   "相邻轮到达间隔"
                 ]
               ],

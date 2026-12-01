@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2026-04资料案例。模型生成语音很快，为什么用户仍可能听到卡顿？ 流式语音同时受生成、对齐、网络与播放缓冲影响。">
   <title>Qwen3.5-Omni · 语音流的生成与播放节奏 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{k+1}=\max(0,B_k-\Delta t)+a_k,\qquad \rho=\frac{\mathbb E[a_k]}{\Delta t}">B_{k+1}=\max(0,B_k-\Delta t)+a_k,\qquad \rho=\frac{\mathbb E[a_k]}{\Delta t}</div></div>
-          <dl class="symbol-list"><div><dt>Bₖ</dt><dd>第 k 块到达后缓冲中可播放音频秒数</dd></div><div><dt>Δt</dt><dd>两块到达的间隔，秒</dd></div><div><dt>aₖ</dt><dd>新到音频可播放长度，秒</dd></div><div><dt>ρ</dt><dd>平均生产音频时长与播放时长之比</dd></div></dl><p>流式语音同时受生成、对齐、网络与播放缓冲影响。此处缓冲递推是系统教学模型，无法代表 Qwen3.5-Omni 的具体 ARIA 策略或实测音质与延迟。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="B_k" data-display="inline">B_k</span></dt><dd>第 k 块到达后缓冲中可播放音频秒数</dd></div><div><dt><span class="latex-inline" data-latex="\Delta t" data-display="inline">\Delta t</span></dt><dd>两块到达的间隔，秒</dd></div><div><dt><span class="latex-inline" data-latex="a_k" data-display="inline">a_k</span></dt><dd>新到音频可播放长度，秒</dd></div><div><dt><span class="latex-inline" data-latex="\rho" data-display="inline">\rho</span></dt><dd>平均生产音频时长与播放时长之比</dd></div></dl><p>流式语音同时受生成、对齐、网络与播放缓冲影响。此处缓冲递推是系统教学模型，无法代表 Qwen3.5-Omni 的具体 ARIA 策略或实测音质与延迟。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>每 0.5 秒到一块可播放 0.4 秒的音频。</li><li>平均供给比为 0.4/0.5=0.8。</li><li>每真实秒净减少 0.2 秒缓冲，有限初始缓存最终会耗尽。</li></ol><p class="worked-conclusion">流式语音同时受生成、对齐、网络与播放缓冲影响。此处缓冲递推是系统教学模型，无法代表 Qwen3.5-Omni 的具体 ARIA 策略或实测音质与延迟。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>播放器每秒消耗 1 秒音频，系统每 0.5 秒到一块新音频。若每块只有 0.4 秒音频，长期平均生产速度低于播放速度，初始缓存只能延后卡顿。下面调每块音频长度和起播缓冲，观察何时发生欠载。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="怎样让模型知道“帮我总结”具体要交付什么？ 提示词是把目标、材料与输出约定交给模型的接口。">
   <title>提示词与结构 · 把任务交代清楚 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{prompt}}=B_{\mathrm{task}}+B_{\mathrm{context}}+B_{\mathrm{evidence}}+B_{\mathrm{format}}">B_{\mathrm{prompt}}=B_{\mathrm{task}}+B_{\mathrm{context}}+B_{\mathrm{evidence}}+B_{\mathrm{format}}</div></div>
-          <dl class="symbol-list"><div><dt>B_task</dt><dd>目标说明长度</dd></div><div><dt>B_context</dt><dd>必要背景长度</dd></div><div><dt>B_evidence</dt><dd>原始证据长度</dd></div><div><dt>B_format</dt><dd>输出规范长度</dd></div><div><dt>B_prompt</dt><dd>提示总长度，单位 token</dd></div></dl><p>提示词是把目标、材料与输出约定交给模型的接口。预算公式只盘点输入组成，效果要用固定真实任务和验收标准测试，不能仅按提示长度判断质量。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="B_{\mathrm{task}}" data-display="inline">B_{\mathrm{task}}</span></dt><dd>目标说明长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{context}}" data-display="inline">B_{\mathrm{context}}</span></dt><dd>必要背景长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{evidence}}" data-display="inline">B_{\mathrm{evidence}}</span></dt><dd>原始证据长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{format}}" data-display="inline">B_{\mathrm{format}}</span></dt><dd>输出规范长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{prompt}}" data-display="inline">B_{\mathrm{prompt}}</span></dt><dd>提示总长度，单位 token</dd></div></dl><p>提示词是把目标、材料与输出约定交给模型的接口。预算公式只盘点输入组成，效果要用固定真实任务和验收标准测试，不能仅按提示长度判断质量。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>任务说明 100 token，背景 200。</li><li>合同证据 2,000，格式规范 100。</li><li>提示总长为 2,400 token，另需预留回答空间。</li></ol><p class="worked-conclusion">提示词是把目标、材料与输出约定交给模型的接口。预算公式只盘点输入组成，效果要用固定真实任务和验收标准测试，不能仅按提示长度判断质量。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>把“总结这段话”改成“为采购负责人总结合同，只提取金额、截止日期和违约条件，缺失项写未提供，并附原文位置”。下面给四类要求分配 token 预算，观察证据与格式约束怎样共同占用输入空间。</p></div>

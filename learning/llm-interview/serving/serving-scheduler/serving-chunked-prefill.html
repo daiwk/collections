@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Chunked Prefill 把长输入处理拆成多轮，控制对正在生成请求的单次干扰。">
   <title>Chunked Prefill 与 Decode 干扰 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="n=\left\lceil\frac{T}{c}\right\rceil,\qquad t_{\mathrm{block}}\approx\frac{c}{R}+a">n=\left\lceil\frac{T}{c}\right\rceil,\qquad t_{\mathrm{block}}\approx\frac{c}{R}+a</div></div>
-          <dl class="symbol-list"><div><dt>n</dt><dd>Prefill 块数</dd></div><div><dt>T</dt><dd>prompt token 总数</dd></div><div><dt>c</dt><dd>每块 token 数</dd></div><div><dt>R</dt><dd>假定有效 Prefill token/s</dd></div><div><dt>a</dt><dd>每块固定调度与启动耗时</dd></div><div><dt>tblock</dt><dd>简化单块耗时</dd></div></dl><p>prompt 除块长向上取整得到调度次数，单块时间近似为处理 token 的时间加固定开销。块长减少，单次阻塞变短，次数和固定成本增加。真实速率还随形状和历史长度变化，公式适合说明取舍。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="n" data-display="inline">n</span></dt><dd>Prefill 块数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>prompt token 总数</dd></div><div><dt><span class="latex-inline" data-latex="c" data-display="inline">c</span></dt><dd>每块 token 数</dd></div><div><dt><span class="latex-inline" data-latex="R" data-display="inline">R</span></dt><dd>假定有效 Prefill token/s</dd></div><div><dt><span class="latex-inline" data-latex="a" data-display="inline">a</span></dt><dd>每块固定调度与启动耗时</dd></div><div><dt><span class="latex-inline" data-latex="t_{\mathrm{block}}" data-display="inline">t_{\mathrm{block}}</span></dt><dd>简化单块耗时</dd></div></dl><p>prompt 除块长向上取整得到调度次数，单块时间近似为处理 token 的时间加固定开销。块长减少，单次阻塞变短，次数和固定成本增加。真实速率还随形状和历史长度变化，公式适合说明取舍。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>8192÷1024=8 块。</li><li>假设速率 100000 token/s，单块计算约 10.24 毫秒。</li><li>若每块固定开销 0.2 毫秒，8 块共增加约 1.6 毫秒固定开销，还未计穿插 Decode 的等待。</li></ol><p class="worked-conclusion">应同时观察长请求 TTFT 与在途流 ITL，才能判断块长是否适合。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用串行教学模型比较。一轮先处理 3 ms 的 Decode，再做 0.25 ms 固定开销与每 token 0.005 ms 的 Prefill。每一个合并轮结束时发出 Decode token，最后一轮结束后发出新请求首 token。</p></div>

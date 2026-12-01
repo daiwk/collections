@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用审核容量与残余损失，理解选择性复核与用户确认。">
   <title>人工参与 · 在有意义的时刻交给人判断 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="E_{\mathrm{residual}}=E_0(1-hd)">E_{\mathrm{residual}}=E_0(1-hd)</div></div>
-          <dl class="symbol-list"><div><dt>E_0</dt><dd>审核前的期望错误数</dd></div><div><dt>h</dt><dd>错误被送审的比例</dd></div><div><dt>d</dt><dd>送审错误被正确发现并修复的比例</dd></div><div><dt>E_residual</dt><dd>审核后残余错误数</dd></div></dl><p>只有被送到审核并成功修复的错误才被消除，所以减少比例为 h 乘 d。普通的总送审率与错误送审率并不相同。本实验直接调节错误覆盖，用来理解复核的两个瓶颈。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="E_0" data-display="inline">E_0</span></dt><dd>审核前的期望错误数</dd></div><div><dt><span class="latex-inline" data-latex="h" data-display="inline">h</span></dt><dd>错误被送审的比例</dd></div><div><dt><span class="latex-inline" data-latex="d" data-display="inline">d</span></dt><dd>送审错误被正确发现并修复的比例</dd></div><div><dt><span class="latex-inline" data-latex="E_{\mathrm{residual}}" data-display="inline">E_{\mathrm{residual}}</span></dt><dd>审核后残余错误数</dd></div></dl><p>只有被送到审核并成功修复的错误才被消除，所以减少比例为 h 乘 d。普通的总送审率与错误送审率并不相同。本实验直接调节错误覆盖，用来理解复核的两个瓶颈。</p></section></section>
     <section class="reading-block worked-example"><h2>审核能修复多少错？</h2><ol><li>自动系统原本有 100 个错误。</li><li>其中 60% 被送到人工，人工正确修复 80%。</li><li>修复 48 个，仍残留 52 个错误。</li></ol><p class="worked-conclusion">人工参与的效果取决于错误覆盖与审核质量，不能只报告有多少请求弹过确认。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定审核前 100 个错误。改变错误送审覆盖与人工修复率，查看残余问题。</p></div>

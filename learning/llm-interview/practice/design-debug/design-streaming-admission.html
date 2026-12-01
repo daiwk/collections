@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把推理服务想成共享厨房，先算每类订单消耗，再设计配额与过载出口。">
   <title>系统设计题 · 多租户流式推理 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>工作量与副本数量</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="D=\lambda\,\bar L,\qquad N=\left\lceil\frac{D}{Q}\right\rceil">D=\lambda\,\bar L,\qquad N=\left\lceil\frac{D}{Q}\right\rceil</div></div>
-          <dl class="symbol-list"><div><dt>D</dt><dd>平均输出需求，token/s</dd></div><div><dt>λ</dt><dd>到达率，请求/s</dd></div><div><dt>L̄</dt><dd>每请求平均输出 token</dd></div><div><dt>Q</dt><dd>单副本实测可用吞吐，token/s</dd></div><div><dt>N</dt><dd>仅按此吞吐约束的最低副本数</dd></div></dl><p>先统一量纲，得到每秒需要生成的 token，再除以单副本可用能力并向上取整。吞吐应来自满足时延目标的实测值，输入、缓存、网络及故障余量另行核算。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="D" data-display="inline">D</span></dt><dd>平均输出需求，token/s</dd></div><div><dt><span class="latex-inline" data-latex="\lambda" data-display="inline">\lambda</span></dt><dd>到达率，请求/s</dd></div><div><dt><span class="latex-inline" data-latex="\bar L" data-display="inline">\bar L</span></dt><dd>每请求平均输出 token</dd></div><div><dt><span class="latex-inline" data-latex="Q" data-display="inline">Q</span></dt><dd>单副本实测可用吞吐，token/s</dd></div><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>仅按此吞吐约束的最低副本数</dd></div></dl><p>先统一量纲，得到每秒需要生成的 token，再除以单副本可用能力并向上取整。吞吐应来自满足时延目标的实测值，输入、缓存、网络及故障余量另行核算。</p></section></section>
     <section class="reading-block worked-example"><h2>两种租户争抢一个池子</h2><ol><li>关键流量需求为 12×100=1,200 token/s。</li><li>普通流量需求为 10×300=3,000 token/s。</li><li>合计 4,200，超过 3,000 容量约 40%。</li></ol><p class="worked-conclusion">请求数相同不代表工作量相同，配额与准入要同时关注 token、显存和用户等待。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>共享池子每秒能生成 3,000 token。关键请求各输出 100 token，普通请求各输出 300 token。拖动两组到达率和关键配额，观察容量缺口与借用。</p></div>

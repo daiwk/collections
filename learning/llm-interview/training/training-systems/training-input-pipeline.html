@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="数据管线要同时提高供给速度和有效 token 比例，避免 GPU 等数据或计算填充。">
   <title>数据管线、Padding 与 Packing · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\eta_{\mathrm{token}}=\frac{N_{\mathrm{valid}}}{N_{\mathrm{processed}}},\qquad t_{i,\mathrm{start}}=\max(t_{i-1,\mathrm{end}},t_{i,\mathrm{ready}})">\eta_{\mathrm{token}}=\frac{N_{\mathrm{valid}}}{N_{\mathrm{processed}}},\qquad t_{i,\mathrm{start}}=\max(t_{i-1,\mathrm{end}},t_{i,\mathrm{ready}})</div></div>
-          <dl class="symbol-list"><div><dt>ηtoken</dt><dd>有效 token 占处理位置的比例</dd></div><div><dt>Nvalid</dt><dd>真正参与目标训练的有效 token 数</dd></div><div><dt>Nprocessed</dt><dd>GPU 实际处理的位置数，含填充</dd></div><div><dt>ti,start</dt><dd>第 i 批 GPU 开始时刻</dd></div><div><dt>ti−1,end</dt><dd>上一批完成时刻</dd></div><div><dt>ti,ready</dt><dd>当前批数据准备完成时刻</dd></div></dl><p>第一式衡量算了多少有用位置，第二式说明 GPU 要同时满足“上一批做完”和“这一批准备好”。提高吞吐需要两头一起看，数据准备提前完成后，再加 CPU worker 可能没有收益，减少 padding 才可能更有效。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\eta_{\mathrm{token}}" data-display="inline">\eta_{\mathrm{token}}</span></dt><dd>有效 token 占处理位置的比例</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{valid}}" data-display="inline">N_{\mathrm{valid}}</span></dt><dd>真正参与目标训练的有效 token 数</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{processed}}" data-display="inline">N_{\mathrm{processed}}</span></dt><dd>GPU 实际处理的位置数，含填充</dd></div><div><dt><span class="latex-inline" data-latex="t_{i,\mathrm{start}}" data-display="inline">t_{i,\mathrm{start}}</span></dt><dd>第 i 批 GPU 开始时刻</dd></div><div><dt><span class="latex-inline" data-latex="t_{i-1,\mathrm{end}}" data-display="inline">t_{i-1,\mathrm{end}}</span></dt><dd>上一批完成时刻</dd></div><div><dt><span class="latex-inline" data-latex="t_{i,\mathrm{ready}}" data-display="inline">t_{i,\mathrm{ready}}</span></dt><dd>当前批数据准备完成时刻</dd></div></dl><p>第一式衡量算了多少有用位置，第二式说明 GPU 要同时满足“上一批做完”和“这一批准备好”。提高吞吐需要两头一起看，数据准备提前完成后，再加 CPU worker 可能没有收益，减少 padding 才可能更有效。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>长度 100、200、500 的三条样本有效 token 共 800。</li><li>补齐到 500 后处理 1500 个位置，有效比例约 53.3%。</li><li>若当前 GPU 批在 100 毫秒结束，下一批到 130 毫秒才 ready，就会额外空等 30 毫秒。</li></ol><p class="worked-conclusion">同时报告有效 token/s、处理位置/s 和等待时间，才能看出管线优化究竟改善了哪部分。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用固定的 24 个样本。普通和分桶模式每批 4 个样本并补至批内最长。Packing 依次填 1024 token 的块，每批最多四块。CPU worker 在空闲时准备下一批，GPU 按顺序取。</p></div>

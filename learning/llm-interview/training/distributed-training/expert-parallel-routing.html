@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="专家并行按路由交换 token，实际速度受网络流量和最热专家共同影响。">
   <title>Expert Parallel 与 AllToAll · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="A=Sk,\qquad C=\left\lceil\frac{fSk}{E}\right\rceil,\qquad Q_{\mathrm{remote}}\approx A_{\mathrm{remote}}Hb">A=Sk,\qquad C=\left\lceil\frac{fSk}{E}\right\rceil,\qquad Q_{\mathrm{remote}}\approx A_{\mathrm{remote}}Hb</div></div>
-          <dl class="symbol-list"><div><dt>A</dt><dd>本步专家分配总数</dd></div><div><dt>S</dt><dd>token 数</dd></div><div><dt>k</dt><dd>每个 token 选择的专家数</dd></div><div><dt>C</dt><dd>采用容量限制时每位专家的分配上限</dd></div><div><dt>f</dt><dd>容量因子，给平均负载预留的倍数</dd></div><div><dt>E</dt><dd>专家数</dd></div><div><dt>Aremote</dt><dd>跨设备的已接收分配数</dd></div><div><dt>H</dt><dd>hidden 宽度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>Qremote</dt><dd>单向输入激活流量</dd></div></dl><p>总分配数等于 token 数乘每 token 专家数。均摊到各专家再乘容量因子，可估带容量限制的上限。单向远端激活流量则由真正跨设备的分配数决定，还未含输出回传、元数据、梯度及重复路由影响。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="A" data-display="inline">A</span></dt><dd>本步专家分配总数</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>token 数</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>每个 token 选择的专家数</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>采用容量限制时每位专家的分配上限</dd></div><div><dt><span class="latex-inline" data-latex="f" data-display="inline">f</span></dt><dd>容量因子，给平均负载预留的倍数</dd></div><div><dt><span class="latex-inline" data-latex="E" data-display="inline">E</span></dt><dd>专家数</dd></div><div><dt><span class="latex-inline" data-latex="A_{\mathrm{remote}}" data-display="inline">A_{\mathrm{remote}}</span></dt><dd>跨设备的已接收分配数</dd></div><div><dt><span class="latex-inline" data-latex="H" data-display="inline">H</span></dt><dd>hidden 宽度</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每元素字节数</dd></div><div><dt><span class="latex-inline" data-latex="Q_{\mathrm{remote}}" data-display="inline">Q_{\mathrm{remote}}</span></dt><dd>单向输入激活流量</dd></div></dl><p>总分配数等于 token 数乘每 token 专家数。均摊到各专家再乘容量因子，可估带容量限制的上限。单向远端激活流量则由真正跨设备的分配数决定，还未含输出回传、元数据、梯度及重复路由影响。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>1000 token，每 token 选 2 专家，合计 2000 次分配。</li><li>8 专家、容量因子 1.25 时，每专家容量为 ceil(1.25×2000÷8)=313。</li><li>若 1000 次分配跨卡，4096 维 BF16 输入需约 8.2 MB 单向流量。</li></ol><p class="worked-conclusion">均值不能代表最热专家，容量与通信预算都应使用路由分布进行验证。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 8 rank×1 专家与 BF16 hidden=4096。对原始分配令专家 0 被指定比例的 token 选中，其余分配尽量均摊。按每专家容量上限截断。</p></div>

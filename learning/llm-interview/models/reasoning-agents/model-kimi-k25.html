@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2026-02，2026-08修订资料案例。把大任务交给多个助手，怎样知道省了多少时间？ 并行收益受依赖图与最慢工作组限制。">
   <title>Kimi K2.5 · 多模态任务与并行子代理 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{parallel}}=T_{\mathrm{plan}}+\max_j\sum_{i\in W_j}t_i+T_{\mathrm{merge}}+T_{\mathrm{coord}},\qquad S=\frac{T_{\mathrm{serial}}}{T_{\mathrm{parallel}}}">T_{\mathrm{parallel}}=T_{\mathrm{plan}}+\max_j\sum_{i\in W_j}t_i+T_{\mathrm{merge}}+T_{\mathrm{coord}},\qquad S=\frac{T_{\mathrm{serial}}}{T_{\mathrm{parallel}}}</div></div>
-          <dl class="symbol-list"><div><dt>Wⱼ</dt><dd>分配到 worker j 的独立子任务集合</dd></div><div><dt>tᵢ</dt><dd>子任务执行时长</dd></div><div><dt>T_plan、T_merge</dt><dd>规划与汇总时长</dd></div><div><dt>T_coord</dt><dd>额外协调开销</dd></div><div><dt>S</dt><dd>此任务图下的理想加速比</dd></div></dl><p>并行收益受依赖图与最慢工作组限制。这里使用固定时长和简单调度，真实 Agent 还受工具限流、失败重试、模型吞吐和汇总质量影响，不能保证固定加速比。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="W_j" data-display="inline">W_j</span></dt><dd>分配到 worker j 的独立子任务集合</dd></div><div><dt><span class="latex-inline" data-latex="t_i" data-display="inline">t_i</span></dt><dd>子任务执行时长</dd></div><div><dt><span class="latex-inline" data-latex="T_{\mathrm{plan}},\,T_{\mathrm{merge}}" data-display="inline">T_{\mathrm{plan}},\,T_{\mathrm{merge}}</span></dt><dd>规划与汇总时长</dd></div><div><dt><span class="latex-inline" data-latex="T_{\mathrm{coord}}" data-display="inline">T_{\mathrm{coord}}</span></dt><dd>额外协调开销</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>此任务图下的理想加速比</dd></div></dl><p>并行收益受依赖图与最慢工作组限制。这里使用固定时长和简单调度，真实 Agent 还受工具限流、失败重试、模型吞吐和汇总质量影响，不能保证固定加速比。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>串行总时长为 2+6+8+10+3=29 秒。</li><li>三任务并行时最长研究为 10 秒。</li><li>无额外协调时总长为 15 秒，加速约 1.93 倍。</li></ol><p class="worked-conclusion">并行收益受依赖图与最慢工作组限制。这里使用固定时长和简单调度，真实 Agent 还受工具限流、失败重试、模型吞吐和汇总质量影响，不能保证固定加速比。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>任务先花 2 秒规划，再分别做 6、8、10 秒的三个独立研究，最后 3 秒合并。串行共 29 秒，三任务真正并行时关键路径为 2+10+3=15 秒。下面调并行数和协调开销，看理论收益怎样收缩。</p></div>

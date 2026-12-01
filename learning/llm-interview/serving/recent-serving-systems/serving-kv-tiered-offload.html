@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="参考 NVIDIA Dynamo 官方 KV offload 文档，理解 GPU、CPU 与存储层之间的容量和访问成本。">
   <title>KV 分层卸载 · 显存之外的历史 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>命中收益取决于恢复时间</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_h\approx\frac{Q}{B},\qquad \mathbb E[t]\approx h t_h+(1-h)t_r">t_h\approx\frac{Q}{B},\qquad \mathbb E[t]\approx h t_h+(1-h)t_r</div></div>
-          <dl class="symbol-list"><div><dt>th</dt><dd>慢层命中后的纯恢复时间</dd></div><div><dt>Q</dt><dd>需恢复状态字节数</dd></div><div><dt>B</dt><dd>恢复有效带宽</dd></div><div><dt>h</dt><dd>慢层命中概率</dd></div><div><dt>tr</dt><dd>未命中后重算时间</dd></div><div><dt>E[t]</dt><dd>教学策略的平均恢复成本</dd></div></dl><p>命中时支付状态搬运，未命中时支付重算，按命中概率加权。它忽略查询与写回、传输重叠和排队。若搬运比重算慢，命中率越高反而可能让此固定策略更慢，说明策略需要按成本选择而非盲目追命中。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="t_h" data-display="inline">t_h</span></dt><dd>慢层命中后的纯恢复时间</dd></div><div><dt><span class="latex-inline" data-latex="Q" data-display="inline">Q</span></dt><dd>需恢复状态字节数</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>恢复有效带宽</dd></div><div><dt><span class="latex-inline" data-latex="h" data-display="inline">h</span></dt><dd>慢层命中概率</dd></div><div><dt><span class="latex-inline" data-latex="t_r" data-display="inline">t_r</span></dt><dd>未命中后重算时间</dd></div><div><dt><span class="latex-inline" data-latex="\mathbb{E}[t]" data-display="inline">\mathbb{E}[t]</span></dt><dd>教学策略的平均恢复成本</dd></div></dl><p>命中时支付状态搬运，未命中时支付重算，按命中概率加权。它忽略查询与写回、传输重叠和排队。若搬运比重算慢，命中率越高反而可能让此固定策略更慢，说明策略需要按成本选择而非盲目追命中。</p></section></section>
     <section class="reading-block worked-example"><h2>512 MiB 缓存该取回还是重算</h2><ol><li>512 MiB÷16 GB/s≈33.6 毫秒恢复时间。</li><li>命中率 80%、未命中重算 50 毫秒，平均约 0.8×33.6+0.2×50=36.8 毫秒。</li><li>带宽若降到 4 GB/s，恢复约 134.2 毫秒，同一策略平均约 117.4 毫秒。</li></ol><p class="worked-conclusion">慢层容量带来选择权，真正收益需要按带宽、复用和重算成本动态评估。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>参数为教学设定。先运行默认值，再改变带宽、命中与调度条件，观察复用是否真正省下时间。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="结合 2024 年 Mooncake 论文与官方架构资料，理解跨节点 KV 共享、资源池与计算复用。">
   <title>Mooncake · 围绕 KV 组织服务 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>借笔记还是重新读</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{remote}}\approx q+\frac{Lb_{kv}}{B},\qquad t_{\mathrm{replay}}\approx\frac{L}{R}">t_{\mathrm{remote}}\approx q+\frac{Lb_{kv}}{B},\qquad t_{\mathrm{replay}}\approx\frac{L}{R}</div></div>
-          <dl class="symbol-list"><div><dt>tremote</dt><dd>远端复用近似耗时</dd></div><div><dt>q</dt><dd>远端等待、定位与固定协调时间</dd></div><div><dt>L</dt><dd>可复用 token 数</dd></div><div><dt>bkv</dt><dd>每 token KV 字节数</dd></div><div><dt>B</dt><dd>有效传输带宽</dd></div><div><dt>treplay</dt><dd>本地重算近似耗时</dd></div><div><dt>R</dt><dd>本地有效 Prefill token/s</dd></div></dl><p>同一前缀可把已存状态搬来，也可用 token 重新计算。比较两条路径的关键时间，单位应统一。这个近似未含重叠、重分片和存储争用，资源池的总体容量收益还需要在集群级真实流量下评估。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="t_{\mathrm{remote}}" data-display="inline">t_{\mathrm{remote}}</span></dt><dd>远端复用近似耗时</dd></div><div><dt><span class="latex-inline" data-latex="q" data-display="inline">q</span></dt><dd>远端等待、定位与固定协调时间</dd></div><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>可复用 token 数</dd></div><div><dt><span class="latex-inline" data-latex="b_{kv}" data-display="inline">b_{kv}</span></dt><dd>每 token KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>有效传输带宽</dd></div><div><dt><span class="latex-inline" data-latex="t_{\mathrm{replay}}" data-display="inline">t_{\mathrm{replay}}</span></dt><dd>本地重算近似耗时</dd></div><div><dt><span class="latex-inline" data-latex="R" data-display="inline">R</span></dt><dd>本地有效 Prefill token/s</dd></div></dl><p>同一前缀可把已存状态搬来，也可用 token 重新计算。比较两条路径的关键时间，单位应统一。这个近似未含重叠、重分片和存储争用，资源池的总体容量收益还需要在集群级真实流量下评估。</p></section></section>
     <section class="reading-block worked-example"><h2>1 GiB 前缀状态是否值得借</h2><ol><li>8192×128 KiB=1 GiB 状态。</li><li>50 GB/s 下纯传输约 21.5 毫秒，加 10 毫秒协调为 31.5 毫秒。</li><li>100000 token/s 下重算 8192 token 约 81.9 毫秒，示例节省约 50.4 毫秒。</li></ol><p class="worked-conclusion">当网络等待增加或重算变快，最优选择会变化。资源池调度应使用动态负载并有失败回退。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>参数为教学设定。先运行默认值，再改变带宽、命中与调度条件，观察复用是否真正省下时间。</p></div>

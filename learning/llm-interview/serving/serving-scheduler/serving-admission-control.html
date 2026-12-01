@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="准入控制结合剩余时间、token 和 KV 预算，保护可兑现的延迟与公平性。">
   <title>流量准入、Deadline 与公平性 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="s_i=d_i-t-\widehat{v}_i">s_i=d_i-t-\widehat{v}_i</div></div>
-          <dl class="symbol-list"><div><dt>si</dt><dd>第 i 个请求可用于排队的时间余量</dd></div><div><dt>di</dt><dd>该请求的绝对截止时刻</dd></div><div><dt>t</dt><dd>当前时刻，与截止使用同一时钟</dd></div><div><dt>v̂i</dt><dd>预计剩余服务时长</dd></div></dl><p>从距离截止的时间里扣除服务本身所需时间，剩下才是可排队预算。预测有误差，必须留余量并持续更新。该式并不独自解决公平性与容量约束，队列策略还要保护已有流和不同租户的长期份额。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="s_i" data-display="inline">s_i</span></dt><dd>第 i 个请求可用于排队的时间余量</dd></div><div><dt><span class="latex-inline" data-latex="d_i" data-display="inline">d_i</span></dt><dd>该请求的绝对截止时刻</dd></div><div><dt><span class="latex-inline" data-latex="t" data-display="inline">t</span></dt><dd>当前时刻，与截止使用同一时钟</dd></div><div><dt><span class="latex-inline" data-latex="\widehat v_i" data-display="inline">\widehat v_i</span></dt><dd>预计剩余服务时长</dd></div></dl><p>从距离截止的时间里扣除服务本身所需时间，剩下才是可排队预算。预测有误差，必须留余量并持续更新。该式并不独自解决公平性与容量约束，队列策略还要保护已有流和不同租户的长期份额。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>截止时刻比现在晚 200 毫秒。</li><li>预计服务 120 毫秒，可排队余量为 80 毫秒。</li><li>预计队列 150 毫秒超过余量，应按策略快速反馈或进入不同服务等级。</li></ol><p class="worked-conclusion">拥挤时接受率和达标率存在取舍，应明确用户承诺与过载行为。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四个 Prefill 请求在 t=0 同时排队。A 最先入队且较长，B/C 更紧急。模拟单执行槽、非抢占的 FIFO 与 EDF。跳过已经无法按时完成的工作可作为简化的准入。</p></div>

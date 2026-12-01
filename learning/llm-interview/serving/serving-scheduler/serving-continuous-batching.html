@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。">
   <title>Continuous Batching 与迭代级调度 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\eta_{\mathrm{slot}}=\frac{N_{\mathrm{completed\ tokens}}}{B_{\max}K}">\eta_{\mathrm{slot}}=\frac{N_{\mathrm{completed\ tokens}}}{B_{\max}K}</div></div>
-          <dl class="symbol-list"><div><dt>ηslot</dt><dd>简化等时迭代模型的槽位利用率</dd></div><div><dt>Ncompleted tokens</dt><dd>观测窗口内完成的输出 token 数</dd></div><div><dt>Bmax</dt><dd>每轮最多请求槽数</dd></div><div><dt>K</dt><dd>迭代轮数</dd></div></dl><p>把完成的 token 数除以所有轮次可提供的槽数，可看出有多少槽闲置。该指标假设每轮每槽一次推进且等时，真实 step 时间随 batch、历史和 Prefill 改变，因此高槽位利用率仍需对应实际 token/s 和延迟。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\eta_{\mathrm{slot}}" data-display="inline">\eta_{\mathrm{slot}}</span></dt><dd>简化等时迭代模型的槽位利用率</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{completed\ tokens}}" data-display="inline">N_{\mathrm{completed\ tokens}}</span></dt><dd>观测窗口内完成的输出 token 数</dd></div><div><dt><span class="latex-inline" data-latex="B_{\max}" data-display="inline">B_{\max}</span></dt><dd>每轮最多请求槽数</dd></div><div><dt><span class="latex-inline" data-latex="K" data-display="inline">K</span></dt><dd>迭代轮数</dd></div></dl><p>把完成的 token 数除以所有轮次可提供的槽数，可看出有多少槽闲置。该指标假设每轮每槽一次推进且等时，真实 step 时间随 batch、历史和 Prefill 改变，因此高槽位利用率仍需对应实际 token/s 和延迟。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>3 个槽、8 轮最多提供 24 次 token 推进。</li><li>固定三条请求长度 2、4、8，共完成 14 token，槽位利用率 58.3%。</li><li>若空槽及时补入新请求，最多可接近 24 token，但真实每轮时间可能改变。</li></ol><p class="worked-conclusion">补位改善空闲，不能单靠槽位比例承诺吞吐，应一起测 TTFT 和输出间隔。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>请求 A、B 同时到达，各有一长一短。C 到 F 按间隔到达。每轮耗时固定，只模拟 Decode，一槽同一时刻容纳一条请求。开始轮从 0 计，完成轮为边界时刻。</p></div>

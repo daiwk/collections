@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="混合精度平衡速度、数值范围和误差，缩放梯度有助于减少低精度下溢。">
   <title>混合精度、Loss Scale 与溢出 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widetilde g=\operatorname{round}_{d}(s g),\qquad \widehat g=\frac{\widetilde g}{s}">\widetilde g=\operatorname{round}_{d}(s g),\qquad \widehat g=\frac{\widetilde g}{s}</div></div>
-          <dl class="symbol-list"><div><dt>g</dt><dd>真实或高精度参考梯度</dd></div><div><dt>s</dt><dd>正的梯度缩放因子</dd></div><div><dt>roundd</dt><dd>按目标低精度格式 d 舍入</dd></div><div><dt>g̃</dt><dd>低精度表示的放大梯度</dd></div><div><dt>ĝ</dt><dd>恢复原尺度后的梯度近似</dd></div></dl><p>先把梯度乘正缩放因子，再按低精度表示，最后用高精度除回。缩放不会创造无限精度，只让小数落在更容易表示的区间。s 太大可能溢出，因此动态缩放需要检测非有限值并管理是否执行更新。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="g" data-display="inline">g</span></dt><dd>真实或高精度参考梯度</dd></div><div><dt><span class="latex-inline" data-latex="s" data-display="inline">s</span></dt><dd>正的梯度缩放因子</dd></div><div><dt><span class="latex-inline" data-latex="\operatorname{round}_d" data-display="inline">\operatorname{round}_d</span></dt><dd>按目标低精度格式 d 舍入</dd></div><div><dt><span class="latex-inline" data-latex="\widetilde g" data-display="inline">\widetilde g</span></dt><dd>低精度表示的放大梯度</dd></div><div><dt><span class="latex-inline" data-latex="\widehat g" data-display="inline">\widehat g</span></dt><dd>恢复原尺度后的梯度近似</dd></div></dl><p>先把梯度乘正缩放因子，再按低精度表示，最后用高精度除回。缩放不会创造无限精度，只让小数落在更容易表示的区间。s 太大可能溢出，因此动态缩放需要检测非有限值并管理是否执行更新。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>原梯度 10⁻⁸，小于 FP16 最小正次正规数约 5.96×10⁻⁸。</li><li>乘 1024 后约为 1.024×10⁻⁵，进入可表示范围。</li><li>恢复尺度后再与其他梯度一起裁剪和更新，同时检查舍入误差。</li></ol><p class="worked-conclusion">这解释小梯度为何能保留，真实训练还要跟踪溢出、梯度范数和任务收敛。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>模拟保留 subnormal 的单次舍入。小梯度取 1.3×2^e，另两项为 0.013 和可调尖峰。缩放后的值先按低精度舍入，随后解缩放。</p></div>

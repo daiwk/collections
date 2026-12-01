@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把模型、工具与等待分开，观察串行链路的延迟组成。">
   <title>调用轨迹 · 时间到底花在哪里 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=n_m t_m+n_t t_t+w">T=n_m t_m+n_t t_t+w</div></div>
-          <dl class="symbol-list"><div><dt>n_m、n_t</dt><dd>串行模型与工具调用次数</dd></div><div><dt>t_m、t_t</dt><dd>每次对应平均耗时</dd></div><div><dt>w</dt><dd>额外等待时长</dd></div><div><dt>T</dt><dd>总墙钟时间</dd></div></dl><p>在完全串行示例中，各阶段耗时相加得到用户等待时间。真实系统有并行与重叠，必须按关键路径计算。优化一个很小的阶段，对完整任务改善也可能很小。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="n_m,\,n_t" data-display="inline">n_m,\,n_t</span></dt><dd>串行模型与工具调用次数</dd></div><div><dt><span class="latex-inline" data-latex="t_m,\,t_t" data-display="inline">t_m,\,t_t</span></dt><dd>每次对应平均耗时</dd></div><div><dt><span class="latex-inline" data-latex="w" data-display="inline">w</span></dt><dd>额外等待时长</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>总墙钟时间</dd></div></dl><p>在完全串行示例中，各阶段耗时相加得到用户等待时间。真实系统有并行与重叠，必须按关键路径计算。优化一个很小的阶段，对完整任务改善也可能很小。</p></section></section>
     <section class="reading-block worked-example"><h2>十八秒任务的瓶颈</h2><ol><li>三次模型各 2 秒，合计 6 秒。</li><li>两次工具各 1 秒，合计 2 秒，再加等待 10 秒。</li><li>总耗时 18 秒，模型加速一倍后仍需 15 秒。</li></ol><p class="worked-conclusion">先看完整调用轨迹，再选择能改善关键路径的优化点。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定三次模型、两次工具调用且完全串行。调整单次时延与额外等待。</p></div>

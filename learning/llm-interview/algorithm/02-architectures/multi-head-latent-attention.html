@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="历史笔记能先压缩，再按需要展开吗？ MLA 用较短潜向量表示历史内容，并将位置路径单独处理。">
   <title>MLA 与低秩 KV 压缩 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{MLA}}=(d_c+d_r)b,\qquad q^{\mathsf T}W_Kc=(W_K^{\mathsf T}q)^{\mathsf T}c">B_{\mathrm{MLA}}=(d_c+d_r)b,\qquad q^{\mathsf T}W_Kc=(W_K^{\mathsf T}q)^{\mathsf T}c</div></div>
-          <dl class="symbol-list"><div><dt>d_c</dt><dd>内容潜向量维度</dd></div><div><dt>d_r</dt><dd>解耦位置键维度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>q</dt><dd>查询向量</dd></div><div><dt>W_K</dt><dd>从潜向量生成内容键的线性变换</dd></div><div><dt>c</dt><dd>内容潜向量</dd></div></dl><p>MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="d_c" data-display="inline">d_c</span></dt><dd>内容潜向量维度</dd></div><div><dt><span class="latex-inline" data-latex="d_r" data-display="inline">d_r</span></dt><dd>解耦位置键维度</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每元素字节数</dd></div><div><dt><span class="latex-inline" data-latex="q" data-display="inline">q</span></dt><dd>查询向量</dd></div><div><dt><span class="latex-inline" data-latex="W_K" data-display="inline">W_K</span></dt><dd>从潜向量生成内容键的线性变换</dd></div><div><dt><span class="latex-inline" data-latex="c" data-display="inline">c</span></dt><dd>内容潜向量</dd></div></dl><p>MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>普通 KV 共 2×8×128=2,048 个数。</li><li>压缩缓存为 512+64=576 个数。</li><li>BF16 下每 token 为 576×2=1,152 字节。</li></ol><p class="worked-conclusion">MLA 用较短潜向量表示历史内容，并将位置路径单独处理。示例只比较逻辑缓存，推理速度还取决于潜维、缓存布局与内核是否直接计算压缩表示。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>把每 token 的 8 组、每组 128 维 K 和 V 共 2,048 个数，改为 512 维内容 latent 加 64 维位置键。在每元素 2 字节的教学配置中，缓存从 4,096 字节变为 1,152 字节。实际维度请以模型报告为准。 固定 head dim=128、相同缓存 dtype。比较按紧凑布局缓存的 MLA 与不同分组数的 MHA/GQA。</p></div>

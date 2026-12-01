@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2025-01资料案例。能自动判对错的题目，怎样帮助模型学推理？ 可验证反馈让模型从自生成候选中获得学习信号。">
   <title>DeepSeek-R1 · 可验证奖励与推理数据 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{mixed}}=1-p^G-(1-p)^G">P_{\mathrm{mixed}}=1-p^G-(1-p)^G</div></div>
-          <dl class="symbol-list"><div><dt>p</dt><dd>教学假设下每份解法独立成功率</dd></div><div><dt>G</dt><dd>同题解法组大小</dd></div><div><dt>P_mixed</dt><dd>至少有一对一错的组概率</dd></div></dl><p>可验证反馈让模型从自生成候选中获得学习信号。混合组概率公式依赖独立同分布假设，真实题目难度、相关错误与验证漏洞会改变有效样本量。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="p" data-display="inline">p</span></dt><dd>教学假设下每份解法独立成功率</dd></div><div><dt><span class="latex-inline" data-latex="G" data-display="inline">G</span></dt><dd>同题解法组大小</dd></div><div><dt><span class="latex-inline" data-latex="P_{\mathrm{mixed}}" data-display="inline">P_{\mathrm{mixed}}</span></dt><dd>至少有一对一错的组概率</dd></div></dl><p>可验证反馈让模型从自生成候选中获得学习信号。混合组概率公式依赖独立同分布假设，真实题目难度、相关错误与验证漏洞会改变有效样本量。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>单次成功率 p=0.5，组大小 G=4。</li><li>全对概率为 0.5⁴=0.0625，全错相同。</li><li>混合组比例为 1−0.0625−0.0625=87.5%。</li></ol><p class="worked-conclusion">可验证反馈让模型从自生成候选中获得学习信号。混合组概率公式依赖独立同分布假设，真实题目难度、相关错误与验证漏洞会改变有效样本量。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一组四份解法若奖励为 [1,1,0,0]，组内可比较的差异很清楚。若题目过易导致全对，或过难导致全错，这种相对信号就少。下面用独立伯努利教学假设估算混合组比例，看看中等难度为何能提供较多对照。</p></div>

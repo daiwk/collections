@@ -156,7 +156,7 @@
                   "当前切分中相邻对 a、b 在词 w 内出现的次数"
                 ],
                 [
-                  "a*、b*",
+                  "a^*,\\;b^*",
                   "这一轮要合并的相邻符号对"
                 ]
               ],
@@ -328,11 +328,11 @@
                   "第 t 个正确 token"
                 ],
                 [
-                  "pθ",
+                  "p_\\theta",
                   "模型给正确 token 的条件概率"
                 ],
                 [
-                  "L",
+                  "\\mathcal L",
                   "每 token 的平均负对数概率，使用自然对数"
                 ]
               ],
@@ -520,11 +520,11 @@
                   "查询矩阵，每一行对应一个查询位置"
                 ],
                 [
-                  "K、V",
+                  "K,\\;V",
                   "键矩阵和内容矩阵"
                 ],
                 [
-                  "dₖ",
+                  "d_k",
                   "每个键向量的维度"
                 ],
                 [
@@ -708,7 +708,7 @@
                   "逐维学习的缩放参数"
                 ],
                 [
-                  "ε",
+                  "\\epsilon",
                   "防止除零的小常数"
                 ],
                 [
@@ -896,19 +896,19 @@
               "latex": "R(\\theta)=\\begin{pmatrix}\\cos\\theta&-\\sin\\theta\\\\\\sin\\theta&\\cos\\theta\\end{pmatrix},\\quad (R(m\\omega)q)^{\\mathsf T}R(n\\omega)k=q^{\\mathsf T}R((n-m)\\omega)k",
               "symbols": [
                 [
-                  "R(θ)",
+                  "R(\\theta)",
                   "转过角度 θ 的二维旋转矩阵"
                 ],
                 [
-                  "m、n",
+                  "m,\\;n",
                   "查询与键的位置编号"
                 ],
                 [
-                  "ω",
+                  "\\omega",
                   "当前维度对的转动频率"
                 ],
                 [
-                  "q、k",
+                  "q,\\;k",
                   "一对维度上的查询与键向量"
                 ]
               ],
@@ -1097,11 +1097,11 @@
                   "中间特征宽度"
                 ],
                 [
-                  "Wg、Wu、Wd",
+                  "W_g,\\;W_u,\\;W_d",
                   "门分支、候选分支和下投影矩阵"
                 ],
                 [
-                  "⊙",
+                  "\\odot",
                   "对应位置逐元素相乘"
                 ],
                 [
@@ -1309,11 +1309,11 @@
                   "已缓存 token 数"
                 ],
                 [
-                  "H_KV",
+                  "H_{\\mathrm{KV}}",
                   "每层 KV 头数"
                 ],
                 [
-                  "dₕ",
+                  "d_h",
                   "每头维度"
                 ],
                 [
@@ -1730,7 +1730,7 @@
                   "不可约损失拟合项"
                 ],
                 [
-                  "A、B、α、β",
+                  "A,\\;B,\\;\\alpha,\\;\\beta",
                   "由具体实验拟合的正系数"
                 ]
               ],
@@ -1939,11 +1939,11 @@
                   "每 token 选择的专家数"
                 ],
                 [
-                  "gᵢ",
+                  "g_i",
                   "选中专家的组合权重"
                 ],
                 [
-                  "Eᵢ",
+                  "E_i",
                   "第 i 个专家网络"
                 ],
                 [
@@ -1955,7 +1955,7 @@
                   "专家总数"
                 ],
                 [
-                  "γ",
+                  "\\gamma",
                   "容量系数"
                 ],
                 [
@@ -2125,23 +2125,23 @@
               "latex": "S_t=S_{t-1}+\\phi(k_t)v_t^{\\mathsf T},\\quad z_t=z_{t-1}+\\phi(k_t),\\quad y_t=\\frac{\\phi(q_t)^{\\mathsf T}S_t}{\\phi(q_t)^{\\mathsf T}z_t+\\epsilon}",
               "symbols": [
                 [
-                  "φ",
+                  "\\phi",
                   "指定的特征映射"
                 ],
                 [
-                  "qₜ、kₜ、vₜ",
+                  "q_t,\\;k_t,\\;v_t",
                   "当前查询、键和内容"
                 ],
                 [
-                  "Sₜ",
+                  "S_t",
                   "累积的键与内容外积状态"
                 ],
                 [
-                  "zₜ",
+                  "z_t",
                   "用于归一化的累积键特征"
                 ],
                 [
-                  "ε",
+                  "\\epsilon",
                   "稳定分母的小常数"
                 ]
               ],
@@ -2313,31 +2313,31 @@
               "latex": "F_t=\\alpha_tS_{t-1},\\quad S_t=F_t+\\beta_t(v_t-F_tk_t)k_t^{\\mathsf T},\\quad y_t=S_tq_t",
               "symbols": [
                 [
-                  "Sₜ",
+                  "S_t",
                   "按内容维×键维排列的状态矩阵"
                 ],
                 [
-                  "αₜ",
+                  "\\alpha_t",
                   "整体保留门"
                 ],
                 [
-                  "βₜ",
+                  "\\beta_t",
                   "当前方向的校正门"
                 ],
                 [
-                  "kₜ",
+                  "k_t",
                   "本页假定已单位化的键"
                 ],
                 [
-                  "vₜ",
+                  "v_t",
                   "要写入的新内容"
                 ],
                 [
-                  "qₜ",
+                  "q_t",
                   "读取查询"
                 ],
                 [
-                  "Fₜ",
+                  "F_t",
                   "衰减后的状态"
                 ]
               ],
@@ -2537,19 +2537,19 @@
                   "总训练 token 预算"
                 ],
                 [
-                  "pᵢ",
+                  "p_i",
                   "领域 i 的抽样权重"
                 ],
                 [
-                  "Dᵢ",
+                  "D_i",
                   "领域 i 实际训练 token 量"
                 ],
                 [
-                  "Uᵢ",
+                  "U_i",
                   "领域 i 可用的独立 token 量"
                 ],
                 [
-                  "eᵢ",
+                  "e_i",
                   "示例中的平均曝光次数"
                 ]
               ],
@@ -2724,35 +2724,35 @@
               "latex": "m_t=\\beta_1m_{t-1}+(1-\\beta_1)g_t,\\quad v_t=\\beta_2v_{t-1}+(1-\\beta_2)g_t^2,\\quad \\theta_t=(1-\\eta\\lambda)\\theta_{t-1}-\\eta\\frac{\\hat m_t}{\\sqrt{\\hat v_t}+\\epsilon}",
               "symbols": [
                 [
-                  "gₜ",
+                  "g_t",
                   "当前梯度"
                 ],
                 [
-                  "mₜ、vₜ",
+                  "m_t,\\;v_t",
                   "梯度与梯度平方的滑动平均"
                 ],
                 [
-                  "β₁、β₂",
+                  "\\beta_1,\\;\\beta_2",
                   "滑动平均保留系数"
                 ],
                 [
-                  "帽号",
+                  "\\hat m_t,\\;\\hat v_t",
                   "对滑动平均做初始化偏差校正"
                 ],
                 [
-                  "η",
+                  "\\eta",
                   "学习率"
                 ],
                 [
-                  "λ",
+                  "\\lambda",
                   "权重衰减系数"
                 ],
                 [
-                  "θ",
+                  "\\theta",
                   "待更新参数"
                 ],
                 [
-                  "ε",
+                  "\\epsilon",
                   "数值稳定项"
                 ]
               ],
@@ -2958,7 +2958,7 @@
               "latex": "T_{\\mathrm{step}}=B_{\\mathrm{micro}}SA P_{\\mathrm{DP}},\\qquad\\eta(u)=\\begin{cases}\\eta_{\\max}u/u_w&u<u_w\\\\\\eta_{\\min}+\\frac{\\eta_{\\max}-\\eta_{\\min}}2\\left[1+\\cos\\frac{\\pi(u-u_w)}{u_f-u_w}\\right]&u_w\\le u\\le u_f\\end{cases}",
               "symbols": [
                 [
-                  "B_micro",
+                  "B_{\\mathrm{micro}}",
                   "每卡 microbatch 序列数"
                 ],
                 [
@@ -2970,7 +2970,7 @@
                   "梯度累积次数"
                 ],
                 [
-                  "P_DP",
+                  "P_{\\mathrm{DP}}",
                   "数据并行副本数"
                 ],
                 [
@@ -2978,11 +2978,11 @@
                   "累计训练 token 进度"
                 ],
                 [
-                  "u_w、u_f",
+                  "u_w,\\;u_f",
                   "预热结束和训练结束进度"
                 ],
                 [
-                  "η_max、η_min",
+                  "\\eta_{\\max},\\;\\eta_{\\min}",
                   "最高与最低学习率"
                 ]
               ],
@@ -3169,10 +3169,10 @@
           "math": [
             {
               "label": "把直觉写成公式",
-              "latex": "\\operatorname{utilization}=\\frac{\\sum_i l_i}{n_{mathrm{packs}}S},\\qquad M_{ij}=\\begin{cases}0&\\operatorname{doc}(i)=\\operatorname{doc}(j),\\ j\\le i\\\\-\\infty&\\text{otherwise}\\end{cases}",
+              "latex": "\\operatorname{utilization}=\\frac{\\sum_i l_i}{n_{\\mathrm{packs}}S},\\qquad M_{ij}=\\begin{cases}0&\\operatorname{doc}(i)=\\operatorname{doc}(j),\\ j\\le i\\\\-\\infty&\\text{otherwise}\\end{cases}",
               "symbols": [
                 [
-                  "lᵢ",
+                  "l_i",
                   "第 i 条样本的有效长度"
                 ],
                 [
@@ -3180,11 +3180,11 @@
                   "每个容器的固定长度"
                 ],
                 [
-                  "n_packs",
+                  "n_{\\mathrm{packs}}",
                   "使用的容器数量"
                 ],
                 [
-                  "Mᵢⱼ",
+                  "M_{ij}",
                   "独立文档因果注意力掩码"
                 ]
               ],
@@ -3378,15 +3378,15 @@
               "latex": "\\mathcal L_{\\mathrm{SFT}}=-\\frac{\\sum_t m_t\\log p_\\theta(x_t\\mid x_{<t})}{\\sum_t m_t}",
               "symbols": [
                 [
-                  "mₜ",
+                  "m_t",
                   "该目标位置是否计入损失，取 0 或 1"
                 ],
                 [
-                  "xₜ",
+                  "x_t",
                   "目标 token"
                 ],
                 [
-                  "pθ",
+                  "p_\\theta",
                   "模型条件概率"
                 ]
               ],
@@ -3597,7 +3597,7 @@
                   "冻结的原始权重矩阵"
                 ],
                 [
-                  "A、B",
+                  "A,\\;B",
                   "可训练的低秩矩阵"
                 ],
                 [
@@ -3605,11 +3605,11 @@
                   "低秩维度"
                 ],
                 [
-                  "α",
+                  "\\alpha",
                   "缩放超参数"
                 ],
                 [
-                  "d_in、d_out",
+                  "d_{\\mathrm{in}},\\;d_{\\mathrm{out}}",
                   "输入和输出维度"
                 ]
               ],
@@ -3786,19 +3786,19 @@
                   "相同提示"
                 ],
                 [
-                  "y_w、y_l",
+                  "y_w,\\;y_l",
                   "偏好获胜和落败的完整回答"
                 ],
                 [
-                  "πθ、πref",
+                  "\\pi_\\theta,\\;\\pi_{\\mathrm{ref}}",
                   "当前策略与固定参考策略的序列概率"
                 ],
                 [
-                  "β",
+                  "\\beta",
                   "目标中的缩放超参数"
                 ],
                 [
-                  "σ",
+                  "\\sigma",
                   "sigmoid 函数"
                 ]
               ],
@@ -3982,23 +3982,23 @@
               "latex": "r_t=\\frac{\\pi_\\theta(a_t\\mid s_t)}{\\pi_{\\mathrm{old}}(a_t\\mid s_t)},\\qquad J=\\mathbb E\\!\\left[\\min\\left(r_tA_t,\\operatorname{clip}(r_t,1-\\epsilon,1+\\epsilon)A_t\\right)\\right]",
               "symbols": [
                 [
-                  "sₜ",
+                  "s_t",
                   "当前提示与已经生成的前缀"
                 ],
                 [
-                  "aₜ",
+                  "a_t",
                   "当前生成 token"
                 ],
                 [
-                  "rₜ",
+                  "r_t",
                   "新旧策略的重要性比"
                 ],
                 [
-                  "Aₜ",
+                  "A_t",
                   "相对基线的优势估计"
                 ],
                 [
-                  "ε",
+                  "\\epsilon",
                   "裁剪范围超参数"
                 ]
               ],
@@ -4178,11 +4178,11 @@
                   "同一提示的回答组大小"
                 ],
                 [
-                  "rᵢ",
+                  "r_i",
                   "第 i 个回答奖励"
                 ],
                 [
-                  "r̄",
+                  "\\bar r",
                   "组内奖励均值"
                 ],
                 [
@@ -4190,11 +4190,11 @@
                   "本页采用总体标准差"
                 ],
                 [
-                  "ε",
+                  "\\epsilon",
                   "稳定分母的小常数"
                 ],
                 [
-                  "Aᵢ",
+                  "A_i",
                   "结果奖励场景下的相对优势"
                 ]
               ],
@@ -4358,7 +4358,7 @@
               "latex": "p_i^{(T)}=\\frac{e^{z_i/T}}{\\sum_j e^{z_j/T}},\\qquad \\mathcal L_{\\mathrm{KD}}=T^2\\operatorname{KL}(p_{\\mathrm{teacher}}^{(T)}\\Vert p_{\\mathrm{student}}^{(T)})",
               "symbols": [
                 [
-                  "zᵢ",
+                  "z_i",
                   "第 i 项 logit"
                 ],
                 [
@@ -4366,11 +4366,11 @@
                   "蒸馏温度，正数"
                 ],
                 [
-                  "p^(T)",
+                  "p^{(T)}",
                   "温度缩放后的概率"
                 ],
                 [
-                  "KL",
+                  "\\operatorname{KL}",
                   "衡量两个概率分布差异的散度"
                 ]
               ],
@@ -4735,7 +4735,7 @@
                   "评测总题数"
                 ],
                 [
-                  "w_A,left、w_A,right",
+                  "w_{A,\\mathrm{left}},\\;w_{A,\\mathrm{right}}",
                   "A 在左右位置时的胜率"
                 ]
               ],
@@ -4947,7 +4947,7 @@
               "latex": "N_{\\mathrm{patch}}=\\left\\lceil\\frac HP\\right\\rceil\\left\\lceil\\frac WP\\right\\rceil,\\qquad N_{\\mathrm{visual}}\\approx\\frac{N_{\\mathrm{patch}}}{r}",
               "symbols": [
                 [
-                  "H、W",
+                  "H,\\;W",
                   "图像高宽，单位像素"
                 ],
                 [
@@ -4959,7 +4959,7 @@
                   "示例中的合并或压缩比例"
                 ],
                 [
-                  "N_visual",
+                  "N_{\\mathrm{visual}}",
                   "近似传给语言模型的视觉 token 数"
                 ]
               ],
@@ -5163,7 +5163,7 @@
                   "不同检索器或不同结果列表"
                 ],
                 [
-                  "rankⱼ(d)",
+                  "\\operatorname{rank}_j(d)",
                   "文档在列表 j 中的名次"
                 ],
                 [
@@ -5360,7 +5360,7 @@
               "latex": "p_i=\\frac{e^{z_i/T}}{\\sum_j e^{z_j/T}},\\qquad p_{i,\\mathrm{new}}=\\frac{p_i\\mathbf1(i\\in S)}{\\sum_{j\\in S}p_j}",
               "symbols": [
                 [
-                  "zᵢ",
+                  "z_i",
                   "模型原始分数 logit"
                 ],
                 [
@@ -5372,7 +5372,7 @@
                   "过滤后保留的候选集合"
                 ],
                 [
-                  "pᵢ、pᵢ′",
+                  "p_i,\\;p_{i,\\mathrm{new}}",
                   "过滤前和重新归一化后的概率"
                 ]
               ],
@@ -5569,11 +5569,11 @@
                   "候选数"
                 ],
                 [
-                  "P_oracle",
+                  "P_{\\mathrm{oracle}}",
                   "完美选择器能实现的集合成功率"
                 ],
                 [
-                  "P_selected",
+                  "P_{\\mathrm{selected}}",
                   "实际选择器选中正确答案的概率"
                 ]
               ],

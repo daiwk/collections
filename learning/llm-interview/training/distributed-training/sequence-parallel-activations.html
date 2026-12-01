@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="序列并行在张量并行组内分摊部分逐 token 区域的激活，节省重复存储。">
   <title>Sequence Parallel 与激活布局 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="A=S H b,\qquad A_{\mathrm{local}}\approx\frac{A}{P}">A=S H b,\qquad A_{\mathrm{local}}\approx\frac{A}{P}</div></div>
-          <dl class="symbol-list"><div><dt>A</dt><dd>目标激活区域未分片字节数</dd></div><div><dt>S</dt><dd>token 数</dd></div><div><dt>H</dt><dd>每 token 的 hidden 维数</dd></div><div><dt>b</dt><dd>每个元素的字节数</dd></div><div><dt>P</dt><dd>TP 组中的分片设备数</dd></div><div><dt>Alocal</dt><dd>该区域每卡保留的激活字节数</dd></div></dl><p>先按 token 数、通道数和元素字节算激活大小，再对能做序列分片的区域均摊。公式只描述这些区域的保存量，通信时临时完整张量、其他注意力状态和权重布局仍要另算。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="A" data-display="inline">A</span></dt><dd>目标激活区域未分片字节数</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>token 数</dd></div><div><dt><span class="latex-inline" data-latex="H" data-display="inline">H</span></dt><dd>每 token 的 hidden 维数</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每个元素的字节数</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>TP 组中的分片设备数</dd></div><div><dt><span class="latex-inline" data-latex="A_{\mathrm{local}}" data-display="inline">A_{\mathrm{local}}</span></dt><dd>该区域每卡保留的激活字节数</dd></div></dl><p>先按 token 数、通道数和元素字节算激活大小，再对能做序列分片的区域均摊。公式只描述这些区域的保存量，通信时临时完整张量、其他注意力状态和权重布局仍要另算。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>4096×4096 个 BF16 元素，共 33554432 字节，即 32 MiB。</li><li>4 卡均分 token 后，每卡 1024×4096×2 字节，即 8 MiB。</li><li>这一区域每卡减少 24 MiB，代价是布局切换与通信。</li></ol><p class="worked-conclusion">显存收益来自特定区域的去重，长序列整体并行还需理解 Context Parallel。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>比较一个原本复制的 BF16 激活和一次布局回路。假定 token 可均分，使用每 rank ring 发送字节口径。</p></div>

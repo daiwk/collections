@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。">
   <title>Coalescing 与 Bank Conflict · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="a_i=4is,\qquad \mathrm{sector}_i=\left\lfloor\frac{a_i}{32}\right\rfloor,\qquad \mathrm{bank}_i=\left\lfloor\frac{a_i}{4}\right\rfloor\bmod32">a_i=4is,\qquad \mathrm{sector}_i=\left\lfloor\frac{a_i}{32}\right\rfloor,\qquad \mathrm{bank}_i=\left\lfloor\frac{a_i}{4}\right\rfloor\bmod32</div></div>
-          <dl class="symbol-list"><div><dt>i</dt><dd>warp 中的线程编号，从 0 到 31</dd></div><div><dt>s</dt><dd>相邻线程地址的跨度，以 4 字节元素计</dd></div><div><dt>ai</dt><dd>线程访问的字节地址，假定基址对齐且为 0</dd></div><div><dt>sectori</dt><dd>32 字节显存 sector 编号</dd></div><div><dt>banki</dt><dd>示例 32-bank 共享内存中的 bank 编号</dd></div></dl><p>同一地址可以按两套规则分组。地址除以 32 判断落在哪个显存 sector，按 4 字节字编号再对 32 取余，判断共享内存 bank。这里只描述常见访问模型，广播、缓存和硬件指令宽度会影响真实代价。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="i" data-display="inline">i</span></dt><dd>warp 中的线程编号，从 0 到 31</dd></div><div><dt><span class="latex-inline" data-latex="s" data-display="inline">s</span></dt><dd>相邻线程地址的跨度，以 4 字节元素计</dd></div><div><dt><span class="latex-inline" data-latex="a_i" data-display="inline">a_i</span></dt><dd>线程访问的字节地址，假定基址对齐且为 0</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{sector}_i" data-display="inline">\mathrm{sector}_i</span></dt><dd>32 字节显存 sector 编号</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{bank}_i" data-display="inline">\mathrm{bank}_i</span></dt><dd>示例 32-bank 共享内存中的 bank 编号</dd></div></dl><p>同一地址可以按两套规则分组。地址除以 32 判断落在哪个显存 sector，按 4 字节字编号再对 32 取余，判断共享内存 bank。这里只描述常见访问模型，广播、缓存和硬件指令宽度会影响真实代价。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>stride=1 时，线程地址为 0、4、8……124，覆盖 sector 0 到 3。</li><li>stride=32 时，地址为 0、128、256……，32 个线程可触及 32 个 sector。</li><li>共享 tile 行宽 32 时，相邻行同列 bank 相同。行宽 33 时，bank 每行前进一格。</li></ol><p class="worked-conclusion">合并访存减少显存事务，padding 改变共享内存映射。两者应分别观察对应层级的指标。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>模拟一条 warp load。每个 lane 读取 4 B，起始地址以 32 B 对齐，stride 以 32-bit word 计且各 lane 地址互异。</p></div>

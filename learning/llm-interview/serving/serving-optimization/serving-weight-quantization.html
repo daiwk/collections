@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。">
   <title>权重量化、激活量化与 Kernel 支持 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="b_{\mathrm{effective}}=b_w+\frac{b_s+b_z}{G},\qquad M\approx\frac{N b_{\mathrm{effective}}}{8}">b_{\mathrm{effective}}=b_w+\frac{b_s+b_z}{G},\qquad M\approx\frac{N b_{\mathrm{effective}}}{8}</div></div>
-          <dl class="symbol-list"><div><dt>beffective</dt><dd>平均每权重有效位数</dd></div><div><dt>bw</dt><dd>权重编号位数</dd></div><div><dt>bs</dt><dd>每组 scale 位数</dd></div><div><dt>bz</dt><dd>每组 zero point 位数，不使用时为 0</dd></div><div><dt>G</dt><dd>每组权重数量</dd></div><div><dt>N</dt><dd>量化权重数</dd></div><div><dt>M</dt><dd>未计额外对齐的近似字节数</dd></div></dl><p>权重编号以外还要分摊每组元数据，位数再除八换成字节。该式假定统一分组与位宽，真实模型可能有部分高精度层、padding 与不同张量格式，部署峰值还包括加载和工作区。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="b_{\mathrm{effective}}" data-display="inline">b_{\mathrm{effective}}</span></dt><dd>平均每权重有效位数</dd></div><div><dt><span class="latex-inline" data-latex="b_w" data-display="inline">b_w</span></dt><dd>权重编号位数</dd></div><div><dt><span class="latex-inline" data-latex="b_s" data-display="inline">b_s</span></dt><dd>每组 scale 位数</dd></div><div><dt><span class="latex-inline" data-latex="b_z" data-display="inline">b_z</span></dt><dd>每组 zero point 位数，不使用时为 0</dd></div><div><dt><span class="latex-inline" data-latex="G" data-display="inline">G</span></dt><dd>每组权重数量</dd></div><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>量化权重数</dd></div><div><dt><span class="latex-inline" data-latex="M" data-display="inline">M</span></dt><dd>未计额外对齐的近似字节数</dd></div></dl><p>权重编号以外还要分摊每组元数据，位数再除八换成字节。该式假定统一分组与位宽，真实模型可能有部分高精度层、padding 与不同张量格式，部署峰值还包括加载和工作区。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>4 位编号，每 128 个权重共享 16 位 scale，无零点。</li><li>平均 4+16÷128=4.125 位。</li><li>8×10⁹ 个权重约 4.125×10⁹ 字节，约 3.84 GiB，另加其他状态。</li></ol><p class="worked-conclusion">压缩率和提速都应按真实格式计量，且通过关键任务质量门槛。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>估算所有权重都按同一格式打包的空间，忽略混合精度、组末对齐与临时反量化缓冲。模型参数量按十亿计，存储结果以 GiB 显示。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2025-05资料案例。每个问题都值得花同样长的时间思考吗？ 预算可以作为质量、时间与费用之间的控制变量。">
   <title>Qwen3 · 把思考预算当作产品参数 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="Q(b)=q_0+(q_{\max}-q_0)(1-e^{-b/\tau}),\qquad t_{\mathrm{think}}=b/v">Q(b)=q_0+(q_{\max}-q_0)(1-e^{-b/\tau}),\qquad t_{\mathrm{think}}=b/v</div></div>
-          <dl class="symbol-list"><div><dt>b</dt><dd>思考 token 预算</dd></div><div><dt>q₀、q_max</dt><dd>教学曲线的起始与渐近成功率</dd></div><div><dt>τ</dt><dd>边际收益变化的预算尺度</dd></div><div><dt>v</dt><dd>假设生成速率，token/秒</dd></div></dl><p>预算可以作为质量、时间与费用之间的控制变量。示例曲线完全由教学假设指定，实际质量关系、模式切换与总延迟必须在对应模型和业务上测量。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>思考 token 预算</dd></div><div><dt><span class="latex-inline" data-latex="q_0,\,q_{\max}" data-display="inline">q_0,\,q_{\max}</span></dt><dd>教学曲线的起始与渐近成功率</dd></div><div><dt><span class="latex-inline" data-latex="\tau" data-display="inline">\tau</span></dt><dd>边际收益变化的预算尺度</dd></div><div><dt><span class="latex-inline" data-latex="v" data-display="inline">v</span></dt><dd>假设生成速率，token/秒</dd></div></dl><p>预算可以作为质量、时间与费用之间的控制变量。示例曲线完全由教学假设指定，实际质量关系、模式切换与总延迟必须在对应模型和业务上测量。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>难题教学参数 q₀=0.3、q_max=0.8、τ=500。</li><li>预算 500 时，成功率约 0.3+0.5×(1−e⁻¹)=0.616。</li><li>按 50 token/秒，思考阶段约 10 秒。</li></ol><p class="worked-conclusion">预算可以作为质量、时间与费用之间的控制变量。示例曲线完全由教学假设指定，实际质量关系、模式切换与总延迟必须在对应模型和业务上测量。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设简单题初始成功率 0.8，难题为 0.3，额外思考的边际收益逐渐减小。每生成 100 个思考 token 需要 2 秒的教学速率。下面调题目类型和思考预算，比较假设成功率、时间与增益。曲线不是 Qwen3 实测结果。</p></div>

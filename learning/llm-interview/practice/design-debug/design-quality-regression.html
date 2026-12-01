@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。">
   <title>诊断题 · 模型升级的切片回归 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>加权整体变化</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\Delta=\sum_s w_s(a_s^{\mathrm{new}}-a_s^{\mathrm{base}}),\qquad\sum_s w_s=1">\Delta=\sum_s w_s(a_s^{\mathrm{new}}-a_s^{\mathrm{base}}),\qquad\sum_s w_s=1</div></div>
-          <dl class="symbol-list"><div><dt>s</dt><dd>任务切片</dd></div><div><dt>w_s</dt><dd>该切片的权重</dd></div><div><dt>a_s</dt><dd>切片准确率</dd></div><div><dt>Δ</dt><dd>整体准确率变化</dd></div></dl><p>每个切片的变化乘流量权重，再求和得到整体变化。百分点与相对百分比不同，80% 到 86% 是提高 6 个百分点。流量权重变化本身也会改变总分，比较时需要明确口径。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="s" data-display="inline">s</span></dt><dd>任务切片</dd></div><div><dt><span class="latex-inline" data-latex="w_s" data-display="inline">w_s</span></dt><dd>该切片的权重</dd></div><div><dt><span class="latex-inline" data-latex="a_s" data-display="inline">a_s</span></dt><dd>切片准确率</dd></div><div><dt><span class="latex-inline" data-latex="\Delta" data-display="inline">\Delta</span></dt><dd>整体准确率变化</dd></div></dl><p>每个切片的变化乘流量权重，再求和得到整体变化。百分点与相对百分比不同，80% 到 86% 是提高 6 个百分点。流量权重变化本身也会改变总分，比较时需要明确口径。</p></section></section>
     <section class="reading-block worked-example"><h2>总分提高但关键切片下降</h2><ol><li>基线整体为 90%×80%+10%×75%=79.5%。</li><li>新整体为 90%×86%+10%×69%=84.3%。</li><li>整体提高 4.8 个百分点，关键切片下降 6 个百分点。</li></ol><p class="worked-conclusion">升级决策应同时满足整体与关键切片要求，并检查样本量和配对误差。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>两类任务的基线固定为常规 80%、关键 75%。改变流量权重和新成绩，观察总分与关键门槛。示例允许关键切片最多下降 2 个百分点。</p></div>

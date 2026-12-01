@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="每个词都要请所有专家一起处理吗？ MoE 让参数容量与每 token 激活计算部分解耦。">
   <title>MoE 路由与专家容量 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="y=\sum_{i\in\operatorname{TopK}(s,k)}g_iE_i(x),\qquad C_e=\left\lceil\frac{Tk}{E}\gamma\right\rceil">y=\sum_{i\in\operatorname{TopK}(s,k)}g_iE_i(x),\qquad C_e=\left\lceil\frac{Tk}{E}\gamma\right\rceil</div></div>
-          <dl class="symbol-list"><div><dt>x</dt><dd>一个 token 的输入表示</dd></div><div><dt>s</dt><dd>路由分数</dd></div><div><dt>k</dt><dd>每 token 选择的专家数</dd></div><div><dt>gᵢ</dt><dd>选中专家的组合权重</dd></div><div><dt>Eᵢ</dt><dd>第 i 个专家网络</dd></div><div><dt>T</dt><dd>一批 token 数</dd></div><div><dt>E</dt><dd>专家总数</dd></div><div><dt>γ</dt><dd>容量系数</dd></div><div><dt>C_e</dt><dd>示例中每个专家的容量</dd></div></dl><p>MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="x" data-display="inline">x</span></dt><dd>一个 token 的输入表示</dd></div><div><dt><span class="latex-inline" data-latex="s" data-display="inline">s</span></dt><dd>路由分数</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>每 token 选择的专家数</dd></div><div><dt><span class="latex-inline" data-latex="g_i" data-display="inline">g_i</span></dt><dd>选中专家的组合权重</dd></div><div><dt><span class="latex-inline" data-latex="E_i" data-display="inline">E_i</span></dt><dd>第 i 个专家网络</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>一批 token 数</dd></div><div><dt><span class="latex-inline" data-latex="E" data-display="inline">E</span></dt><dd>专家总数</dd></div><div><dt><span class="latex-inline" data-latex="\gamma" data-display="inline">\gamma</span></dt><dd>容量系数</dd></div><div><dt><span class="latex-inline" data-latex="C_e" data-display="inline">C_e</span></dt><dd>示例中每个专家的容量</dd></div></dl><p>MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>T=8，k=2，总分配数为 16。</li><li>E=8，理想平均每位专家收到 2 次。</li><li>容量系数为 1.5，示例容量为 ceil(2×1.5)=3。</li></ol><p class="worked-conclusion">MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学模型有 8 个专家，每 token 选择 2 个。8 个 token 一共需要 16 次专家分配。若每位专家最多收 3 次，均匀分配容易容纳，若多数都挤向专家 0，则会超过局部容量。下面观察偏斜和容量的关系。 把指定数量 token 路由到专家 0，其余均匀分给其他专家。用固定容量 top-1 模型观察溢出。</p></div>

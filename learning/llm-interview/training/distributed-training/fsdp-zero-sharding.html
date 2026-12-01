@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。">
   <title>ZeRO 与 FSDP：模型状态分片 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M_{\mathrm{state}}\approx\frac{N(b_w+b_g+b_o)}{P}">M_{\mathrm{state}}\approx\frac{N(b_w+b_g+b_o)}{P}</div></div>
-          <dl class="symbol-list"><div><dt>Mstate</dt><dd>完全分片后的单卡常驻模型状态字节数</dd></div><div><dt>N</dt><dd>参数数量</dd></div><div><dt>bw</dt><dd>每参数权重字节数</dd></div><div><dt>bg</dt><dd>每参数梯度字节数</dd></div><div><dt>bo</dt><dd>每参数优化器与主权重字节数</dd></div><div><dt>P</dt><dd>分片组设备数</dd></div></dl><p>把每参数的状态字节加起来，乘参数量，再按分片设备数均摊。它估计常驻状态，未覆盖激活、临时完整参数、预取、通信与分配器余量。不同精度或优化器的每参数字节数需要重新列账。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="M_{\mathrm{state}}" data-display="inline">M_{\mathrm{state}}</span></dt><dd>完全分片后的单卡常驻模型状态字节数</dd></div><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>参数数量</dd></div><div><dt><span class="latex-inline" data-latex="b_w" data-display="inline">b_w</span></dt><dd>每参数权重字节数</dd></div><div><dt><span class="latex-inline" data-latex="b_g" data-display="inline">b_g</span></dt><dd>每参数梯度字节数</dd></div><div><dt><span class="latex-inline" data-latex="b_o" data-display="inline">b_o</span></dt><dd>每参数优化器与主权重字节数</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>分片组设备数</dd></div></dl><p>把每参数的状态字节加起来，乘参数量，再按分片设备数均摊。它估计常驻状态，未覆盖激活、临时完整参数、预取、通信与分配器余量。不同精度或优化器的每参数字节数需要重新列账。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>10 亿参数、权重 2 字节、梯度 2 字节、优化器及主权重 12 字节，共 16 GB。</li><li>8 卡完全分片理想常驻为每卡 2 GB。</li><li>若单个模块有 1 GB 参数，执行时还需预算它的收集峰值和其他活跃张量。</li></ol><p class="worked-conclusion">静态占用下降能让模型放得下，能否跑快还要测参数收集的通信与峰值。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假定 BF16 参数和梯度，另有 FP32 master 参数和两个 FP32 Adam 矩。对每一步更新的主状态字节记账，添加一个 ZeRO-3 聚合单元的额外参数。</p></div>

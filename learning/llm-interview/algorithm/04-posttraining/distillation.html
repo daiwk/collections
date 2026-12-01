@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="大老师的答案怎样教给小模型？ 软标签蒸馏让学生匹配教师的分布结构。">
   <title>知识蒸馏与温度 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_i^{(T)}=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad \mathcal L_{\mathrm{KD}}=T^2\operatorname{KL}(p_{\mathrm{teacher}}^{(T)}\Vert p_{\mathrm{student}}^{(T)})">p_i^{(T)}=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}},\qquad \mathcal L_{\mathrm{KD}}=T^2\operatorname{KL}(p_{\mathrm{teacher}}^{(T)}\Vert p_{\mathrm{student}}^{(T)})</div></div>
-          <dl class="symbol-list"><div><dt>zᵢ</dt><dd>第 i 项 logit</dd></div><div><dt>T</dt><dd>蒸馏温度，正数</dd></div><div><dt>p^(T)</dt><dd>温度缩放后的概率</dd></div><div><dt>KL</dt><dd>衡量两个概率分布差异的散度</dd></div></dl><p>软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="z_i" data-display="inline">z_i</span></dt><dd>第 i 项 logit</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>蒸馏温度，正数</dd></div><div><dt><span class="latex-inline" data-latex="p^{(T)}" data-display="inline">p^{(T)}</span></dt><dd>温度缩放后的概率</dd></div><div><dt><span class="latex-inline" data-latex="\operatorname{KL}" data-display="inline">\operatorname{KL}</span></dt><dd>衡量两个概率分布差异的散度</dd></div></dl><p>软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>分数 [3,1,0]，温度 1 的最大概率约 0.844。</li><li>温度 2 后先变为 [1.5,0.5,0]。</li><li>归一化后最大概率约 0.629，其他项的信息更明显。</li></ol><p class="worked-conclusion">软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教师给三个候选的分数是 [3,1,0]。温度 1 时最优项很突出，温度 2 时分布更平，其他候选也有明显概率。下面调整温度与学生分布，观察 KL 差异和软标签的信息。 三类教师与学生 logits，调温度和学生第一类 logit，观察软标签和教师–学生距离。</p></div>

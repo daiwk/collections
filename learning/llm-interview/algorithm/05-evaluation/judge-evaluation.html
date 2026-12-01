@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="让模型当裁判，怎样知道它有没有偏心？ 模型裁判的胜率需要同时报告判分规则和偏差检查。">
   <title>LLM-as-a-Judge 与成对对照 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widehat w=\frac{W+\frac12D}{N},\qquad\Delta_{\mathrm{position}}=w_{A,\mathrm{left}}-w_{A,\mathrm{right}}">\widehat w=\frac{W+\frac12D}{N},\qquad\Delta_{\mathrm{position}}=w_{A,\mathrm{left}}-w_{A,\mathrm{right}}</div></div>
-          <dl class="symbol-list"><div><dt>W</dt><dd>A 获胜的题数</dd></div><div><dt>D</dt><dd>平局数</dd></div><div><dt>N</dt><dd>评测总题数</dd></div><div><dt>w_A,left、w_A,right</dt><dd>A 在左右位置时的胜率</dd></div></dl><p>模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="W" data-display="inline">W</span></dt><dd>A 获胜的题数</dd></div><div><dt><span class="latex-inline" data-latex="D" data-display="inline">D</span></dt><dd>平局数</dd></div><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>评测总题数</dd></div><div><dt><span class="latex-inline" data-latex="w_{A,\mathrm{left}},\;w_{A,\mathrm{right}}" data-display="inline">w_{A,\mathrm{left}},\;w_{A,\mathrm{right}}</span></dt><dd>A 在左右位置时的胜率</dd></div></dl><p>模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>100 题中 A 赢 55 题，平 10 题。</li><li>平局折半后，胜率为 (55+5)/100=60%。</li><li>若 A 放左边时 70%、放右边时 50%，位置差为 20 个百分点。</li></ol><p class="worked-conclusion">模型裁判的胜率需要同时报告判分规则和偏差检查。交换位置、匿名化与人工校准能帮助识别偏好，统计不确定性和业务切片仍需单独评估。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>同一对回答先把 A 放左边，再把 A 放右边。若两次都选 A，结果较稳定。若总选左边，就存在位置偏好。下面调整偏置和回答质量，观察表面胜率与真实质量差异的关系。 八道合成题有固定的 A/B 质量差。控制裁判的位置偏差和视为平局的阈值，互换顺序后不一致的题记为平局。</p></div>

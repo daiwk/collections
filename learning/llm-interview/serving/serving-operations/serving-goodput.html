@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。">
   <title>SLO Goodput 与开环压测 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}">G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}</div></div>
-          <dl class="symbol-list"><div><dt>G</dt><dd>达标成功请求每秒</dd></div><div><dt>oki</dt><dd>请求是否成功</dd></div><div><dt>fi</dt><dd>该请求 TTFT</dd></div><div><dt>pi</dt><dd>该请求 TPOT</dd></div><div><dt>A、B</dt><dd>两项延迟目标阈值</dd></div><div><dt>T</dt><dd>观测窗口秒数</dd></div><div><dt>1[·]</dt><dd>条件成立记 1，否则记 0</dd></div></dl><p>只把同时成功并满足两项阈值的请求计入，再除同一窗口时间。阈值、单 token 请求处理、超时与窗口归属应事先定义。Goodput 也可按 token 或其他业务单位定义，比较时必须使用相同口径。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="G" data-display="inline">G</span></dt><dd>达标成功请求每秒</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{ok}_i" data-display="inline">\mathrm{ok}_i</span></dt><dd>请求是否成功</dd></div><div><dt><span class="latex-inline" data-latex="f_i" data-display="inline">f_i</span></dt><dd>该请求 TTFT</dd></div><div><dt><span class="latex-inline" data-latex="p_i" data-display="inline">p_i</span></dt><dd>该请求 TPOT</dd></div><div><dt><span class="latex-inline" data-latex="A,\;B" data-display="inline">A,\;B</span></dt><dd>两项延迟目标阈值</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>观测窗口秒数</dd></div><div><dt><span class="latex-inline" data-latex="\mathbf{1}[\cdot]" data-display="inline">\mathbf{1}[\cdot]</span></dt><dd>条件成立记 1，否则记 0</dd></div></dl><p>只把同时成功并满足两项阈值的请求计入，再除同一窗口时间。阈值、单 token 请求处理、超时与窗口归属应事先定义。Goodput 也可按 token 或其他业务单位定义，比较时必须使用相同口径。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>配置甲 10 秒完成 1000 请求，其中 600 达标，G=60 req/s。</li><li>配置乙完成 800 请求，其中 720 达标，G=72 req/s。</li><li>乙的总吞吐较低，却多交付 20% 的达标请求。</li></ol><p class="worked-conclusion">容量选择应沿负载扫描 goodput 曲线，同时保留成本与错误分布。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 12 次请求。用可调的到达率合成 TTFT 和 TPOT，再计入一次高负载下的失败。假设固定采集窗 12/到达率秒，结束时另做等待完成，所有请求均归到到达窗。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="同一道题的多份答案，能互相当作参照吗？ 组内归一化衡量同题不同回答的相对表现。">
   <title>GRPO 与可验证奖励 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\bar r=\frac1G\sum_{i=1}^{G}r_i,\quad s=\sqrt{\frac1G\sum_i(r_i-\bar r)^2},\quad A_i=\frac{r_i-\bar r}{s+\epsilon}">\bar r=\frac1G\sum_{i=1}^{G}r_i,\quad s=\sqrt{\frac1G\sum_i(r_i-\bar r)^2},\quad A_i=\frac{r_i-\bar r}{s+\epsilon}</div></div>
-          <dl class="symbol-list"><div><dt>G</dt><dd>同一提示的回答组大小</dd></div><div><dt>rᵢ</dt><dd>第 i 个回答奖励</dd></div><div><dt>r̄</dt><dd>组内奖励均值</dd></div><div><dt>s</dt><dd>本页采用总体标准差</dd></div><div><dt>ε</dt><dd>稳定分母的小常数</dd></div><div><dt>Aᵢ</dt><dd>结果奖励场景下的相对优势</dd></div></dl><p>组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="G" data-display="inline">G</span></dt><dd>同一提示的回答组大小</dd></div><div><dt><span class="latex-inline" data-latex="r_i" data-display="inline">r_i</span></dt><dd>第 i 个回答奖励</dd></div><div><dt><span class="latex-inline" data-latex="\bar r" data-display="inline">\bar r</span></dt><dd>组内奖励均值</dd></div><div><dt><span class="latex-inline" data-latex="s" data-display="inline">s</span></dt><dd>本页采用总体标准差</dd></div><div><dt><span class="latex-inline" data-latex="\epsilon" data-display="inline">\epsilon</span></dt><dd>稳定分母的小常数</dd></div><div><dt><span class="latex-inline" data-latex="A_i" data-display="inline">A_i</span></dt><dd>结果奖励场景下的相对优势</dd></div></dl><p>组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>奖励为 [1,1,0,0]，均值为 0.5。</li><li>每项离均值的平方为 0.25，标准差为 0.5。</li><li>忽略很小 epsilon，优势为 [1,1,−1,−1]。</li></ol><p class="worked-conclusion">组内归一化衡量同题不同回答的相对表现。这里演示结果奖励，具体 GRPO 实现的 token 归一化、KL 和裁剪会有差别，奖励全相同的组缺乏这种相对信号。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四份回答得到 [1,1,0,0]。均值为 0.5，按总体标准差计算为 0.5，归一化优势约为 [1,1,−1,−1]。如果四份奖励都为 1，相对差全部变成 0。下面改变奖励和组大小看信号变化。 构造 8 个回答，每条按通过/失败获二值奖励。实验使用总体标准差和 ε=10⁻⁶，展示单组优势。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="结合 2024 年 FlashAttention-3 论文，理解 Hopper 异步数据搬运、矩阵乘和 softmax 的流水重叠。">
   <title>FlashAttention-3 · 让搬运与计算接力 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>先理解两阶段流水的理想边界</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_s=n(t_l+t_c),\qquad T_p\approx t_l+t_c+(n-1)\max(t_l,t_c)">T_s=n(t_l+t_c),\qquad T_p\approx t_l+t_c+(n-1)\max(t_l,t_c)</div></div>
-          <dl class="symbol-list"><div><dt>Ts</dt><dd>串行耗时</dd></div><div><dt>Tp</dt><dd>无额外衔接开销的流水耗时</dd></div><div><dt>n</dt><dd>块数</dd></div><div><dt>tl</dt><dd>每块搬运时间</dd></div><div><dt>tc</dt><dd>每块计算时间</dd></div></dl><p>串行让每块支付搬运与计算，流水首块仍需两者，之后每块按较慢阶段推进。这个式子没有描述 FA3 的全部执行细节，只帮助理解重叠上限。同步、资源争用与更多计算阶段会降低实际收益。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="T_s" data-display="inline">T_s</span></dt><dd>串行耗时</dd></div><div><dt><span class="latex-inline" data-latex="T_p" data-display="inline">T_p</span></dt><dd>无额外衔接开销的流水耗时</dd></div><div><dt><span class="latex-inline" data-latex="n" data-display="inline">n</span></dt><dd>块数</dd></div><div><dt><span class="latex-inline" data-latex="t_l" data-display="inline">t_l</span></dt><dd>每块搬运时间</dd></div><div><dt><span class="latex-inline" data-latex="t_c" data-display="inline">t_c</span></dt><dd>每块计算时间</dd></div></dl><p>串行让每块支付搬运与计算，流水首块仍需两者，之后每块按较慢阶段推进。这个式子没有描述 FA3 的全部执行细节，只帮助理解重叠上限。同步、资源争用与更多计算阶段会降低实际收益。</p></section></section>
     <section class="reading-block worked-example"><h2>8 块接力能省多少等待</h2><ol><li>每块搬 4 微秒、算 8 微秒，8 块串行为 8×12=96 微秒。</li><li>理想流水为 4+8+7×8=68 微秒。</li><li>加速比约 1.41 倍，再加入每次交接 0.5 微秒时耗时为 71.5 微秒。</li></ol><p class="worked-conclusion">这是教学流水模型，论文实现收益还来自更复杂的异步与低精度设计，必须按目标硬件和形状复测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>所有时间与带宽由实验参数设定，用于观察机制，真实系统需要在目标硬件上测量。</p></div>

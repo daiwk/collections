@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用客服分流的成本和误判，理解固定流程与动态决策的适用条件。">
   <title>工作流与自主 Agent · 哪些分支值得交给模型 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C=Nf c+Nf e L">C=Nf c+Nf e L</div></div>
-          <dl class="symbol-list"><div><dt>N</dt><dd>请求数</dd></div><div><dt>f</dt><dd>需要模型判断的请求比例</dd></div><div><dt>c</dt><dd>每条模型调用成本</dd></div><div><dt>e</dt><dd>模型判断错误率</dd></div><div><dt>L</dt><dd>每次错误的平均返工成本</dd></div><div><dt>C</dt><dd>总期望成本</dd></div></dl><p>需要模型判断的请求数是总量乘比例。每条除了调用费用，还承担错误率乘返工损失。将两部分相加可以看到，低调用价并不自动带来低总成本。公式省略了固定研发和人工接管成本。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>请求数</dd></div><div><dt><span class="latex-inline" data-latex="f" data-display="inline">f</span></dt><dd>需要模型判断的请求比例</dd></div><div><dt><span class="latex-inline" data-latex="c" data-display="inline">c</span></dt><dd>每条模型调用成本</dd></div><div><dt><span class="latex-inline" data-latex="e" data-display="inline">e</span></dt><dd>模型判断错误率</dd></div><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>每次错误的平均返工成本</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>总期望成本</dd></div></dl><p>需要模型判断的请求数是总量乘比例。每条除了调用费用，还承担错误率乘返工损失。将两部分相加可以看到，低调用价并不自动带来低总成本。公式省略了固定研发和人工接管成本。</p></section></section>
     <section class="reading-block worked-example"><h2>100 条客服请求</h2><ol><li>20% 请求调用模型，对应 20 次调用。</li><li>每次调用 0.05 元，模型成本为 1 元。</li><li>错误率 10%、返工 10 元，期望返工为 20 元。</li></ol><p class="worked-conclusion">决定自动化范围时，把错误造成的返工一并计算。这里假设所有模型请求同等难度。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>总请求固定 1,000 条、单次调用 0.05 元。调整自动判断比例、错误率与返工损失。</p></div>

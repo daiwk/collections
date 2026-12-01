@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="训练进度应该看第几步，还是已经读了多少内容？ 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。">
   <title>学习率调度与有效 Token 计数 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{step}}=B_{\mathrm{micro}}SA P_{\mathrm{DP}},\qquad\eta(u)=\begin{cases}\eta_{\max}u/u_w&amp;u&lt;u_w\\\eta_{\min}+\frac{\eta_{\max}-\eta_{\min}}2\left[1+\cos\frac{\pi(u-u_w)}{u_f-u_w}\right]&amp;u_w\le u\le u_f\end{cases}">T_{\mathrm{step}}=B_{\mathrm{micro}}SA P_{\mathrm{DP}},\qquad\eta(u)=\begin{cases}\eta_{\max}u/u_w&amp;u&lt;u_w\\\eta_{\min}+\frac{\eta_{\max}-\eta_{\min}}2\left[1+\cos\frac{\pi(u-u_w)}{u_f-u_w}\right]&amp;u_w\le u\le u_f\end{cases}</div></div>
-          <dl class="symbol-list"><div><dt>B_micro</dt><dd>每卡 microbatch 序列数</dd></div><div><dt>S</dt><dd>序列长度</dd></div><div><dt>A</dt><dd>梯度累积次数</dd></div><div><dt>P_DP</dt><dd>数据并行副本数</dd></div><div><dt>u</dt><dd>累计训练 token 进度</dd></div><div><dt>u_w、u_f</dt><dd>预热结束和训练结束进度</dd></div><div><dt>η_max、η_min</dt><dd>最高与最低学习率</dd></div></dl><p>调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="B_{\mathrm{micro}}" data-display="inline">B_{\mathrm{micro}}</span></dt><dd>每卡 microbatch 序列数</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>序列长度</dd></div><div><dt><span class="latex-inline" data-latex="A" data-display="inline">A</span></dt><dd>梯度累积次数</dd></div><div><dt><span class="latex-inline" data-latex="P_{\mathrm{DP}}" data-display="inline">P_{\mathrm{DP}}</span></dt><dd>数据并行副本数</dd></div><div><dt><span class="latex-inline" data-latex="u" data-display="inline">u</span></dt><dd>累计训练 token 进度</dd></div><div><dt><span class="latex-inline" data-latex="u_w,\;u_f" data-display="inline">u_w,\;u_f</span></dt><dd>预热结束和训练结束进度</dd></div><div><dt><span class="latex-inline" data-latex="\eta_{\max},\;\eta_{\min}" data-display="inline">\eta_{\max},\;\eta_{\min}</span></dt><dd>最高与最低学习率</dd></div></dl><p>调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>单卡每 microbatch 8×1,024=8,192 token。</li><li>累积 4 次，对应 32,768 个输入位置。</li><li>若有效比例为 50%，有效 token 为 16,384。</li></ol><p class="worked-conclusion">调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>每步 8 个序列、每序列 1,024 token，再累积 4 次梯度，一次优化器更新处理 32,768 token。若一半位置是 padding，有效量只有 16,384。相同步数下，这两种口径会把学习进度判断得很不一样。 固定每个 DP 副本每个 microstep 4 个样本、序列长度 2048、训练预算 100M，峰值学习率 3e−4，最低为峰值的 10%。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="KV Cache 用显存换取历史计算复用，容量随层数、KV 头数、长度和并发增长。">
   <title>KV Cache 容量与 MHA、GQA、MQA · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="b_{\mathrm{token}}=2LH_{kv}d_h b,\qquad M_{\mathrm{KV}}=BTb_{\mathrm{token}}">b_{\mathrm{token}}=2LH_{kv}d_h b,\qquad M_{\mathrm{KV}}=BTb_{\mathrm{token}}</div></div>
-          <dl class="symbol-list"><div><dt>btoken</dt><dd>全模型每历史 token 的 KV 字节数</dd></div><div><dt>L</dt><dd>层数</dd></div><div><dt>Hkv</dt><dd>每层 KV 头数</dd></div><div><dt>dh</dt><dd>每头维数</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>B</dt><dd>相同长度请求的并发数</dd></div><div><dt>T</dt><dd>每请求历史长度</dd></div><div><dt>MKV</dt><dd>这些请求的逻辑 KV 总字节数</dd></div></dl><p>前面的 2 分别代表 K 和 V，再乘每层头数、头宽和元素字节得到每 token 容量。按请求长度与并发累加即可算总量。这里未含块尾浪费、元数据、复制和工作区，布局不同需按每卡实际持有张量核算。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="b_{\mathrm{token}}" data-display="inline">b_{\mathrm{token}}</span></dt><dd>全模型每历史 token 的 KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>层数</dd></div><div><dt><span class="latex-inline" data-latex="H_{kv}" data-display="inline">H_{kv}</span></dt><dd>每层 KV 头数</dd></div><div><dt><span class="latex-inline" data-latex="d_h" data-display="inline">d_h</span></dt><dd>每头维数</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每元素字节数</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>相同长度请求的并发数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>每请求历史长度</dd></div><div><dt><span class="latex-inline" data-latex="M_{\mathrm{KV}}" data-display="inline">M_{\mathrm{KV}}</span></dt><dd>这些请求的逻辑 KV 总字节数</dd></div></dl><p>前面的 2 分别代表 K 和 V，再乘每层头数、头宽和元素字节得到每 token 容量。按请求长度与并发累加即可算总量。这里未含块尾浪费、元数据、复制和工作区，布局不同需按每卡实际持有张量核算。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>每 token 为 2×32×8×128×2=131072 字节，即 128 KiB。</li><li>4096 token 占 512 MiB。</li><li>预留 24 GiB 给 KV，理论可容纳 48 条同长历史，实际还需留块分配和安全余量。</li></ol><p class="worked-conclusion">缓存容量与缓存读取成本都值得关注，支持更长上下文会同时影响并发和延迟。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 32 层和 128 维 head，预留 24 GiB 给 KV。假设单卡完整 KV、等长请求，忽略 block rounding、工作区和复制。</p></div>

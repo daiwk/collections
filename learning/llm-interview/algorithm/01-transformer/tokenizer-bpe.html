@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="为什么同一句话会被数成不同数量的 token？ BPE 每轮减少的是当前语料中的 token 数。">
   <title>Tokenizer 与 BPE · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="(a^*,b^*)=\underset{(a,b)}{\arg\max}\sum_w f(w)c_w(a,b)">(a^*,b^*)=\underset{(a,b)}{\arg\max}\sum_w f(w)c_w(a,b)</div></div>
-          <dl class="symbol-list"><div><dt>f(w)</dt><dd>词 w 在训练语料中的次数</dd></div><div><dt>c_w(a,b)</dt><dd>当前切分中相邻对 a、b 在词 w 内出现的次数</dd></div><div><dt>a*、b*</dt><dd>这一轮要合并的相邻符号对</dd></div></dl><p>BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="f(w)" data-display="inline">f(w)</span></dt><dd>词 w 在训练语料中的次数</dd></div><div><dt><span class="latex-inline" data-latex="c_w(a,b)" data-display="inline">c_w(a,b)</span></dt><dd>当前切分中相邻对 a、b 在词 w 内出现的次数</dd></div><div><dt><span class="latex-inline" data-latex="a^*,\;b^*" data-display="inline">a^*,\;b^*</span></dt><dd>这一轮要合并的相邻符号对</dd></div></dl><p>BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>low 出现 5 次，lower 出现 2 次。</li><li>相邻对 l、o 共计 5+2=7 次。</li><li>合并 l、o 后，每次出现都少一个 token，共减少 7 个。</li></ol><p class="worked-conclusion">BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设小语料里 low 出现 5 次，lower 出现 2 次。开头 l 与 o 相邻共出现 7 次，就可能先被合成 lo。下一轮重新数相邻对，编码同一个词所需的小块便逐渐减少。下面可以亲手选择语料和合并轮数。 观察一份按词计数的小语料。实验以字符为基础，词间独立统计，以词典序打破频数平局。</p></div>

@@ -133,15 +133,15 @@
               "latex": "p(x_{1:T})=\\prod_{t=1}^{T}p(x_t\\mid x_{<t})",
               "symbols": [
                 [
-                  "x₁:T",
+                  "x_{1:T}",
                   "整段 token 序列"
                 ],
                 [
-                  "xₜ",
+                  "x_t",
                   "当前位置选择的 token"
                 ],
                 [
-                  "x_<t",
+                  "x_{<t}",
                   "此前已经出现的 token"
                 ],
                 [
@@ -319,7 +319,7 @@
                   "输出列向量"
                 ],
                 [
-                  "i、j",
+                  "i,\\;j",
                   "输出和输入的坐标编号"
                 ]
               ],
@@ -479,15 +479,15 @@
               "latex": "\\cos(q,d)=\\frac{q^{\\mathsf T}d}{\\lVert q\\rVert_2\\lVert d\\rVert_2}",
               "symbols": [
                 [
-                  "q、d",
+                  "q,\\;d",
                   "查询与文档向量"
                 ],
                 [
-                  "点积",
+                  "q^{\\mathsf T}d",
                   "对应坐标相乘后求和"
                 ],
                 [
-                  "‖·‖₂",
+                  "\\lVert\\cdot\\rVert_2",
                   "向量欧氏长度"
                 ]
               ],
@@ -649,7 +649,7 @@
               "latex": "p_i=\\frac{e^{z_i-m}}{\\sum_j e^{z_j-m}},\\qquad m=\\max_jz_j",
               "symbols": [
                 [
-                  "zᵢ",
+                  "z_i",
                   "候选 i 的原始分数"
                 ],
                 [
@@ -657,7 +657,7 @@
                   "本行最大分数"
                 ],
                 [
-                  "pᵢ",
+                  "p_i",
                   "归一化后的候选概率"
                 ]
               ],
@@ -834,7 +834,7 @@
                   "目标数字"
                 ],
                 [
-                  "η",
+                  "\\eta",
                   "学习率"
                 ],
                 [
@@ -1001,7 +1001,7 @@
                   "输入"
                 ],
                 [
-                  "w、v",
+                  "w,\\;v",
                   "两层标量权重"
                 ],
                 [
@@ -1013,7 +1013,7 @@
                   "监督目标"
                 ],
                 [
-                  "∂L/∂w、∂L/∂v",
+                  "\\dfrac{\\partial\\mathcal L}{\\partial w},\\;\\dfrac{\\partial\\mathcal L}{\\partial v}",
                   "损失对参数的梯度"
                 ]
               ],
@@ -1349,27 +1349,27 @@
               "latex": "B_{\\mathrm{free}}=B_{\\mathrm{window}}-B_{\\mathrm{system}}-B_{\\mathrm{history}}-B_{\\mathrm{evidence}}-B_{\\mathrm{output}}",
               "symbols": [
                 [
-                  "B_window",
+                  "B_{\\mathrm{window}}",
                   "总上下文预算"
                 ],
                 [
-                  "B_system",
+                  "B_{\\mathrm{system}}",
                   "系统说明长度"
                 ],
                 [
-                  "B_history",
+                  "B_{\\mathrm{history}}",
                   "对话历史长度"
                 ],
                 [
-                  "B_evidence",
+                  "B_{\\mathrm{evidence}}",
                   "外部资料长度"
                 ],
                 [
-                  "B_output",
+                  "B_{\\mathrm{output}}",
                   "预留输出额度"
                 ],
                 [
-                  "B_free",
+                  "B_{\\mathrm{free}}",
                   "剩余预算，单位 token"
                 ]
               ],
@@ -1536,11 +1536,11 @@
                   "总问题数"
                 ],
                 [
-                  "N_answered",
+                  "N_{\\mathrm{answered}}",
                   "系统决定回答的问题数"
                 ],
                 [
-                  "N_correct",
+                  "N_{\\mathrm{correct}}",
                   "已回答中正确的问题数"
                 ]
               ],
@@ -1706,23 +1706,23 @@
               "latex": "B_{\\mathrm{prompt}}=B_{\\mathrm{task}}+B_{\\mathrm{context}}+B_{\\mathrm{evidence}}+B_{\\mathrm{format}}",
               "symbols": [
                 [
-                  "B_task",
+                  "B_{\\mathrm{task}}",
                   "目标说明长度"
                 ],
                 [
-                  "B_context",
+                  "B_{\\mathrm{context}}",
                   "必要背景长度"
                 ],
                 [
-                  "B_evidence",
+                  "B_{\\mathrm{evidence}}",
                   "原始证据长度"
                 ],
                 [
-                  "B_format",
+                  "B_{\\mathrm{format}}",
                   "输出规范长度"
                 ],
                 [
-                  "B_prompt",
+                  "B_{\\mathrm{prompt}}",
                   "提示总长度，单位 token"
                 ]
               ],
@@ -2053,11 +2053,11 @@
               "latex": "C_{\\mathrm{call}}=n_{\\mathrm{in}}c_{\\mathrm{in}}+n_{\\mathrm{out}}c_{\\mathrm{out}},\\qquad C_{\\mathrm{per\\ success}}\\approx\\frac{C_{\\mathrm{call}}}{p}",
               "symbols": [
                 [
-                  "n_in、n_out",
+                  "n_{\\mathrm{in}},\\;n_{\\mathrm{out}}",
                   "输入与输出 token 数"
                 ],
                 [
-                  "c_in、c_out",
+                  "c_{\\mathrm{in}},\\;c_{\\mathrm{out}}",
                   "每 token 的单价"
                 ],
                 [

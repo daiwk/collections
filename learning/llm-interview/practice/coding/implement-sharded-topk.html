@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。">
   <title>手写分片 Top-K 合并 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>合并复杂度</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T=O(M+K\log M),\qquad S=O(M)">T=O(M+K\log M),\qquad S=O(M)</div></div>
-          <dl class="symbol-list"><div><dt>M</dt><dd>非空分片数量</dd></div><div><dt>K</dt><dd>需要返回的全局条数</dd></div><div><dt>T</dt><dd>堆初始化与弹出合并时间</dd></div><div><dt>S</dt><dd>堆所需辅助空间</dd></div></dl><p>堆初始化放入 M 个头元素，之后最多弹出 K 次，每次维护规模不超过 M 的堆。前提是各片候选已经按相同规则排序，传输、近似检索与去重成本另算。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="M" data-display="inline">M</span></dt><dd>非空分片数量</dd></div><div><dt><span class="latex-inline" data-latex="K" data-display="inline">K</span></dt><dd>需要返回的全局条数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>堆初始化与弹出合并时间</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>堆所需辅助空间</dd></div></dl><p>堆初始化放入 M 个头元素，之后最多弹出 K 次，每次维护规模不超过 M 的堆。前提是各片候选已经按相同规则排序，传输、近似检索与去重成本另算。</p></section></section>
     <section class="reading-block worked-example"><h2>每片两条为什么漏掉 93？</h2><ol><li>第一片返回 98、96，第三名 93 被截断。</li><li>第二、三片返回后，合并端能看到 95、88、92、87。</li><li>从已收到项里选前五，会把 88 放入，漏掉真正前五中的 93。</li></ol><p class="worked-conclusion">精确合并依赖候选覆盖，先在本地丢失的项目无法靠合并阶段恢复。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>三个分片各有九条已排序分数。调节全局 K 与每片上传上限，将合并结果和全量参考榜单逐名比较。</p></div>

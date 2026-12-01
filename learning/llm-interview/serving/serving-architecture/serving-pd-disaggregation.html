@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="P/D 分离隔离两阶段干扰，并用 KV 交接与队列协调换取独立优化空间。">
   <title>Prefill/Decode 分离与 KV 传输 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{transfer}}\approx\frac{T b_{kv}}{B}+a,\qquad \Delta t_{\mathrm{saved}}&gt;\Delta t_{\mathrm{added}}">t_{\mathrm{transfer}}\approx\frac{T b_{kv}}{B}+a,\qquad \Delta t_{\mathrm{saved}}&gt;\Delta t_{\mathrm{added}}</div></div>
-          <dl class="symbol-list"><div><dt>ttransfer</dt><dd>KV 交接耗时近似</dd></div><div><dt>T</dt><dd>待交接历史 token 数</dd></div><div><dt>bkv</dt><dd>每 token KV 字节数</dd></div><div><dt>B</dt><dd>有效传输带宽</dd></div><div><dt>a</dt><dd>建连、调度和重排等固定成本</dd></div><div><dt>Δtsaved</dt><dd>隔离两阶段后节省的关键路径时间</dd></div><div><dt>Δtadded</dt><dd>传输与新增协调造成的关键路径时间</dd></div></dl><p>先用缓存总字节除实际有效带宽估纯搬运，再加固定交接。是否获益要比较关键路径的新增与节省，能重叠的部分应按时间线处理。容量和长期 goodput 可能还有收益，不能只凭单次网络时间下结论。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="t_{\mathrm{transfer}}" data-display="inline">t_{\mathrm{transfer}}</span></dt><dd>KV 交接耗时近似</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>待交接历史 token 数</dd></div><div><dt><span class="latex-inline" data-latex="b_{kv}" data-display="inline">b_{kv}</span></dt><dd>每 token KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>有效传输带宽</dd></div><div><dt><span class="latex-inline" data-latex="a" data-display="inline">a</span></dt><dd>建连、调度和重排等固定成本</dd></div><div><dt><span class="latex-inline" data-latex="\Delta t_{\mathrm{saved}}" data-display="inline">\Delta t_{\mathrm{saved}}</span></dt><dd>隔离两阶段后节省的关键路径时间</dd></div><div><dt><span class="latex-inline" data-latex="\Delta t_{\mathrm{added}}" data-display="inline">\Delta t_{\mathrm{added}}</span></dt><dd>传输与新增协调造成的关键路径时间</dd></div></dl><p>先用缓存总字节除实际有效带宽估纯搬运，再加固定交接。是否获益要比较关键路径的新增与节省，能重叠的部分应按时间线处理。容量和长期 goodput 可能还有收益，不能只凭单次网络时间下结论。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>8192×128 KiB=1 GiB KV。</li><li>1 GiB÷50 GB/s≈21.5 毫秒纯传输。</li><li>若还需 3 毫秒协调，新增约 24.5 毫秒，需与原有干扰和排队改善比较。</li></ol><p class="worked-conclusion">分离是系统取舍，短 prompt、低干扰或慢网络下应验证回退方案。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 KV 为 128 KiB/token，纯串行交接固定 0.5 ms，忽略重叠与两池额外排队。比较同机干扰节省与交接增加的 decode-ready 延迟，不把首 token 发送位置写死。</p></div>

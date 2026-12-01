@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。">
   <title>Pipeline Parallel 与 1F1B · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\rho_{\mathrm{bubble}}\approx\frac{P-1}{M+P-1}">\rho_{\mathrm{bubble}}\approx\frac{P-1}{M+P-1}</div></div>
-          <dl class="symbol-list"><div><dt>ρbubble</dt><dd>均衡同步流水线中理想气泡占比</dd></div><div><dt>P</dt><dd>流水线阶段数</dd></div><div><dt>M</dt><dd>一次更新中的微批数量</dd></div></dl><p>阶段多时需要更多微批才能摊薄填充和排空。这个近似要求各阶段前反向工作平衡，并使用简化同步调度。它描述时间利用率，GPipe 与 1F1B 即使气泡相近，激活峰值也可能明显不同。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\rho_{\mathrm{bubble}}" data-display="inline">\rho_{\mathrm{bubble}}</span></dt><dd>均衡同步流水线中理想气泡占比</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>流水线阶段数</dd></div><div><dt><span class="latex-inline" data-latex="M" data-display="inline">M</span></dt><dd>一次更新中的微批数量</dd></div></dl><p>阶段多时需要更多微批才能摊薄填充和排空。这个近似要求各阶段前反向工作平衡，并使用简化同步调度。它描述时间利用率，GPipe 与 1F1B 即使气泡相近，激活峰值也可能明显不同。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>4 个阶段产生 3 份填充排空项。</li><li>8 个微批时，气泡比例为 3÷(8+3)=27.3%。</li><li>增至 32 个微批后，比例变为 3÷35≈8.6%。</li></ol><p class="worked-conclusion">更多微批可摊薄气泡，但总 batch、单微批大小和 kernel 效率也会变化，不能只优化这一项。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>每次 F/B 恰占一个时隙，通信和 optimizer 耗时取零。一个 stage 的结果在下一时隙对依赖可见。GPipe 反向按 microbatch 降序。</p></div>

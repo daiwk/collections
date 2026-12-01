@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Prefill 负责读入提示并建立历史，Decode 逐步生成，批处理和长历史会改变各自瓶颈。">
   <title>Prefill、Decode 与推理 Roofline · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F\approx2PB,\qquad Q\approx Pb_w+BTb_{kv},\qquad t\geq\max\left(\frac{F}{C},\frac{Q}{W}\right)">F\approx2PB,\qquad Q\approx Pb_w+BTb_{kv},\qquad t\geq\max\left(\frac{F}{C},\frac{Q}{W}\right)</div></div>
-          <dl class="symbol-list"><div><dt>P</dt><dd>dense 模型参与主要矩阵乘的参数量</dd></div><div><dt>B</dt><dd>本轮处理 token 数，Decode 常为活跃请求数</dd></div><div><dt>bw</dt><dd>每个权重字节数</dd></div><div><dt>T</dt><dd>每条请求历史 token 数</dd></div><div><dt>bkv</dt><dd>每历史 token 全模型的 KV 字节数</dd></div><div><dt>F</dt><dd>近似前向 FLOPs</dd></div><div><dt>Q</dt><dd>近似读取字节数</dd></div><div><dt>C</dt><dd>有效计算速率</dd></div><div><dt>W</dt><dd>有效显存带宽</dd></div><div><dt>t</dt><dd>单步时间下界</dd></div></dl><p>每轮工作需要一定计算和数据搬运，两者即使完美重叠，也至少要花较长的那个时间。权重由批内 token 共用，历史 KV 随各请求增长。该近似省略注意力计算、KV 写入和调度，适合解释趋势而非承诺延迟。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>dense 模型参与主要矩阵乘的参数量</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>本轮处理 token 数，Decode 常为活跃请求数</dd></div><div><dt><span class="latex-inline" data-latex="b_w" data-display="inline">b_w</span></dt><dd>每个权重字节数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>每条请求历史 token 数</dd></div><div><dt><span class="latex-inline" data-latex="b_{kv}" data-display="inline">b_{kv}</span></dt><dd>每历史 token 全模型的 KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="F" data-display="inline">F</span></dt><dd>近似前向 FLOPs</dd></div><div><dt><span class="latex-inline" data-latex="Q" data-display="inline">Q</span></dt><dd>近似读取字节数</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>有效计算速率</dd></div><div><dt><span class="latex-inline" data-latex="W" data-display="inline">W</span></dt><dd>有效显存带宽</dd></div><div><dt><span class="latex-inline" data-latex="t" data-display="inline">t</span></dt><dd>单步时间下界</dd></div></dl><p>每轮工作需要一定计算和数据搬运，两者即使完美重叠，也至少要花较长的那个时间。权重由批内 token 共用，历史 KV 随各请求增长。该近似省略注意力计算、KV 写入和调度，适合解释趋势而非承诺延迟。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>8B 模型用 2 字节权重，占约 16 GB。</li><li>带宽 2.4 TB/s 时，仅把权重完整读一次的理想下界约 6.67 毫秒。</li><li>若一次推进 32 个请求，这次权重读入可服务 32 个输出 token，但每条历史 KV 仍需读取。</li></ol><p class="worked-conclusion">两阶段应分别测吞吐与延迟，首 token 和后续流畅度可能需要不同优化。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 8B 模型、BF16 权重、240 TFLOP/s、2.4 TB/s，以及每历史 token 128 KiB KV。比较两个理想单步下界。Prefill 估算忽略注意力项，Decode 估算忽略 KV 写入与启动。</p></div>

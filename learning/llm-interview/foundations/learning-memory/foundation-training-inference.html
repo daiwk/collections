@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="发一句问题给模型，它就把问题学进参数了吗？ 训练更新参数，常规推理使用已有参数。">
   <title>训练与推理 · 学习和使用怎样区分 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C_{\mathrm{forward}}\approx2ND,\qquad C_{\mathrm{train}}\approx6ND">C_{\mathrm{forward}}\approx2ND,\qquad C_{\mathrm{train}}\approx6ND</div></div>
-          <dl class="symbol-list"><div><dt>N</dt><dd>主要矩阵参数数</dd></div><div><dt>D</dt><dd>处理的 token 数</dd></div><div><dt>C</dt><dd>简化权重矩阵 FLOPs，不含所有额外操作</dd></div></dl><p>训练更新参数，常规推理使用已有参数。2ND 与 6ND 只比较主要矩阵计算，真实训练、长上下文注意力、重算与服务延迟都需追加核算。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>主要矩阵参数数</dd></div><div><dt><span class="latex-inline" data-latex="D" data-display="inline">D</span></dt><dd>处理的 token 数</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>简化权重矩阵 FLOPs，不含所有额外操作</dd></div></dl><p>训练更新参数，常规推理使用已有参数。2ND 与 6ND 只比较主要矩阵计算，真实训练、长上下文注意力、重算与服务延迟都需追加核算。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>参数量设为 1B，处理 1,000 token。</li><li>前向粗估 2×10⁹×1,000=2×10¹² FLOPs。</li><li>训练粗估 6×10⁹×1,000=6×10¹² FLOPs。</li></ol><p class="worked-conclusion">训练更新参数，常规推理使用已有参数。2ND 与 6ND 只比较主要矩阵计算，真实训练、长上下文注意力、重算与服务延迟都需追加核算。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>同样处理 1,000 token，简化 dense 权重矩阵计算中，前向约 2N FLOPs/token，训练前向加反向约 6N。下面固定这些教学系数，比较参数量与 token 数怎样影响两种工作量。</p></div>

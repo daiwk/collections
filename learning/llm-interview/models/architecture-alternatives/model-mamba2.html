@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="从 2024 年 5 月的 SSD 论文理解状态递推与分块计算，亲手观察旧信息如何衰减。">
   <title>Mamba-2 · 把历史变成可更新的状态 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>本页需要用到的关系</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="h_t=a h_{t-1}+b x_t,\qquad y_t=c h_t,\qquad h_t=\sum_{j=1}^{t}a^{t-j}b x_j">h_t=a h_{t-1}+b x_t,\qquad y_t=c h_t,\qquad h_t=\sum_{j=1}^{t}a^{t-j}b x_j</div></div>
-          <dl class="symbol-list"><div><dt>hₜ</dt><dd>第 t 步结束后的状态，初始 h₀=0</dd></div><div><dt>xₜ</dt><dd>当前输入的标量教学表示</dd></div><div><dt>a</dt><dd>固定保留系数，本例为 0 到 1 之间</dd></div><div><dt>b、c</dt><dd>本例固定的写入与读出系数</dd></div><div><dt>t、j</dt><dd>当前时间步与历史输入下标</dd></div></dl><p>左侧按时间递推，右侧直接累计全部输入贡献，两者在本例固定系数条件下等价。真实 Mamba-2 的参数和状态结构更丰富，不能仅凭这个一维式子推断整套模型的能力。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="h_t" data-display="inline">h_t</span></dt><dd>第 t 步结束后的状态，初始 h₀=0</dd></div><div><dt><span class="latex-inline" data-latex="x_t" data-display="inline">x_t</span></dt><dd>当前输入的标量教学表示</dd></div><div><dt><span class="latex-inline" data-latex="a" data-display="inline">a</span></dt><dd>固定保留系数，本例为 0 到 1 之间</dd></div><div><dt><span class="latex-inline" data-latex="b,\,c" data-display="inline">b,\,c</span></dt><dd>本例固定的写入与读出系数</dd></div><div><dt><span class="latex-inline" data-latex="t,\,j" data-display="inline">t,\,j</span></dt><dd>当前时间步与历史输入下标</dd></div></dl><p>左侧按时间递推，右侧直接累计全部输入贡献，两者在本例固定系数条件下等价。真实 Mamba-2 的参数和状态结构更丰富，不能仅凭这个一维式子推断整套模型的能力。</p></section></section>
     <section class="reading-block worked-example"><h2>一次写入，四步以后还剩多少</h2><ol><li>第 1 步输入 1，设 a=0.8、b=c=1，得到 h₁=1。</li><li>之后连续输入 0，状态依次是 0.8、0.64、0.512、0.4096。</li><li>写入后经过 4 次保留，原信息的贡献为 0.8⁴=0.4096。</li></ol><p class="worked-conclusion">固定状态可以随流持续更新。保留得久与记得精确是两个需要分别检验的问题。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用固定保留率和一维状态，比较顺序递推与直接展开的结果。输入在第 1 步和中间位置各出现一次脉冲。</p></div>

@@ -158,7 +158,7 @@
                   "本轮处理 token 数，Decode 常为活跃请求数"
                 ],
                 [
-                  "bw",
+                  "b_w",
                   "每个权重字节数"
                 ],
                 [
@@ -166,7 +166,7 @@
                   "每条请求历史 token 数"
                 ],
                 [
-                  "bkv",
+                  "b_{kv}",
                   "每历史 token 全模型的 KV 字节数"
                 ],
                 [
@@ -382,7 +382,7 @@
               "latex": "b_{\\mathrm{token}}=2LH_{kv}d_h b,\\qquad M_{\\mathrm{KV}}=BTb_{\\mathrm{token}}",
               "symbols": [
                 [
-                  "btoken",
+                  "b_{\\mathrm{token}}",
                   "全模型每历史 token 的 KV 字节数"
                 ],
                 [
@@ -390,11 +390,11 @@
                   "层数"
                 ],
                 [
-                  "Hkv",
+                  "H_{kv}",
                   "每层 KV 头数"
                 ],
                 [
-                  "dh",
+                  "d_h",
                   "每头维数"
                 ],
                 [
@@ -410,7 +410,7 @@
                   "每请求历史长度"
                 ],
                 [
-                  "MKV",
+                  "M_{\\mathrm{KV}}",
                   "这些请求的逻辑 KV 总字节数"
                 ]
               ],
@@ -603,11 +603,11 @@
               "latex": "n_i=\\left\\lceil\\frac{T_i}{K}\\right\\rceil,\\qquad U=\\sum_i(n_iK-T_i)",
               "symbols": [
                 [
-                  "ni",
+                  "n_i",
                   "第 i 条请求需要的物理块数"
                 ],
                 [
-                  "Ti",
+                  "T_i",
                   "该请求已占 token 数"
                 ],
                 [
@@ -793,27 +793,27 @@
               "latex": "h_{\\mathrm{token}}=\\frac{N_{\\mathrm{reused}}}{N_{\\mathrm{prompt}}},\\qquad h_{\\mathrm{request}}=\\frac{N_{\\mathrm{hit\\ requests}}}{N_{\\mathrm{requests}}}",
               "symbols": [
                 [
-                  "htoken",
+                  "h_{\\mathrm{token}}",
                   "输入 token 复用比例"
                 ],
                 [
-                  "Nreused",
+                  "N_{\\mathrm{reused}}",
                   "实际复用的输入 token 数"
                 ],
                 [
-                  "Nprompt",
+                  "N_{\\mathrm{prompt}}",
                   "所有请求的输入 token 总数"
                 ],
                 [
-                  "hrequest",
+                  "h_{\\mathrm{request}}",
                   "请求命中率"
                 ],
                 [
-                  "Nhit requests",
+                  "N_{\\mathrm{hit\\ requests}}",
                   "至少命中部分可复用前缀的请求数"
                 ],
                 [
-                  "Nrequests",
+                  "N_{\\mathrm{requests}}",
                   "请求总数"
                 ]
               ],
@@ -992,7 +992,7 @@
               "latex": "m=\\max_i m_i,\\qquad o=\\frac{\\sum_i e^{m_i-m}u_i}{\\sum_i e^{m_i-m}\\ell_i}",
               "symbols": [
                 [
-                  "mi",
+                  "m_i",
                   "第 i 段局部最大分数"
                 ],
                 [
@@ -1000,11 +1000,11 @@
                   "全局最大分数"
                 ],
                 [
-                  "ui",
+                  "u_i",
                   "该段减去局部最大值后的加权 value 和"
                 ],
                 [
-                  "ℓi",
+                  "\\ell_i",
                   "该段相同刻度下的指数和"
                 ],
                 [
@@ -1190,15 +1190,15 @@
                   "混合结构逻辑 KV 字节数"
                 ],
                 [
-                  "bℓ",
+                  "b_{\\ell}",
                   "单层单 token KV 字节数"
                 ],
                 [
-                  "Lg",
+                  "L_g",
                   "全局注意力层数"
                 ],
                 [
-                  "Lw",
+                  "L_w",
                   "窗口注意力层数"
                 ],
                 [
@@ -1392,15 +1392,15 @@
               "latex": "\\eta_{\\mathrm{slot}}=\\frac{N_{\\mathrm{completed\\ tokens}}}{B_{\\max}K}",
               "symbols": [
                 [
-                  "ηslot",
+                  "\\eta_{\\mathrm{slot}}",
                   "简化等时迭代模型的槽位利用率"
                 ],
                 [
-                  "Ncompleted tokens",
+                  "N_{\\mathrm{completed\\ tokens}}",
                   "观测窗口内完成的输出 token 数"
                 ],
                 [
-                  "Bmax",
+                  "B_{\\max}",
                   "每轮最多请求槽数"
                 ],
                 [
@@ -1593,7 +1593,7 @@
                   "每块固定调度与启动耗时"
                 ],
                 [
-                  "tblock",
+                  "t_{\\mathrm{block}}",
                   "简化单块耗时"
                 ]
               ],
@@ -1784,7 +1784,7 @@
                   "固定传输开销"
                 ],
                 [
-                  "Nmissing",
+                  "N_{\\mathrm{missing}}",
                   "需要回放的缺失 token 数"
                 ],
                 [
@@ -1792,7 +1792,7 @@
                   "有效回放 token/s"
                 ],
                 [
-                  "tswap、trecompute",
+                  "t_{\\mathrm{swap}},\\;t_{\\mathrm{recompute}}",
                   "两种恢复路径的简化成本"
                 ]
               ],
@@ -1977,11 +1977,11 @@
               "latex": "s_i=d_i-t-\\widehat{v}_i",
               "symbols": [
                 [
-                  "si",
+                  "s_i",
                   "第 i 个请求可用于排队的时间余量"
                 ],
                 [
-                  "di",
+                  "d_i",
                   "该请求的绝对截止时刻"
                 ],
                 [
@@ -1989,7 +1989,7 @@
                   "当前时刻，与截止使用同一时钟"
                 ],
                 [
-                  "v̂i",
+                  "\\widehat v_i",
                   "预计剩余服务时长"
                 ]
               ],
@@ -2173,7 +2173,7 @@
               "latex": "t_e\\approx n\\alpha+B c,\\qquad t_g\\approx r+K(B)c",
               "symbols": [
                 [
-                  "te",
+                  "t_e",
                   "普通执行简化耗时"
                 ],
                 [
@@ -2181,7 +2181,7 @@
                   "kernel 数"
                 ],
                 [
-                  "α",
+                  "\\alpha",
                   "每个 kernel 提交的近似开销"
                 ],
                 [
@@ -2193,7 +2193,7 @@
                   "每槽计算耗时近似"
                 ],
                 [
-                  "tg",
+                  "t_g",
                   "图重放简化耗时"
                 ],
                 [
@@ -2421,19 +2421,19 @@
               "latex": "b_{\\mathrm{effective}}=b_w+\\frac{b_s+b_z}{G},\\qquad M\\approx\\frac{N b_{\\mathrm{effective}}}{8}",
               "symbols": [
                 [
-                  "beffective",
+                  "b_{\\mathrm{effective}}",
                   "平均每权重有效位数"
                 ],
                 [
-                  "bw",
+                  "b_w",
                   "权重编号位数"
                 ],
                 [
-                  "bs",
+                  "b_s",
                   "每组 scale 位数"
                 ],
                 [
-                  "bz",
+                  "b_z",
                   "每组 zero point 位数，不使用时为 0"
                 ],
                 [
@@ -2649,7 +2649,7 @@
                   "保留高精度的近期 token 数"
                 ],
                 [
-                  "bq",
+                  "b_q",
                   "低位编号位数"
                 ],
                 [
@@ -2661,7 +2661,7 @@
                   "每组元素数"
                 ],
                 [
-                  "bh",
+                  "b_h",
                   "高精度元素字节数"
                 ]
               ],
@@ -2849,7 +2849,7 @@
               "latex": "\\mathbb{E}[n]=1+\\sum_{i=1}^{k}a^i,\\qquad S\\approx\\frac{\\mathbb{E}[n]}{t_v+kt_d}",
               "symbols": [
                 [
-                  "E[n]",
+                  "\\mathbb{E}[n]",
                   "一轮平均交付 token 数"
                 ],
                 [
@@ -2865,11 +2865,11 @@
                   "相对 target 单步的近似加速比"
                 ],
                 [
-                  "tv",
+                  "t_v",
                   "验证时间，以 target 单步时间归一化"
                 ],
                 [
-                  "td",
+                  "t_d",
                   "每个 draft token 时间，同样归一化"
                 ]
               ],
@@ -3070,7 +3070,7 @@
               "latex": "Q_{\\mathrm{AR}}\\approx2\\frac{P-1}{P}Q,\\qquad t\\approx t_w+n\\left(\\alpha+\\frac{Q_{\\mathrm{AR}}}{B}\\right)",
               "symbols": [
                 [
-                  "QAR",
+                  "Q_{\\mathrm{AR}}",
                   "理想 ring AllReduce 每卡发送字节"
                 ],
                 [
@@ -3086,7 +3086,7 @@
                   "简化单步时间"
                 ],
                 [
-                  "tw",
+                  "t_w",
                   "权重读取与本地计算近似时间"
                 ],
                 [
@@ -3094,7 +3094,7 @@
                   "本步集合通信次数"
                 ],
                 [
-                  "α",
+                  "\\alpha",
                   "每次通信固定延迟近似"
                 ],
                 [
@@ -3284,7 +3284,7 @@
               "latex": "t_{\\mathrm{transfer}}\\approx\\frac{T b_{kv}}{B}+a,\\qquad \\Delta t_{\\mathrm{saved}}>\\Delta t_{\\mathrm{added}}",
               "symbols": [
                 [
-                  "ttransfer",
+                  "t_{\\mathrm{transfer}}",
                   "KV 交接耗时近似"
                 ],
                 [
@@ -3292,7 +3292,7 @@
                   "待交接历史 token 数"
                 ],
                 [
-                  "bkv",
+                  "b_{kv}",
                   "每 token KV 字节数"
                 ],
                 [
@@ -3304,11 +3304,11 @@
                   "建连、调度和重排等固定成本"
                 ],
                 [
-                  "Δtsaved",
+                  "\\Delta t_{\\mathrm{saved}}",
                   "隔离两阶段后节省的关键路径时间"
                 ],
                 [
-                  "Δtadded",
+                  "\\Delta t_{\\mathrm{added}}",
                   "传输与新增协调造成的关键路径时间"
                 ]
               ],
@@ -3487,11 +3487,11 @@
               "latex": "\\widehat t_i=q_i+\\frac{T-H_i}{R_i}",
               "symbols": [
                 [
-                  "t̂i",
+                  "\\widehat t_i",
                   "候选 worker 的预计首 token 相关时间"
                 ],
                 [
-                  "qi",
+                  "q_i",
                   "预计排队毫秒数或秒数"
                 ],
                 [
@@ -3499,11 +3499,11 @@
                   "输入 token 数"
                 ],
                 [
-                  "Hi",
+                  "H_i",
                   "可合法复用的 token 数"
                 ],
                 [
-                  "Ri",
+                  "R_i",
                   "该 worker 有效 Prefill 速率，与时间单位一致"
                 ]
               ],
@@ -3692,27 +3692,27 @@
               "latex": "N_{\\mathrm{live}}\\approx\\lambda\\mathbb E[T],\\qquad M_{\\mathrm{KV}}\\approx N_{\\mathrm{live}}\\mathbb E[L]b_{kv}",
               "symbols": [
                 [
-                  "Nlive",
+                  "N_{\\mathrm{live}}",
                   "稳态平均活跃请求数"
                 ],
                 [
-                  "λ",
+                  "\\lambda",
                   "进入服务的到达率，请求每秒"
                 ],
                 [
-                  "E[T]",
+                  "\\mathbb{E}[T]",
                   "平均生成服务停留秒数"
                 ],
                 [
-                  "E[L]",
+                  "\\mathbb{E}[L]",
                   "活跃流平均驻留 token 数"
                 ],
                 [
-                  "bkv",
+                  "b_{kv}",
                   "每 token 逻辑 KV 字节数"
                 ],
                 [
-                  "MKV",
+                  "M_{\\mathrm{KV}}",
                   "平均逻辑 KV 字节数"
                 ]
               ],
@@ -3895,23 +3895,23 @@
                   "冷启动期间新增积压请求数"
                 ],
                 [
-                  "λ",
+                  "\\lambda",
                   "到达率"
                 ],
                 [
-                  "μ₀",
+                  "\\mu_0",
                   "原热容量处理率"
                 ],
                 [
-                  "tc",
+                  "t_c",
                   "新增副本冷启动秒数"
                 ],
                 [
-                  "μ₁",
+                  "\\mu_1",
                   "扩容后的总处理率，需大于到达率"
                 ],
                 [
-                  "tdrain",
+                  "t_{\\mathrm{drain}}",
                   "清空积压所需时间近似"
                 ]
               ],
@@ -4105,15 +4105,15 @@
               "latex": "\\mathrm{TTFT}=t_1-t_0,\\quad \\mathrm{ITL}_i=t_i-t_{i-1},\\quad \\mathrm{TPOT}=\\frac{t_n-t_1}{n-1}",
               "symbols": [
                 [
-                  "t₀",
+                  "t_0",
                   "请求计时起点"
                 ],
                 [
-                  "t₁",
+                  "t_1",
                   "第一个有效输出 token 到达时刻"
                 ],
                 [
-                  "ti",
+                  "t_i",
                   "第 i 个输出 token 到达时刻"
                 ],
                 [
@@ -4121,15 +4121,15 @@
                   "输出 token 数，TPOT 要求 n 大于 1"
                 ],
                 [
-                  "TTFT",
+                  "\\mathrm{TTFT}",
                   "首次输出等待"
                 ],
                 [
-                  "ITLi",
+                  "\\mathrm{ITL}_i",
                   "相邻 token 到达间隔"
                 ],
                 [
-                  "TPOT",
+                  "\\mathrm{TPOT}",
                   "一条请求的平均后续 token 时间"
                 ]
               ],
@@ -4312,19 +4312,19 @@
                   "达标成功请求每秒"
                 ],
                 [
-                  "oki",
+                  "\\mathrm{ok}_i",
                   "请求是否成功"
                 ],
                 [
-                  "fi",
+                  "f_i",
                   "该请求 TTFT"
                 ],
                 [
-                  "pi",
+                  "p_i",
                   "该请求 TPOT"
                 ],
                 [
-                  "A、B",
+                  "A,\\;B",
                   "两项延迟目标阈值"
                 ],
                 [
@@ -4332,7 +4332,7 @@
                   "观测窗口秒数"
                 ],
                 [
-                  "1[·]",
+                  "\\mathbf{1}[\\cdot]",
                   "条件成立记 1，否则记 0"
                 ]
               ],
@@ -4520,31 +4520,31 @@
               "latex": "T_{\\mathrm{first}}\\approx T_g+T_q+T_p+T_h+T_d+T_s",
               "symbols": [
                 [
-                  "Tfirst",
+                  "T_{\\mathrm{first}}",
                   "串行教学模型的首 token 耗时"
                 ],
                 [
-                  "Tg",
+                  "T_g",
                   "网关处理"
                 ],
                 [
-                  "Tq",
+                  "T_q",
                   "排队等待"
                 ],
                 [
-                  "Tp",
+                  "T_p",
                   "Prefill 执行"
                 ],
                 [
-                  "Th",
+                  "T_h",
                   "状态交接"
                 ],
                 [
-                  "Td",
+                  "T_d",
                   "首输出相关生成"
                 ],
                 [
-                  "Ts",
+                  "T_s",
                   "流式发送与缓冲"
                 ]
               ],
@@ -4735,7 +4735,7 @@
                   "灰度请求数"
                 ],
                 [
-                  "Pr(·)",
+                  "\\Pr(\\cdot)",
                   "观察到事件的概率"
                 ]
               ],
@@ -4925,7 +4925,7 @@
               "latex": "t_{\\mathrm{remote}}\\approx q+\\frac{Lb_{kv}}{B},\\qquad t_{\\mathrm{replay}}\\approx\\frac{L}{R}",
               "symbols": [
                 [
-                  "tremote",
+                  "t_{\\mathrm{remote}}",
                   "远端复用近似耗时"
                 ],
                 [
@@ -4937,7 +4937,7 @@
                   "可复用 token 数"
                 ],
                 [
-                  "bkv",
+                  "b_{kv}",
                   "每 token KV 字节数"
                 ],
                 [
@@ -4945,7 +4945,7 @@
                   "有效传输带宽"
                 ],
                 [
-                  "treplay",
+                  "t_{\\mathrm{replay}}",
                   "本地重算近似耗时"
                 ],
                 [
@@ -5136,7 +5136,7 @@
               "latex": "t_h\\approx\\frac{Q}{B},\\qquad \\mathbb E[t]\\approx h t_h+(1-h)t_r",
               "symbols": [
                 [
-                  "th",
+                  "t_h",
                   "慢层命中后的纯恢复时间"
                 ],
                 [
@@ -5152,11 +5152,11 @@
                   "慢层命中概率"
                 ],
                 [
-                  "tr",
+                  "t_r",
                   "未命中后重算时间"
                 ],
                 [
-                  "E[t]",
+                  "\\mathbb{E}[t]",
                   "教学策略的平均恢复成本"
                 ]
               ],

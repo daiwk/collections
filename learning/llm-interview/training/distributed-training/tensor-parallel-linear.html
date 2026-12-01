@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="张量并行把同一层切到多卡，列切与行切相配可减少中间结果拼接。">
   <title>Tensor Parallel：列切与行切 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="W_1=[W_{10}\mid W_{11}],\quad W_2=\begin{bmatrix}W_{20}\\W_{21}\end{bmatrix},\quad Y=\sum_{i=0}^{1}\phi(XW_{1i})W_{2i}">W_1=[W_{10}\mid W_{11}],\quad W_2=\begin{bmatrix}W_{20}\\W_{21}\end{bmatrix},\quad Y=\sum_{i=0}^{1}\phi(XW_{1i})W_{2i}</div></div>
-          <dl class="symbol-list"><div><dt>X</dt><dd>输入 token 的特征矩阵</dd></div><div><dt>W₁、W₂</dt><dd>两层 MLP 的完整权重</dd></div><div><dt>W₁ᵢ</dt><dd>按第一层输出列切给第 i 张卡的权重</dd></div><div><dt>W₂ᵢ</dt><dd>按第二层输入行切给第 i 张卡的权重</dd></div><div><dt>φ</dt><dd>逐元素激活函数</dd></div><div><dt>Y</dt><dd>合并后的完整输出</dd></div></dl><p>第一层把输出通道分开，激活函数在各片上独立执行。第二层按相同通道边界切行，各卡算完整输出的一部分贡献，最后求和。该等式要求切片边界一致，若激活跨通道耦合就需要额外通信处理。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="X" data-display="inline">X</span></dt><dd>输入 token 的特征矩阵</dd></div><div><dt><span class="latex-inline" data-latex="W_1,\;W_2" data-display="inline">W_1,\;W_2</span></dt><dd>两层 MLP 的完整权重</dd></div><div><dt><span class="latex-inline" data-latex="W_{1i}" data-display="inline">W_{1i}</span></dt><dd>按第一层输出列切给第 i 张卡的权重</dd></div><div><dt><span class="latex-inline" data-latex="W_{2i}" data-display="inline">W_{2i}</span></dt><dd>按第二层输入行切给第 i 张卡的权重</dd></div><div><dt><span class="latex-inline" data-latex="\phi" data-display="inline">\phi</span></dt><dd>逐元素激活函数</dd></div><div><dt><span class="latex-inline" data-latex="Y" data-display="inline">Y</span></dt><dd>合并后的完整输出</dd></div></dl><p>第一层把输出通道分开，激活函数在各片上独立执行。第二层按相同通道边界切行，各卡算完整输出的一部分贡献，最后求和。该等式要求切片边界一致，若激活跨通道耦合就需要额外通信处理。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>假设第二层某个输出需要四个中间通道的贡献 1、2、3、4。</li><li>卡 0 负责前两项，局部和为 3。卡 1 负责后两项，局部和为 7。</li><li>两卡归约后得到 3+7=10，与完整求和相同。</li></ol><p class="worked-conclusion">计算分工可保持数学等价，但收益要扣除层间通信、同步和小矩阵效率损失。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用固定 3×4 与 4×2 权重构成 ReLU MLP。调整输入或 TP 数量，观察每个 rank 只算局部通道。</p></div>

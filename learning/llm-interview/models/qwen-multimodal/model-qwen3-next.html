@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2025-09资料案例。能让多数层写笔记，少数层保留详细历史吗？ 混合结构的资源量是固定状态与增长型 KV 的总和。">
   <title>Qwen3-Next · 固定状态与精确回看的混合 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B=L_{\mathrm{state}}s_{\mathrm{state}}+L_{\mathrm{attn}}Tb_{\mathrm{KV}}">B=L_{\mathrm{state}}s_{\mathrm{state}}+L_{\mathrm{attn}}Tb_{\mathrm{KV}}</div></div>
-          <dl class="symbol-list"><div><dt>L_state、L_attn</dt><dd>状态层与注意力层数量</dd></div><div><dt>s_state</dt><dd>每状态层固定缓存字节数</dd></div><div><dt>T</dt><dd>历史 token 数</dd></div><div><dt>b_KV</dt><dd>每注意力层每 token 缓存字节数</dd></div></dl><p>混合结构的资源量是固定状态与增长型 KV 的总和。这里固定状态和每 token 字节为教学值，真实 Qwen3-Next 还含其他结构，性能与质量需要具体配置实测。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="L_{\mathrm{state}},\,L_{\mathrm{attn}}" data-display="inline">L_{\mathrm{state}},\,L_{\mathrm{attn}}</span></dt><dd>状态层与注意力层数量</dd></div><div><dt><span class="latex-inline" data-latex="s_{\mathrm{state}}" data-display="inline">s_{\mathrm{state}}</span></dt><dd>每状态层固定缓存字节数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>历史 token 数</dd></div><div><dt><span class="latex-inline" data-latex="b_{\mathrm{KV}}" data-display="inline">b_{\mathrm{KV}}</span></dt><dd>每注意力层每 token 缓存字节数</dd></div></dl><p>混合结构的资源量是固定状态与增长型 KV 的总和。这里固定状态和每 token 字节为教学值，真实 Qwen3-Next 还含其他结构，性能与质量需要具体配置实测。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>32 层按 3 比 1 混合，得到 24 个状态层、8 个注意力层。</li><li>固定状态为 24 MiB。</li><li>每注意力层 4,096×4 KiB=16 MiB。</li><li>总逻辑内存为 24+8×16=152 MiB。</li></ol><p class="worked-conclusion">混合结构的资源量是固定状态与增长型 KV 的总和。这里固定状态和每 token 字节为教学值，真实 Qwen3-Next 还含其他结构，性能与质量需要具体配置实测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学网络有 32 层，每个状态层固定用 1 MiB。注意力层每历史 token 用 4 KiB。3 比 1 混合时有 24 个状态层和 8 个注意力层，4,096 token 下约为 24+128=152 MiB。下面看长历史如何继续放大注意力部分。</p></div>

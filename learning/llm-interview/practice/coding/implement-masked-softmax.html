@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="从“把分数变成概率”讲起，手写不易溢出的归一化，并处理被屏蔽的位置。">
   <title>手写稳定 Masked Softmax · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>稳定概率计算</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="m=\max_{j\in V}x_j,\qquad p_i=\begin{cases}\frac{e^{x_i-m}}{\sum_{j\in V}e^{x_j-m}},&amp;i\in V\\0,&amp;i\notin V\end{cases}">m=\max_{j\in V}x_j,\qquad p_i=\begin{cases}\frac{e^{x_i-m}}{\sum_{j\in V}e^{x_j-m}},&amp;i\in V\\0,&amp;i\notin V\end{cases}</div></div>
-          <dl class="symbol-list"><div><dt>V</dt><dd>保留位置的集合</dd></div><div><dt>x_i</dt><dd>第 i 个位置的输入分数</dd></div><div><dt>m</dt><dd>有效位置中的最大分数</dd></div><div><dt>p_i</dt><dd>归一化概率</dd></div></dl><p>只在有效候选中计算最大值和分母。指数共同除去 exp(m)，所以概率不变。若有效集合为空，本题单独返回全 0。本公式假设未屏蔽的输入是有限数值。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="V" data-display="inline">V</span></dt><dd>保留位置的集合</dd></div><div><dt><span class="latex-inline" data-latex="x_i" data-display="inline">x_i</span></dt><dd>第 i 个位置的输入分数</dd></div><div><dt><span class="latex-inline" data-latex="m" data-display="inline">m</span></dt><dd>有效位置中的最大分数</dd></div><div><dt><span class="latex-inline" data-latex="p_i" data-display="inline">p_i</span></dt><dd>归一化概率</dd></div></dl><p>只在有效候选中计算最大值和分母。指数共同除去 exp(m)，所以概率不变。若有效集合为空，本题单独返回全 0。本公式假设未屏蔽的输入是有限数值。</p></section></section>
     <section class="reading-block worked-example"><h2>把巨大分数变成安全权重</h2><ol><li>有效分数为 1001、1000、998，先减去 1001。</li><li>指数得到约 1、0.368、0.050，总和约 1.418。</li><li>分别除以总和，得到约 0.705、0.260、0.035。</li></ol><p class="worked-conclusion">数值稳定依赖等价变换与边界约定，浮点计算比较需要使用合理容差。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四个分数固定为 1、0、−2、3，再共同加一个常数。拖动整体平移量，观察直接指数在极大或极小值下失效，而稳定实现保持相对概率。</p></div>

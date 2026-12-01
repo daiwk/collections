@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="矩阵分块通过重复使用片上数据减少显存搬运，块大小同时影响并行资源。">
   <title>GEMM Tiling 与数据复用 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F=2MNK,\qquad S_{\mathrm{tile}}=b k(m+n),\qquad S_{\mathrm{double}}=2bk(m+n)">F=2MNK,\qquad S_{\mathrm{tile}}=b k(m+n),\qquad S_{\mathrm{double}}=2bk(m+n)</div></div>
-          <dl class="symbol-list"><div><dt>F</dt><dd>矩阵乘法浮点运算次数，乘加算两次</dd></div><div><dt>M、N、K</dt><dd>完整矩阵乘法的行、列和归约维度</dd></div><div><dt>m、n、k</dt><dd>一次分块的输出行、输出列和 K 分段长度</dd></div><div><dt>b</dt><dd>每个加载元素的字节数</dd></div><div><dt>Stile</dt><dd>一份 A/B tile 所需片上字节数</dd></div><div><dt>Sdouble</dt><dd>双缓冲占用的字节数</dd></div></dl><p>完整工作量由三个矩阵维度相乘得到。片上存储则只需装下当前 A 和 B 的小块，双缓冲再乘二。这一简化预算未含寄存器累加器、padding 和其他状态，真实 tile 还要匹配 Tensor Core 的指令布局。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="F" data-display="inline">F</span></dt><dd>矩阵乘法浮点运算次数，乘加算两次</dd></div><div><dt><span class="latex-inline" data-latex="M,\;N,\;K" data-display="inline">M,\;N,\;K</span></dt><dd>完整矩阵乘法的行、列和归约维度</dd></div><div><dt><span class="latex-inline" data-latex="m,\;n,\;k" data-display="inline">m,\;n,\;k</span></dt><dd>一次分块的输出行、输出列和 K 分段长度</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每个加载元素的字节数</dd></div><div><dt><span class="latex-inline" data-latex="S_{\mathrm{tile}}" data-display="inline">S_{\mathrm{tile}}</span></dt><dd>一份 A/B tile 所需片上字节数</dd></div><div><dt><span class="latex-inline" data-latex="S_{\mathrm{double}}" data-display="inline">S_{\mathrm{double}}</span></dt><dd>双缓冲占用的字节数</dd></div></dl><p>完整工作量由三个矩阵维度相乘得到。片上存储则只需装下当前 A 和 B 的小块，双缓冲再乘二。这一简化预算未含寄存器累加器、padding 和其他状态，真实 tile 还要匹配 Tensor Core 的指令布局。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>取 m=n=64、k=32、每元素 2 字节。A 和 B 共需 2×32×(64+64)=8192 字节。</li><li>两份缓冲需要 16 KiB，共完成 262144 次浮点运算。</li><li>如果 k 翻倍，单份加载量和本段运算都翻倍，双缓冲也变成 32 KiB。</li></ol><p class="worked-conclusion">更大的块减少部分重复取数，却增加驻留资源。选型要比较真实内核时间和显存流量。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 4096×4096×4096 的 BF16 GEMM。各 block 独立从下一层存储读取 A/B，最终只写一次 BF16 C，忽略跨 block 缓存与 padding。</p></div>

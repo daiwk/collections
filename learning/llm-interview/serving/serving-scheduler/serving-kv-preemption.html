@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="KV 抢占用暂停和恢复换取容量，重算与换入都影响流式尾延迟。">
   <title>KV 压力、抢占与恢复 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="t_{\mathrm{swap}}\approx\frac{2Q}{B}+a,\qquad t_{\mathrm{recompute}}\approx\frac{N_{\mathrm{missing}}}{R}">t_{\mathrm{swap}}\approx\frac{2Q}{B}+a,\qquad t_{\mathrm{recompute}}\approx\frac{N_{\mathrm{missing}}}{R}</div></div>
-          <dl class="symbol-list"><div><dt>Q</dt><dd>需搬出的 KV 字节数</dd></div><div><dt>B</dt><dd>换出换入有效带宽</dd></div><div><dt>a</dt><dd>固定传输开销</dd></div><div><dt>Nmissing</dt><dd>需要回放的缺失 token 数</dd></div><div><dt>R</dt><dd>有效回放 token/s</dd></div><div><dt>tswap、trecompute</dt><dd>两种恢复路径的简化成本</dd></div></dl><p>换出和换入各传一次相同状态，因此简化成本含两倍字节。重算按缺失 token 与回放速率估计。实际路径可能与其他工作重叠，主机内存、带宽争用和已命中前缀也会改变比较结果。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="Q" data-display="inline">Q</span></dt><dd>需搬出的 KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>换出换入有效带宽</dd></div><div><dt><span class="latex-inline" data-latex="a" data-display="inline">a</span></dt><dd>固定传输开销</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{missing}}" data-display="inline">N_{\mathrm{missing}}</span></dt><dd>需要回放的缺失 token 数</dd></div><div><dt><span class="latex-inline" data-latex="R" data-display="inline">R</span></dt><dd>有效回放 token/s</dd></div><div><dt><span class="latex-inline" data-latex="t_{\mathrm{swap}},\;t_{\mathrm{recompute}}" data-display="inline">t_{\mathrm{swap}},\;t_{\mathrm{recompute}}</span></dt><dd>两种恢复路径的简化成本</dd></div></dl><p>换出和换入各传一次相同状态，因此简化成本含两倍字节。重算按缺失 token 与回放速率估计。实际路径可能与其他工作重叠，主机内存、带宽争用和已命中前缀也会改变比较结果。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>缺失 4096 token，回放速率 100000 token/s，重算约 40.96 毫秒。</li><li>KV 为 512 MiB，双向总量 1 GiB。</li><li>有效链路 32 GB/s 时，仅搬运约 33.6 毫秒，再加固定成本与等待。</li></ol><p class="worked-conclusion">容量恢复策略应比较真实关键路径，并减少反复抢占造成的抖动。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定每 token 128 KiB KV，双向 swap 串行叠加 2 ms 固定开销。用有效带宽和实测等效回放速率估算，时间均包含恢复所需的工作。</p></div>

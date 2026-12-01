@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="按 Agent Skills 格式讲解元数据、指令、脚本与渐进加载。">
   <title>Agent Skills · 先看目录，再读操作手册 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{lazy}}=N m+k d,\qquad B_{\mathrm{all}}=N d">B_{\mathrm{lazy}}=N m+k d,\qquad B_{\mathrm{all}}=N d</div></div>
-          <dl class="symbol-list"><div><dt>N</dt><dd>可选技能数量</dd></div><div><dt>m</dt><dd>每个技能的目录元数据 token</dd></div><div><dt>k</dt><dd>本轮选中技能数</dd></div><div><dt>d</dt><dd>每个技能正文 token</dd></div><div><dt>B</dt><dd>加载的 token 总量</dd></div></dl><p>按需加载先付出所有目录的少量开销，再加载选中正文。全部加载则付出所有正文的开销。式子省略共享参考资料和工具结果，适合观察技能增多后的上下文变化。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>可选技能数量</dd></div><div><dt><span class="latex-inline" data-latex="m" data-display="inline">m</span></dt><dd>每个技能的目录元数据 token</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>本轮选中技能数</dd></div><div><dt><span class="latex-inline" data-latex="d" data-display="inline">d</span></dt><dd>每个技能正文 token</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{lazy}},\,B_{\mathrm{all}}" data-display="inline">B_{\mathrm{lazy}},\,B_{\mathrm{all}}</span></dt><dd>加载的 token 总量</dd></div></dl><p>按需加载先付出所有目录的少量开销，再加载选中正文。全部加载则付出所有正文的开销。式子省略共享参考资料和工具结果，适合观察技能增多后的上下文变化。</p></section></section>
     <section class="reading-block worked-example"><h2>三十本操作手册</h2><ol><li>30 个技能正文各 2,000 token，全读为 60,000。</li><li>目录每项 60 token，共 1,800。</li><li>本轮加载两个正文，再加 4,000，总计 5,800。</li></ol><p class="worked-conclusion">渐进加载能节约上下文，发现准确率与正文质量仍需按任务评测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>目录固定每项 60 token，正文各 2,000 token。改变技能总数与本轮加载数。</p></div>

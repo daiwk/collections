@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="缓存路由同时考虑历史复用和排队负载，避免高命中热点拖慢完成时间。">
   <title>KV-aware 路由与热点控制 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\widehat t_i=q_i+\frac{T-H_i}{R_i}">\widehat t_i=q_i+\frac{T-H_i}{R_i}</div></div>
-          <dl class="symbol-list"><div><dt>t̂i</dt><dd>候选 worker 的预计首 token 相关时间</dd></div><div><dt>qi</dt><dd>预计排队毫秒数或秒数</dd></div><div><dt>T</dt><dd>输入 token 数</dd></div><div><dt>Hi</dt><dd>可合法复用的 token 数</dd></div><div><dt>Ri</dt><dd>该 worker 有效 Prefill 速率，与时间单位一致</dd></div></dl><p>先扣掉可复用 token，再按该 worker 可用速率估剩余计算，并加排队。时间单位必须一致，真实首 token 还含网关与输出处理。该简单评分需结合 Decode 压力、KV 容量与缓存索引误差校正。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\widehat t_i" data-display="inline">\widehat t_i</span></dt><dd>候选 worker 的预计首 token 相关时间</dd></div><div><dt><span class="latex-inline" data-latex="q_i" data-display="inline">q_i</span></dt><dd>预计排队毫秒数或秒数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>输入 token 数</dd></div><div><dt><span class="latex-inline" data-latex="H_i" data-display="inline">H_i</span></dt><dd>可合法复用的 token 数</dd></div><div><dt><span class="latex-inline" data-latex="R_i" data-display="inline">R_i</span></dt><dd>该 worker 有效 Prefill 速率，与时间单位一致</dd></div></dl><p>先扣掉可复用 token，再按该 worker 可用速率估剩余计算，并加排队。时间单位必须一致，真实首 token 还含网关与输出处理。该简单评分需结合 Decode 压力、KV 容量与缓存索引误差校正。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>输入 8000 token，A 全命中，预计仍需排队 300 毫秒。</li><li>B 排队 20 毫秒，速率 100000 token/s，重读需 80 毫秒。</li><li>B 估计 100 毫秒，比 A 快约 200 毫秒。</li></ol><p class="worked-conclusion">命中率是手段，达标完成时间才是路由需要服务的目标。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 prompt 4096 token、有效 Prefill 32k token/s。B 无命中并固定排队 12 ms，C 可复用 1024 token 并固定排队 36 ms。拖动缓存最多的 A，观察分数反转。</p></div>

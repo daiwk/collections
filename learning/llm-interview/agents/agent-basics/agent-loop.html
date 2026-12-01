@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用查库存、执行动作和检查结果理解 Agent 的最小闭环。">
   <title>Agent 循环 · 从回答到完成任务 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{all}}=p^n">P_{\mathrm{all}}=p^n</div></div>
-          <dl class="symbol-list"><div><dt>p</dt><dd>每个必需步骤正确的概率，简化假设各步独立</dd></div><div><dt>n</dt><dd>必须全部正确的步骤数</dd></div><div><dt>P_all</dt><dd>整条任务成功的概率</dd></div></dl><p>若所有步骤都必须成功，独立步骤的概率相乘。单步 95% 看起来很高，但十步连起来只有约 60%。真实错误常有关联，本式用于直观理解长流程为何需要验证与恢复。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="p" data-display="inline">p</span></dt><dd>每个必需步骤正确的概率，简化假设各步独立</dd></div><div><dt><span class="latex-inline" data-latex="n" data-display="inline">n</span></dt><dd>必须全部正确的步骤数</dd></div><div><dt><span class="latex-inline" data-latex="P_{\mathrm{all}}" data-display="inline">P_{\mathrm{all}}</span></dt><dd>整条任务成功的概率</dd></div></dl><p>若所有步骤都必须成功，独立步骤的概率相乘。单步 95% 看起来很高，但十步连起来只有约 60%。真实错误常有关联，本式用于直观理解长流程为何需要验证与恢复。</p></section></section>
     <section class="reading-block worked-example"><h2>十步任务会损失多少成功率？</h2><ol><li>设每一步成功率为 95%，需要连续完成 10 步。</li><li>计算 0.95 的 10 次方，得到约 59.9%。</li><li>若把每步提高到 99%，整条流程约为 90.4%。</li></ol><p class="worked-conclusion">流程越长，越需要减少无意义步骤并检查中间结果。独立假设只是教学近似。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>调整每步正确率与流程长度，观察整条任务全部成功的概率。这里只模拟独立、同分布的必要步骤。</p></div>

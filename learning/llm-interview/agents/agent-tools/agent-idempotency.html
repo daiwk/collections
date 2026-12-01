@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用请求键与实际执行次数，理解写操作如何安全恢复。">
   <title>幂等执行 · 重试一次却不重复下单 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="E[D]=N r(1-d)">E[D]=N r(1-d)</div></div>
-          <dl class="symbol-list"><div><dt>N</dt><dd>原始逻辑操作数</dd></div><div><dt>r</dt><dd>每次操作发生额外重复请求的平均数量</dd></div><div><dt>d</dt><dd>重复请求被可靠去重的比例</dd></div><div><dt>E[D]</dt><dd>期望重复副作用数量</dd></div></dl><p>额外重复请求量为操作数乘平均重复数，其中没有被去重的部分仍可能产生副作用。本实验假设每个漏掉的重复请求都会重复执行，真实系统还要考虑并发、崩溃和记录保留窗口。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>原始逻辑操作数</dd></div><div><dt><span class="latex-inline" data-latex="r" data-display="inline">r</span></dt><dd>每次操作发生额外重复请求的平均数量</dd></div><div><dt><span class="latex-inline" data-latex="d" data-display="inline">d</span></dt><dd>重复请求被可靠去重的比例</dd></div><div><dt><span class="latex-inline" data-latex="E[D]" data-display="inline">E[D]</span></dt><dd>期望重复副作用数量</dd></div></dl><p>额外重复请求量为操作数乘平均重复数，其中没有被去重的部分仍可能产生副作用。本实验假设每个漏掉的重复请求都会重复执行，真实系统还要考虑并发、崩溃和记录保留窗口。</p></section></section>
     <section class="reading-block worked-example"><h2>一千次创建订单</h2><ol><li>1,000 次操作平均每次多出 0.1 次重复请求，即 100 次重复。</li><li>可靠去重覆盖 99%，则期望漏掉 1 次。</li><li>若完全没有去重，期望重复副作用为 100 次。</li></ol><p class="worked-conclusion">接近 100% 的去重仍需要监控极少数重复结果，并定义补偿办法。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 1,000 次逻辑写操作。调整重复请求频率与可靠去重覆盖，估计重复副作用。</p></div>

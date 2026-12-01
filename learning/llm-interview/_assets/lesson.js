@@ -4,7 +4,7 @@
   for (const node of document.querySelectorAll("[data-latex]")) {
     try {
       window.katex.render(node.dataset.latex, node, {
-        displayMode: true,
+        displayMode: node.dataset.display !== "inline",
         output: "htmlAndMathml",
         throwOnError: true,
         trust: false,

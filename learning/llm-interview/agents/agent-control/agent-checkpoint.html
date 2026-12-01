@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用检查点间隔估计中断后的返工，理解持久任务状态。">
   <title>长任务恢复 · 记下可重做和不可重做的边界 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="R(I)\approx\frac{C}{I}+\frac{I}{2M}">R(I)\approx\frac{C}{I}+\frac{I}{2M}</div></div>
-          <dl class="symbol-list"><div><dt>I</dt><dd>有效工作间隔</dd></div><div><dt>C</dt><dd>每次保存检查点耗时</dd></div><div><dt>M</dt><dd>平均故障间隔</dd></div><div><dt>R</dt><dd>保存与重做的近似额外时间比例</dd></div></dl><p>保存越频繁，保存开销越大。保存越稀疏，故障后平均丢失工作越多。式子假设故障稀少且在间隔中近似均匀，忽略恢复时间，用来观察两类开销的平衡。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="I" data-display="inline">I</span></dt><dd>有效工作间隔</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>每次保存检查点耗时</dd></div><div><dt><span class="latex-inline" data-latex="M" data-display="inline">M</span></dt><dd>平均故障间隔</dd></div><div><dt><span class="latex-inline" data-latex="R(I)" data-display="inline">R(I)</span></dt><dd>保存与重做的近似额外时间比例</dd></div></dl><p>保存越频繁，保存开销越大。保存越稀疏，故障后平均丢失工作越多。式子假设故障稀少且在间隔中近似均匀，忽略恢复时间，用来观察两类开销的平衡。</p></section></section>
     <section class="reading-block worked-example"><h2>每十分钟保存一次</h2><ol><li>保存耗时 0.5 分钟，间隔 10 分钟，保存开销约 5%。</li><li>故障平均间隔 120 分钟，平均丢失 5 分钟，重做开销约 4.17%。</li><li>合计额外时间比例约 9.17%。</li></ol><p class="worked-conclusion">检查点间隔在开销与返工之间取舍，关键外部动作还需要即时持久化身份与结果。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>平均故障间隔固定 120 分钟。改变保存间隔与保存耗时，比较近似开销。</p></div>

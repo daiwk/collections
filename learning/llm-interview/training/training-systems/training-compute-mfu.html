@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。">
   <title>训练 FLOPs、MFU 与工期 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C\approx6ND,\qquad \mathrm{MFU}=\frac{6N R}{P F_{\max}},\qquad T\approx\frac{C}{P F_{\max}\mathrm{MFU}}">C\approx6ND,\qquad \mathrm{MFU}=\frac{6N R}{P F_{\max}},\qquad T\approx\frac{C}{P F_{\max}\mathrm{MFU}}</div></div>
-          <dl class="symbol-list"><div><dt>C</dt><dd>主要训练浮点运算总次数</dd></div><div><dt>N</dt><dd>dense 模型参数量</dd></div><div><dt>D</dt><dd>训练 token 数</dd></div><div><dt>R</dt><dd>全局有效训练 token/s</dd></div><div><dt>P</dt><dd>GPU 数</dd></div><div><dt>Fmax</dt><dd>每卡对应精度峰值 FLOP/s</dd></div><div><dt>T</dt><dd>活跃训练时间，单位秒</dd></div></dl><p>总运算量除卡数、单卡峰值与有效利用比例，得到活跃训练时间。MFU 可从实测 token/s 反推。这里把主要权重矩阵工作近似为 6N，每次换架构、上下文或统计窗口都应核对这个假设是否仍够准确。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>主要训练浮点运算总次数</dd></div><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>dense 模型参数量</dd></div><div><dt><span class="latex-inline" data-latex="D" data-display="inline">D</span></dt><dd>训练 token 数</dd></div><div><dt><span class="latex-inline" data-latex="R" data-display="inline">R</span></dt><dd>全局有效训练 token/s</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>GPU 数</dd></div><div><dt><span class="latex-inline" data-latex="F_{\max}" data-display="inline">F_{\max}</span></dt><dd>每卡对应精度峰值 FLOP/s</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>活跃训练时间，单位秒</dd></div></dl><p>总运算量除卡数、单卡峰值与有效利用比例，得到活跃训练时间。MFU 可从实测 token/s 反推。这里把主要权重矩阵工作近似为 6N，每次换架构、上下文或统计窗口都应核对这个假设是否仍够准确。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>总工作量约为 4.2×10²¹ FLOPs。</li><li>100 卡×300×10¹² FLOP/s×40%=1.2×10¹⁶ 有效 FLOP/s。</li><li>相除为 350000 秒，约 4.05 天，尚未加入停机与其他损耗。</li></ol><p class="worked-conclusion">估算用来检查数量级和取舍，最终预算应由实际并行配置的短跑吞吐校正。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>选择 dense 模型并输入实测全局吞吐。固定 2T 有效训练 token，使用可设的 dense 峰值算力估算不含停机的工期。</p></div>

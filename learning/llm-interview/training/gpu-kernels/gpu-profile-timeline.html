@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="性能时间线用事件先后和重叠找出关键路径，避免把并行耗时重复相加。">
   <title>GPU Profiling 与关键路径 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T= T_{\mathrm{idle}}+\max(T_{\mathrm{compute}},t_{\mathrm{start}}+T_{\mathrm{comm}})">T= T_{\mathrm{idle}}+\max(T_{\mathrm{compute}},t_{\mathrm{start}}+T_{\mathrm{comm}})</div></div>
-          <dl class="symbol-list"><div><dt>T</dt><dd>示例单步墙钟时间</dd></div><div><dt>Tidle</dt><dd>执行前等待输入等空闲时间</dd></div><div><dt>Tcompute</dt><dd>计算区间持续时间</dd></div><div><dt>tstart</dt><dd>以计算开始为零点的通信启动时刻</dd></div><div><dt>Tcomm</dt><dd>通信持续时间</dd></div></dl><p>这个示例只有一段计算和一段可重叠通信。最后完成的那一段决定执行结束时间，再加上前置空闲。真实训练包含很多 stream 和依赖，应以事件区间与关键路径分析，不能机械套进一个串行总和。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>示例单步墙钟时间</dd></div><div><dt><span class="latex-inline" data-latex="T_{\mathrm{idle}}" data-display="inline">T_{\mathrm{idle}}</span></dt><dd>执行前等待输入等空闲时间</dd></div><div><dt><span class="latex-inline" data-latex="T_{\mathrm{compute}}" data-display="inline">T_{\mathrm{compute}}</span></dt><dd>计算区间持续时间</dd></div><div><dt><span class="latex-inline" data-latex="t_{\mathrm{start}}" data-display="inline">t_{\mathrm{start}}</span></dt><dd>以计算开始为零点的通信启动时刻</dd></div><div><dt><span class="latex-inline" data-latex="T_{\mathrm{comm}}" data-display="inline">T_{\mathrm{comm}}</span></dt><dd>通信持续时间</dd></div></dl><p>这个示例只有一段计算和一段可重叠通信。最后完成的那一段决定执行结束时间，再加上前置空闲。真实训练包含很多 stream 和依赖，应以事件区间与关键路径分析，不能机械套进一个串行总和。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>计算用时 100 毫秒，通信第 40 毫秒开始。</li><li>通信持续 80 毫秒，到第 120 毫秒结束。</li><li>取 max(100,40+80)=120 毫秒，暴露通信尾部为 20 毫秒。</li></ol><p class="worked-conclusion">重叠已经隐藏了 60 毫秒通信。下一个实验应确认缩短的部分是否落在关键路径上。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>模拟两个流。0 时刻起先等待 CPU/数据，再开始计算。通信从计算区间内指定位置开始，简化为完全并行的两个流。</p></div>

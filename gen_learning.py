@@ -5,6 +5,7 @@ Edit the lesson JSON under learning/llm-interview/_source, then rerun
 python3 gen_learning.py. The generated HTML uses local assets in _assets.
 Schematic geometry lives in _source/diagrams.json. route_schematics.py
 compiles orthogonal connections that avoid node interiors.
+The first entry of each math.symbols pair is inline LaTeX, followed by its meaning.
 """
 
 import html
@@ -376,7 +377,7 @@ def render_state_matrix(lesson):
 def render_math(blocks):
     rendered = []
     for block in blocks:
-        symbols = "".join(f'<div><dt>{e(symbol)}</dt><dd>{e(meaning)}</dd></div>' for symbol, meaning in block["symbols"])
+        symbols = "".join(f'<div><dt><span class="latex-inline" data-latex="{e(symbol)}" data-display="inline">{e(symbol)}</span></dt><dd>{e(meaning)}</dd></div>' for symbol, meaning in block["symbols"])
         label = "" if block["label"] in {"把直觉写成公式", "把关系写成公式"} else f'<h3>{e(block["label"])}</h3>'
         rendered.append(f'''<section class="math-card">{label}
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="{e(block["latex"])}">{e(block["latex"])}</div></div>

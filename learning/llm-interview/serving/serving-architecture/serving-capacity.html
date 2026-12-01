@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="容量规划把请求量转换为 token 工作量和活跃 KV，再按最紧约束与故障余量配卡。">
   <title>容量规划 · RPS、token/s 与 KV 并发 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="N_{\mathrm{live}}\approx\lambda\mathbb E[T],\qquad M_{\mathrm{KV}}\approx N_{\mathrm{live}}\mathbb E[L]b_{kv}">N_{\mathrm{live}}\approx\lambda\mathbb E[T],\qquad M_{\mathrm{KV}}\approx N_{\mathrm{live}}\mathbb E[L]b_{kv}</div></div>
-          <dl class="symbol-list"><div><dt>Nlive</dt><dd>稳态平均活跃请求数</dd></div><div><dt>λ</dt><dd>进入服务的到达率，请求每秒</dd></div><div><dt>E[T]</dt><dd>平均生成服务停留秒数</dd></div><div><dt>E[L]</dt><dd>活跃流平均驻留 token 数</dd></div><div><dt>bkv</dt><dd>每 token 逻辑 KV 字节数</dd></div><div><dt>MKV</dt><dd>平均逻辑 KV 字节数</dd></div></dl><p>Little 定律将平均到达和停留时间连接到在系统中的平均数量。再乘活跃流平均历史与每 token 字节，得到缓存数量级。需要稳定时间窗和一致服务边界，长度与停留相关时应直接用 trace 求总量与分位数。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N_{\mathrm{live}}" data-display="inline">N_{\mathrm{live}}</span></dt><dd>稳态平均活跃请求数</dd></div><div><dt><span class="latex-inline" data-latex="\lambda" data-display="inline">\lambda</span></dt><dd>进入服务的到达率，请求每秒</dd></div><div><dt><span class="latex-inline" data-latex="\mathbb{E}[T]" data-display="inline">\mathbb{E}[T]</span></dt><dd>平均生成服务停留秒数</dd></div><div><dt><span class="latex-inline" data-latex="\mathbb{E}[L]" data-display="inline">\mathbb{E}[L]</span></dt><dd>活跃流平均驻留 token 数</dd></div><div><dt><span class="latex-inline" data-latex="b_{kv}" data-display="inline">b_{kv}</span></dt><dd>每 token 逻辑 KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="M_{\mathrm{KV}}" data-display="inline">M_{\mathrm{KV}}</span></dt><dd>平均逻辑 KV 字节数</dd></div></dl><p>Little 定律将平均到达和停留时间连接到在系统中的平均数量。再乘活跃流平均历史与每 token 字节，得到缓存数量级。需要稳定时间窗和一致服务边界，长度与停留相关时应直接用 trace 求总量与分位数。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>20 req/s×5 秒=100 条平均活跃流。</li><li>100×4000×128 KiB≈48.8 GiB 逻辑 KV。</li><li>若一个副本实际可用 KV 为 24 GiB，平均容量已需至少 3 份等效空间，再检查计算与冗余。</li></ol><p class="worked-conclusion">平均容量能验数量级，达标副本数必须通过真实到达和长度分布压测。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学用独立 P/D 池。每个 P 副本有效 16000 输入 token/s，每个 D 副本有效 2000 输出 token/s 且 KV 24 GiB。工作量与内存只用 75%，固定 128 KiB/token，假设请求等长、无前缀命中。</p></div>

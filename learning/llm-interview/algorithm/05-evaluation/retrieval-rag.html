@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型不知道公司文档，怎样让它带着资料回答？ RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。">
   <title>检索增强与 RRF 排名融合 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\operatorname{RRF}(d)=\sum_{j}\frac1{k+\operatorname{rank}_j(d)}">\operatorname{RRF}(d)=\sum_{j}\frac1{k+\operatorname{rank}_j(d)}</div></div>
-          <dl class="symbol-list"><div><dt>d</dt><dd>候选文档</dd></div><div><dt>j</dt><dd>不同检索器或不同结果列表</dd></div><div><dt>rankⱼ(d)</dt><dd>文档在列表 j 中的名次</dd></div><div><dt>k</dt><dd>控制名次差异影响的平滑常数</dd></div></dl><p>RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="d" data-display="inline">d</span></dt><dd>候选文档</dd></div><div><dt><span class="latex-inline" data-latex="j" data-display="inline">j</span></dt><dd>不同检索器或不同结果列表</dd></div><div><dt><span class="latex-inline" data-latex="\operatorname{rank}_j(d)" data-display="inline">\operatorname{rank}_j(d)</span></dt><dd>文档在列表 j 中的名次</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>控制名次差异影响的平滑常数</dd></div></dl><p>RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>平滑常数 k=60。</li><li>文档 A 得分为 1/61+1/65≈0.03178。</li><li>文档 B 得分为 1/63+1/62≈0.03200，因此略靠前。</li></ol><p class="worked-conclusion">RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>文档 A 在关键词结果里排第 1，在向量结果里排第 5。文档 B 分别排第 3 与第 2。RRF 用每个排名的倒数形式累加分数，避免直接相加两个尺度不同的原始相似度。下面观察排序与召回片段的变化。 两条固定的教学排名有部分重叠，其中 B、E、F 含参考证据。调整候选深度、top-k 和融合方式。</p></div>

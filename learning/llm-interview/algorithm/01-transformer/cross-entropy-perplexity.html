@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型说错一个词，要扣多少分？ 困惑度将平均对数损失转回指数尺度。">
   <title>自回归交叉熵与困惑度 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathcal L=-\frac1T\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{&lt;t}),\qquad \operatorname{PPL}=e^{\mathcal L}">\mathcal L=-\frac1T\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{&lt;t}),\qquad \operatorname{PPL}=e^{\mathcal L}</div></div>
-          <dl class="symbol-list"><div><dt>T</dt><dd>被计入损失的 token 数</dd></div><div><dt>x_t</dt><dd>第 t 个正确 token</dd></div><div><dt>pθ</dt><dd>模型给正确 token 的条件概率</dd></div><div><dt>L</dt><dd>每 token 的平均负对数概率，使用自然对数</dd></div></dl><p>困惑度将平均对数损失转回指数尺度。它适合相同数据与分词口径下的语言预测比较，具体问答质量还应在任务上测试。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>被计入损失的 token 数</dd></div><div><dt><span class="latex-inline" data-latex="x_t" data-display="inline">x_t</span></dt><dd>第 t 个正确 token</dd></div><div><dt><span class="latex-inline" data-latex="p_\theta" data-display="inline">p_\theta</span></dt><dd>模型给正确 token 的条件概率</dd></div><div><dt><span class="latex-inline" data-latex="\mathcal L" data-display="inline">\mathcal L</span></dt><dd>每 token 的平均负对数概率，使用自然对数</dd></div></dl><p>困惑度将平均对数损失转回指数尺度。它适合相同数据与分词口径下的语言预测比较，具体问答质量还应在任务上测试。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>正确 token 概率为 0.5，负对数为 0.693。</li><li>另一位置概率为 0.25，负对数为 1.386。</li><li>平均损失约 (0.693+1.386)/2=1.040。</li><li>困惑度约 exp(1.040)=2.83。</li></ol><p class="worked-conclusion">困惑度将平均对数损失转回指数尺度。它适合相同数据与分词口径下的语言预测比较，具体问答质量还应在任务上测试。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一句话接下来应当是“北京”。若模型给这个正确 token 的概率是 0.5，损失约为 0.693。若只给 0.1，损失约为 2.303。下面改变正确答案的概率，观察一次低概率错误为何会显著拉高平均损失。 三类词表、三个有效目标。调节第一个目标的 logit，观察期望梯度与总体困惑度。</p></div>

@@ -328,11 +328,11 @@
               "latex": "\\mathrm{HitRate}=\\frac{N_{\\mathrm{hit}}}{N_{\\mathrm{request}}},\\qquad |C|\\le K",
               "symbols": [
                 [
-                  "N_hit",
+                  "N_{\\mathrm{hit}}",
                   "命中的访问次数"
                 ],
                 [
-                  "N_request",
+                  "N_{\\mathrm{request}}",
                   "总访问次数"
                 ],
                 [
@@ -702,11 +702,11 @@
                   "平均输出需求，token/s"
                 ],
                 [
-                  "λ",
+                  "\\lambda",
                   "到达率，请求/s"
                 ],
                 [
-                  "L̄",
+                  "\\bar L",
                   "每请求平均输出 token"
                 ],
                 [
@@ -914,7 +914,7 @@
                   "单卡峰值 FLOP/s"
                 ],
                 [
-                  "η",
+                  "\\eta",
                   "活跃期 MFU"
                 ],
                 [
@@ -1106,7 +1106,7 @@
                   "切片准确率"
                 ],
                 [
-                  "Δ",
+                  "\\Delta",
                   "整体准确率变化"
                 ]
               ],

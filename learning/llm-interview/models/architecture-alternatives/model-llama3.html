@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="沿 2024 年 Llama 3 报告中的长上下文继续预训练思路，理解长度扩展的训练代价与评测。">
   <title>Llama 3 · 长上下文怎样经过训练与验收 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>本页需要用到的关系</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="N_{\mathrm{seq}}\approx\frac{D}{S},\qquad F_{\mathrm{attn}}\approx4\frac{D}{S}S^2H=4DSH">N_{\mathrm{seq}}\approx\frac{D}{S},\qquad F_{\mathrm{attn}}\approx4\frac{D}{S}S^2H=4DSH</div></div>
-          <dl class="symbol-list"><div><dt>D</dt><dd>固定训练 token 预算</dd></div><div><dt>S</dt><dd>每条序列 token 长度</dd></div><div><dt>H</dt><dd>单层所有查询头合计的隐藏宽度</dd></div><div><dt>N_seq</dt><dd>在忽略尾部不整除时的序列数量</dd></div><div><dt>F_attn</dt><dd>单层完整注意力两次矩阵乘的前向 FLOPs 近似</dd></div></dl><p>一条序列的完整注意力近似随 S² 增长，而固定 token 预算可组成 D/S 条序列，所以总注意力项近似随 S 线性增加。公式只隔离这一计算项，不包含整套模型的前向反向成本。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="D" data-display="inline">D</span></dt><dd>固定训练 token 预算</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>每条序列 token 长度</dd></div><div><dt><span class="latex-inline" data-latex="H" data-display="inline">H</span></dt><dd>单层所有查询头合计的隐藏宽度</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{seq}}" data-display="inline">N_{\mathrm{seq}}</span></dt><dd>在忽略尾部不整除时的序列数量</dd></div><div><dt><span class="latex-inline" data-latex="F_{\mathrm{attn}}" data-display="inline">F_{\mathrm{attn}}</span></dt><dd>单层完整注意力两次矩阵乘的前向 FLOPs 近似</dd></div></dl><p>一条序列的完整注意力近似随 S² 增长，而固定 token 预算可组成 D/S 条序列，所以总注意力项近似随 S 线性增加。公式只隔离这一计算项，不包含整套模型的前向反向成本。</p></section></section>
     <section class="reading-block worked-example"><h2>固定 token 预算，长度翻八倍会怎样</h2><ol><li>令 D=1048576、H=4096，序列长度从 1024 增加到 8192。</li><li>序列数从 1024 条降到 128 条。</li><li>按 4DSH，单层注意力前向项从约 17.6 TFLOP 增到 140.7 TFLOP，约 8 倍。</li></ol><p class="worked-conclusion">训练预算按 token 固定时，长序列仍会增加注意力相关开销。长文本能力需要用相应数据与任务验收。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定总训练 token 为 1048576，H=4096，选择序列长度。计算单层、完整未掩码注意力的前向工作量，与长度 1024 的基线比较。</p></div>

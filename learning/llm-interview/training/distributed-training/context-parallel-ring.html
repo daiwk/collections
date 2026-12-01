@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="上下文并行让各卡负责一段序列，通过交换 KV 完成长上下文注意力。">
   <title>Context Parallel 与 Ring Attention · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F_{\mathrm{rank}}\approx\frac{4S^2 H_q}{P},\qquad Q_{\mathrm{block}}=2\frac{S}{P}H_{kv}b">F_{\mathrm{rank}}\approx\frac{4S^2 H_q}{P},\qquad Q_{\mathrm{block}}=2\frac{S}{P}H_{kv}b</div></div>
-          <dl class="symbol-list"><div><dt>Frank</dt><dd>未掩码注意力前向的近似每卡 FLOPs</dd></div><div><dt>S</dt><dd>全局序列长度</dd></div><div><dt>Hq</dt><dd>全部 query 头合计的通道宽度</dd></div><div><dt>Hkv</dt><dd>全部 KV 头合计的通道宽度</dd></div><div><dt>P</dt><dd>上下文并行设备数</dd></div><div><dt>b</dt><dd>每个元素字节数</dd></div><div><dt>Qblock</dt><dd>单个 KV 块的字节数，前面的 2 表示 K 和 V</dd></div></dl><p>完整注意力主要含 QK 和概率乘 V 两次矩阵乘，每卡处理约四分之一 query 时可分摊相应计算。KV 块按本地序列和 KV 通道计量。该估算忽略因果掩码节省、头布局和通信协议，不能直接当实测吞吐。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="F_{\mathrm{rank}}" data-display="inline">F_{\mathrm{rank}}</span></dt><dd>未掩码注意力前向的近似每卡 FLOPs</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>全局序列长度</dd></div><div><dt><span class="latex-inline" data-latex="H_q" data-display="inline">H_q</span></dt><dd>全部 query 头合计的通道宽度</dd></div><div><dt><span class="latex-inline" data-latex="H_{kv}" data-display="inline">H_{kv}</span></dt><dd>全部 KV 头合计的通道宽度</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>上下文并行设备数</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每个元素字节数</dd></div><div><dt><span class="latex-inline" data-latex="Q_{\mathrm{block}}" data-display="inline">Q_{\mathrm{block}}</span></dt><dd>单个 KV 块的字节数，前面的 2 表示 K 和 V</dd></div></dl><p>完整注意力主要含 QK 和概率乘 V 两次矩阵乘，每卡处理约四分之一 query 时可分摊相应计算。KV 块按本地序列和 KV 通道计量。该估算忽略因果掩码节省、头布局和通信协议，不能直接当实测吞吐。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>8192 个 token 在 4 卡上各保留 2048 个。</li><li>设 K 和 V 各自宽度均为 1024、元素 2 字节，一个 KV 块为 2×2048×1024×2=8 MiB。</li><li>每卡需再接触其他 3 个块，单向转发数量约 24 MiB，另有协议与反向成本。</li></ol><p class="worked-conclusion">分摊容量有明显作用，性能则取决于局部计算能否覆盖 KV 传输与掩码负载是否平衡。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假定全连接 attention、BF16 K/V、Q hidden 4096。滑动序列长度并切换 CP 组与 KV 头宽，估算单向链路成本。</p></div>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="观察升级比例、漏判和错误损失，理解分层模型的整体成本。">
   <title>模型路由 · 简单任务先走便宜路径 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="C=Nc_s+Nf c_l+N\big((1-f)e_s+fe_l\big)L">C=Nc_s+Nf c_l+N\big((1-f)e_s+fe_l\big)L</div></div>
-          <dl class="symbol-list"><div><dt>N</dt><dd>任务数</dd></div><div><dt>c_s、c_l</dt><dd>便宜模型与升级模型的单次费用</dd></div><div><dt>f</dt><dd>升级比例</dd></div><div><dt>e_s、e_l</dt><dd>最终留在两条路径上的错误率</dd></div><div><dt>L</dt><dd>每次错误的平均返工费用</dd></div></dl><p>所有任务先付便宜模型费用，升级部分再付强模型费用。最终错误来自未升级与升级两部分，按各自比例加权。实际路由改变时，错误率也会改变，不能把它们当成永久常数。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N" data-display="inline">N</span></dt><dd>任务数</dd></div><div><dt><span class="latex-inline" data-latex="c_s,\,c_l" data-display="inline">c_s,\,c_l</span></dt><dd>便宜模型与升级模型的单次费用</dd></div><div><dt><span class="latex-inline" data-latex="f" data-display="inline">f</span></dt><dd>升级比例</dd></div><div><dt><span class="latex-inline" data-latex="e_s,\,e_l" data-display="inline">e_s,\,e_l</span></dt><dd>最终留在两条路径上的错误率</dd></div><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>每次错误的平均返工费用</dd></div></dl><p>所有任务先付便宜模型费用，升级部分再付强模型费用。最终错误来自未升级与升级两部分，按各自比例加权。实际路由改变时，错误率也会改变，不能把它们当成永久常数。</p></section></section>
     <section class="reading-block worked-example"><h2>每千任务的费用</h2><ol><li>便宜调用费为 1,000×0.01=10 元。</li><li>升级 20%，额外费用为 200×0.2=40 元。</li><li>若未升级错误率 10%、升级后 2%，总期望错误为 84 条。</li></ol><p class="worked-conclusion">路由阈值必须同时优化费用与任务损失，低升级率不保证更好的业务结果。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>每千任务都先用 0.01 元模型，升级再花 0.2 元。强路径错误率固定 2%。</p></div>

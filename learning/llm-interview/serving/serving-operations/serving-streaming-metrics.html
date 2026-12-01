@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。">
   <title>TTFT、ITL、TPOT 与端到端时间 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathrm{TTFT}=t_1-t_0,\quad \mathrm{ITL}_i=t_i-t_{i-1},\quad \mathrm{TPOT}=\frac{t_n-t_1}{n-1}">\mathrm{TTFT}=t_1-t_0,\quad \mathrm{ITL}_i=t_i-t_{i-1},\quad \mathrm{TPOT}=\frac{t_n-t_1}{n-1}</div></div>
-          <dl class="symbol-list"><div><dt>t₀</dt><dd>请求计时起点</dd></div><div><dt>t₁</dt><dd>第一个有效输出 token 到达时刻</dd></div><div><dt>ti</dt><dd>第 i 个输出 token 到达时刻</dd></div><div><dt>n</dt><dd>输出 token 数，TPOT 要求 n 大于 1</dd></div><div><dt>TTFT</dt><dd>首次输出等待</dd></div><div><dt>ITLi</dt><dd>相邻 token 到达间隔</dd></div><div><dt>TPOT</dt><dd>一条请求的平均后续 token 时间</dd></div></dl><p>首 token 用请求起点到第一次内容的差，逐 token 间隔使用相邻时刻，TPOT 把首尾跨度平均到 n−1 个间隔。它们回答不同问题，分位数也应注明按请求还是按间隔统计，以及是否包括失败与超时。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="t_0" data-display="inline">t_0</span></dt><dd>请求计时起点</dd></div><div><dt><span class="latex-inline" data-latex="t_1" data-display="inline">t_1</span></dt><dd>第一个有效输出 token 到达时刻</dd></div><div><dt><span class="latex-inline" data-latex="t_i" data-display="inline">t_i</span></dt><dd>第 i 个输出 token 到达时刻</dd></div><div><dt><span class="latex-inline" data-latex="n" data-display="inline">n</span></dt><dd>输出 token 数，TPOT 要求 n 大于 1</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{TTFT}" data-display="inline">\mathrm{TTFT}</span></dt><dd>首次输出等待</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{ITL}_i" data-display="inline">\mathrm{ITL}_i</span></dt><dd>相邻 token 到达间隔</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{TPOT}" data-display="inline">\mathrm{TPOT}</span></dt><dd>一条请求的平均后续 token 时间</dd></div></dl><p>首 token 用请求起点到第一次内容的差，逐 token 间隔使用相邻时刻，TPOT 把首尾跨度平均到 n−1 个间隔。它们回答不同问题，分位数也应注明按请求还是按间隔统计，以及是否包括失败与超时。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>token 时刻为 100、110、120、320 毫秒，起点 0。</li><li>TTFT=100，ITL 为 10、10、200 毫秒。</li><li>TPOT=(320−100)÷3≈73.3 毫秒，最长卡顿仍是 200 毫秒。</li></ol><p class="worked-conclusion">用户体验需要同时看起步和停顿分布，平均速率无法替代尾部间隔。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>从客户端请求时刻 0 开始，输入第一个 token 到达时间。从第 2 个输出开始，在中间某个间隔叠加额外停顿，之后恢复相同节奏。</p></div>

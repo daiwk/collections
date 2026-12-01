@@ -131,7 +131,7 @@
               "latex": "f_{\\mathrm{expert}}=\\frac{k}{E},\\qquad B_{\\mathrm{history}}=LT(d_c+d_r)b",
               "symbols": [
                 [
-                  "k、E",
+                  "k,\\,E",
                   "每 token 选中专家数与专家总数"
                 ],
                 [
@@ -143,7 +143,7 @@
                   "历史 token 数"
                 ],
                 [
-                  "d_c、d_r",
+                  "d_c,\\,d_r",
                   "内容潜维与位置键维度"
                 ],
                 [
@@ -306,15 +306,15 @@
               "latex": "\\mathcal L=\\mathcal L_1+\\lambda\\frac1H\\sum_{h=1}^{H}\\mathcal L_{h+1},\\qquad n_h=\\max(0,T-h)",
               "symbols": [
                 [
-                  "L₁",
+                  "\\mathcal L_1",
                   "下一 token 主损失"
                 ],
                 [
-                  "L_h+1",
+                  "\\mathcal L_{h+1}",
                   "更远预测距离的辅助平均损失"
                 ],
                 [
-                  "λ",
+                  "\\lambda",
                   "辅助权重"
                 ],
                 [
@@ -494,7 +494,7 @@
                   "同题解法组大小"
                 ],
                 [
-                  "P_mixed",
+                  "P_{\\mathrm{mixed}}",
                   "至少有一对一错的组概率"
                 ]
               ],
@@ -833,7 +833,7 @@
               "latex": "B=L_1\\left\\lceil\\frac{T}{r_1}\\right\\rceil s+L_2\\left\\lceil\\frac{T}{r_2}\\right\\rceil s",
               "symbols": [
                 [
-                  "L₁、L₂",
+                  "L_1,\\,L_2",
                   "教学系统两类层数"
                 ],
                 [
@@ -841,7 +841,7 @@
                   "历史 token 数"
                 ],
                 [
-                  "r₁、r₂",
+                  "r_1,\\,r_2",
                   "每压缩槽覆盖的原始位置数"
                 ],
                 [
@@ -1016,11 +1016,11 @@
                   "相同历史长度的并发请求数"
                 ],
                 [
-                  "B_global",
+                  "B_{\\mathrm{global}}",
                   "按报告单位数估算的全局 KV 字节数"
                 ],
                 [
-                  "GiB",
+                  "\\operatorname{GiB}",
                   "以 2³⁰ 字节为单位的容量"
                 ]
               ],
@@ -1197,11 +1197,11 @@
                   "思考 token 预算"
                 ],
                 [
-                  "q₀、q_max",
+                  "q_0,\\,q_{\\max}",
                   "教学曲线的起始与渐近成功率"
                 ],
                 [
-                  "τ",
+                  "\\tau",
                   "边际收益变化的预算尺度"
                 ],
                 [
@@ -1375,11 +1375,11 @@
               "latex": "B=L_{\\mathrm{state}}s_{\\mathrm{state}}+L_{\\mathrm{attn}}Tb_{\\mathrm{KV}}",
               "symbols": [
                 [
-                  "L_state、L_attn",
+                  "L_{\\mathrm{state}},\\,L_{\\mathrm{attn}}",
                   "状态层与注意力层数量"
                 ],
                 [
-                  "s_state",
+                  "s_{\\mathrm{state}}",
                   "每状态层固定缓存字节数"
                 ],
                 [
@@ -1387,7 +1387,7 @@
                   "历史 token 数"
                 ],
                 [
-                  "b_KV",
+                  "b_{\\mathrm{KV}}",
                   "每注意力层每 token 缓存字节数"
                 ]
               ],
@@ -1571,7 +1571,7 @@
                   "视频时长，秒"
                 ],
                 [
-                  "Δt",
+                  "\\Delta t",
                   "固定采样间隔，秒"
                 ],
                 [
@@ -1579,7 +1579,7 @@
                   "每帧视觉 token 教学预算"
                 ],
                 [
-                  "N_frames、N_visual",
+                  "N_{\\mathrm{frames}},\\,N_{\\mathrm{visual}}",
                   "帧数与视觉 token 数"
                 ]
               ],
@@ -1740,19 +1740,19 @@
               "latex": "B_{k+1}=\\max(0,B_k-\\Delta t)+a_k,\\qquad \\rho=\\frac{\\mathbb E[a_k]}{\\Delta t}",
               "symbols": [
                 [
-                  "Bₖ",
+                  "B_k",
                   "第 k 块到达后缓冲中可播放音频秒数"
                 ],
                 [
-                  "Δt",
+                  "\\Delta t",
                   "两块到达的间隔，秒"
                 ],
                 [
-                  "aₖ",
+                  "a_k",
                   "新到音频可播放长度，秒"
                 ],
                 [
-                  "ρ",
+                  "\\rho",
                   "平均生产音频时长与播放时长之比"
                 ]
               ],
@@ -1919,19 +1919,19 @@
               "latex": "T_{\\mathrm{parallel}}=T_{\\mathrm{plan}}+\\max_j\\sum_{i\\in W_j}t_i+T_{\\mathrm{merge}}+T_{\\mathrm{coord}},\\qquad S=\\frac{T_{\\mathrm{serial}}}{T_{\\mathrm{parallel}}}",
               "symbols": [
                 [
-                  "Wⱼ",
+                  "W_j",
                   "分配到 worker j 的独立子任务集合"
                 ],
                 [
-                  "tᵢ",
+                  "t_i",
                   "子任务执行时长"
                 ],
                 [
-                  "T_plan、T_merge",
+                  "T_{\\mathrm{plan}},\\,T_{\\mathrm{merge}}",
                   "规划与汇总时长"
                 ],
                 [
-                  "T_coord",
+                  "T_{\\mathrm{coord}}",
                   "额外协调开销"
                 ],
                 [
@@ -2098,15 +2098,15 @@
                   "回答数"
                 ],
                 [
-                  "lᵢ",
+                  "l_i",
                   "回答 i 的有效 token 数"
                 ],
                 [
-                  "uᵢₜ",
+                  "u_{it}",
                   "该位置的策略目标贡献，已考虑具体算法项"
                 ],
                 [
-                  "J",
+                  "J_{\\mathrm{response}},\\,J_{\\mathrm{token}}",
                   "不同平均规则下的聚合目标"
                 ]
               ],
@@ -2194,11 +2194,11 @@
               "latex": "h_t=a h_{t-1}+b x_t,\\qquad y_t=c h_t,\\qquad h_t=\\sum_{j=1}^{t}a^{t-j}b x_j",
               "symbols": [
                 [
-                  "hₜ",
+                  "h_t",
                   "第 t 步结束后的状态，初始 h₀=0"
                 ],
                 [
-                  "xₜ",
+                  "x_t",
                   "当前输入的标量教学表示"
                 ],
                 [
@@ -2206,11 +2206,11 @@
                   "固定保留系数，本例为 0 到 1 之间"
                 ],
                 [
-                  "b、c",
+                  "b,\\,c",
                   "本例固定的写入与读出系数"
                 ],
                 [
-                  "t、j",
+                  "t,\\,j",
                   "当前时间步与历史输入下标"
                 ]
               ],
@@ -2375,7 +2375,7 @@
               "latex": "M_{\\mathrm{KV}}=b\\left[L_g S+L_l\\min(S,W)\\right]",
               "symbols": [
                 [
-                  "M_KV",
+                  "M_{\\mathrm{KV}}",
                   "所有这些层的逻辑 KV 存储字节数"
                 ],
                 [
@@ -2383,7 +2383,7 @@
                   "单层每个 token 的 K 与 V 合计字节数"
                 ],
                 [
-                  "L_g、L_l",
+                  "L_g,\\,L_l",
                   "全局层数与局部层数"
                 ],
                 [
@@ -2574,7 +2574,7 @@
                   "训练时对单个位置施加掩码的概率，本页为 0 到 1"
                 ],
                 [
-                  "mₜ",
+                  "m_t",
                   "一个位置是否被掩码的随机变量"
                 ],
                 [
@@ -2586,7 +2586,7 @@
                   "推理还原轮数"
                 ],
                 [
-                  "Q_positions",
+                  "Q_{\\mathrm{positions}}",
                   "每轮处理完整区域时，累计处理的位置次数"
                 ]
               ],
@@ -2772,11 +2772,11 @@
                   "单层所有查询头合计的隐藏宽度"
                 ],
                 [
-                  "N_seq",
+                  "N_{\\mathrm{seq}}",
                   "在忽略尾部不整除时的序列数量"
                 ],
                 [
-                  "F_attn",
+                  "F_{\\mathrm{attn}}",
                   "单层完整注意力两次矩阵乘的前向 FLOPs 近似"
                 ]
               ],

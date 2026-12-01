@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="前缀缓存通过复用同条件下的历史 KV 减少重复输入处理，命中率要明确分母。">
   <title>Prefix Cache 命中、共享与隔离 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="h_{\mathrm{token}}=\frac{N_{\mathrm{reused}}}{N_{\mathrm{prompt}}},\qquad h_{\mathrm{request}}=\frac{N_{\mathrm{hit\ requests}}}{N_{\mathrm{requests}}}">h_{\mathrm{token}}=\frac{N_{\mathrm{reused}}}{N_{\mathrm{prompt}}},\qquad h_{\mathrm{request}}=\frac{N_{\mathrm{hit\ requests}}}{N_{\mathrm{requests}}}</div></div>
-          <dl class="symbol-list"><div><dt>htoken</dt><dd>输入 token 复用比例</dd></div><div><dt>Nreused</dt><dd>实际复用的输入 token 数</dd></div><div><dt>Nprompt</dt><dd>所有请求的输入 token 总数</dd></div><div><dt>hrequest</dt><dd>请求命中率</dd></div><div><dt>Nhit requests</dt><dd>至少命中部分可复用前缀的请求数</dd></div><div><dt>Nrequests</dt><dd>请求总数</dd></div></dl><p>请求命中率只问一条请求是否命中，token 命中率反映到底省下多少输入计算。长短请求混合时，两者可能差很多。公式要使用同一时间窗的真实命中结果，别把预计缓存存在当成已经复用。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="h_{\mathrm{token}}" data-display="inline">h_{\mathrm{token}}</span></dt><dd>输入 token 复用比例</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{reused}}" data-display="inline">N_{\mathrm{reused}}</span></dt><dd>实际复用的输入 token 数</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{prompt}}" data-display="inline">N_{\mathrm{prompt}}</span></dt><dd>所有请求的输入 token 总数</dd></div><div><dt><span class="latex-inline" data-latex="h_{\mathrm{request}}" data-display="inline">h_{\mathrm{request}}</span></dt><dd>请求命中率</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{hit\ requests}}" data-display="inline">N_{\mathrm{hit\ requests}}</span></dt><dd>至少命中部分可复用前缀的请求数</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{requests}}" data-display="inline">N_{\mathrm{requests}}</span></dt><dd>请求总数</dd></div></dl><p>请求命中率只问一条请求是否命中，token 命中率反映到底省下多少输入计算。长短请求混合时，两者可能差很多。公式要使用同一时间窗的真实命中结果，别把预计缓存存在当成已经复用。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>10 个请求中 9 个短请求各复用 10 token，1 个长请求 10000 token 完全未命中。</li><li>请求命中率是 9÷10=90%。</li><li>总共仅复用 90 token，若总输入 10100 token，token 命中率约 0.89%。</li></ol><p class="worked-conclusion">高请求命中率未必省下大部分计算，产品和工程应一起看 token 复用与实际延迟。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 100 个 2048-token 请求和 16-token 块。假设复用完整块，至少留最后一个 token 求 logits。调节重复请求数、共同前缀和缓存实际可用比例。</p></div>

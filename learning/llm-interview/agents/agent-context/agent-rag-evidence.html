@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="从召回、阅读和引用三道关理解带检索的任务完成率。">
   <title>Agent 检索 · 找到资料还要找到证据 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{grounded}}=r e c">P_{\mathrm{grounded}}=r e c</div></div>
-          <dl class="symbol-list"><div><dt>r</dt><dd>召回到正确资料的概率</dd></div><div><dt>e</dt><dd>给定正确资料后读到正确证据的概率</dd></div><div><dt>c</dt><dd>给定证据后结论与引用正确的概率</dd></div></dl><p>三个概率按前一环节成功的条件定义，乘积得到完整链路成功率。实验展示某一环节的瓶颈怎样限制整体表现。真实检索需要按主题、长度和权限切片统计。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="r" data-display="inline">r</span></dt><dd>召回到正确资料的概率</dd></div><div><dt><span class="latex-inline" data-latex="e" data-display="inline">e</span></dt><dd>给定正确资料后读到正确证据的概率</dd></div><div><dt><span class="latex-inline" data-latex="c" data-display="inline">c</span></dt><dd>给定证据后结论与引用正确的概率</dd></div></dl><p>三个概率按前一环节成功的条件定义，乘积得到完整链路成功率。实验展示某一环节的瓶颈怎样限制整体表现。真实检索需要按主题、长度和权限切片统计。</p></section></section>
     <section class="reading-block worked-example"><h2>三道关的准确率</h2><ol><li>资料召回 90%，证据定位 90%，引用结论正确 95%。</li><li>完整成功率为 0.9×0.9×0.95。</li><li>结果约为 77%，明显低于每个单环节。</li></ol><p class="worked-conclusion">给出引用后仍需验收事实支持关系，检索链路的每一段都可能丢失正确答案。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>调节资料召回、证据定位和引用结论正确率，观察每千问题中的完整正确数。</p></div>

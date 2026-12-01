@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="2026-09资料案例。读入长材料和逐字回答，能用不同计算路径吗？ 890 字节/token 只对应报告中特定全局常驻缓存口径。">
   <title>DeepSeek-V4.1-Flash · 按阶段与缓存类型算成本 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{global}}=890TC,\qquad \operatorname{GiB}=\frac{B_{\mathrm{global}}}{2^{30}}">B_{\mathrm{global}}=890TC,\qquad \operatorname{GiB}=\frac{B_{\mathrm{global}}}{2^{30}}</div></div>
-          <dl class="symbol-list"><div><dt>T</dt><dd>每请求历史 token 数</dd></div><div><dt>C</dt><dd>相同历史长度的并发请求数</dd></div><div><dt>B_global</dt><dd>按报告单位数估算的全局 KV 字节数</dd></div><div><dt>GiB</dt><dd>以 2³⁰ 字节为单位的容量</dd></div></dl><p>890 字节/token 只对应报告中特定全局常驻缓存口径。这里按该口径做乘法示例，完整部署还须加局部状态、权重、并发波动、元数据和工作区。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>每请求历史 token 数</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>相同历史长度的并发请求数</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{global}}" data-display="inline">B_{\mathrm{global}}</span></dt><dd>按报告单位数估算的全局 KV 字节数</dd></div><div><dt><span class="latex-inline" data-latex="\operatorname{GiB}" data-display="inline">\operatorname{GiB}</span></dt><dd>以 2³⁰ 字节为单位的容量</dd></div></dl><p>890 字节/token 只对应报告中特定全局常驻缓存口径。这里按该口径做乘法示例，完整部署还须加局部状态、权重、并发波动、元数据和工作区。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>单请求历史为 1,000,000 token。</li><li>全局缓存项为 890×1,000,000=890,000,000 字节。</li><li>除以 2³⁰，约为 0.829 GiB。</li></ol><p class="worked-conclusion">890 字节/token 只对应报告中特定全局常驻缓存口径。这里按该口径做乘法示例，完整部署还须加局部状态、权重、并发波动、元数据和工作区。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>报告给出全局常驻 HBM 的 KV 约 890 字节/token。按 100 万 token 计算，这一部分约 0.829 GiB。它不代表完整服务只需这些显存。下面改变历史长度与相同大小的并发请求数，观察这一限定缓存项的线性增长。</p></div>

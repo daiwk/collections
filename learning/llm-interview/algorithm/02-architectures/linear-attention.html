@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="历史越来越长，能只维护一张固定笔记吗？ 可分解的相似度允许先累计状态，再按查询读取。">
   <title>线性注意力与状态递推 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -207,7 +207,7 @@ body.diagram-expanded { overflow: hidden; }
     </section></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="S_t=S_{t-1}+\phi(k_t)v_t^{\mathsf T},\quad z_t=z_{t-1}+\phi(k_t),\quad y_t=\frac{\phi(q_t)^{\mathsf T}S_t}{\phi(q_t)^{\mathsf T}z_t+\epsilon}">S_t=S_{t-1}+\phi(k_t)v_t^{\mathsf T},\quad z_t=z_{t-1}+\phi(k_t),\quad y_t=\frac{\phi(q_t)^{\mathsf T}S_t}{\phi(q_t)^{\mathsf T}z_t+\epsilon}</div></div>
-          <dl class="symbol-list"><div><dt>φ</dt><dd>指定的特征映射</dd></div><div><dt>qₜ、kₜ、vₜ</dt><dd>当前查询、键和内容</dd></div><div><dt>Sₜ</dt><dd>累积的键与内容外积状态</dd></div><div><dt>zₜ</dt><dd>用于归一化的累积键特征</dd></div><div><dt>ε</dt><dd>稳定分母的小常数</dd></div></dl><p>可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="\phi" data-display="inline">\phi</span></dt><dd>指定的特征映射</dd></div><div><dt><span class="latex-inline" data-latex="q_t,\;k_t,\;v_t" data-display="inline">q_t,\;k_t,\;v_t</span></dt><dd>当前查询、键和内容</dd></div><div><dt><span class="latex-inline" data-latex="S_t" data-display="inline">S_t</span></dt><dd>累积的键与内容外积状态</dd></div><div><dt><span class="latex-inline" data-latex="z_t" data-display="inline">z_t</span></dt><dd>用于归一化的累积键特征</dd></div><div><dt><span class="latex-inline" data-latex="\epsilon" data-display="inline">\epsilon</span></dt><dd>稳定分母的小常数</dd></div></dl><p>可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>设 φ(k₁)=1，v₁=2，φ(k₂)=1，v₂=6。</li><li>累计内容状态 S=2+6=8，归一化状态 z=2。</li><li>查询特征为 1，输出约为 8/2=4。</li></ol><p class="worked-conclusion">可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>特征维度为 64 时，状态矩阵有 64×64 个数。历史从 1,000 token 增到 10,000 token，状态形状仍不变。下面用小向量比较直接计算和先累计状态的结果，再看多个相似 key 写入后怎样互相影响。 两个非负 key/query 特征与标量 value。用前缀长度和 query 第一维权重，对照相同核的两条计算路径。</p></div>

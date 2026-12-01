@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="笔记里的同一个事实更新了，怎样擦掉旧答案？ Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。">
   <title>DeltaNet 与 Gated DeltaNet · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -207,7 +207,7 @@ body.diagram-expanded { overflow: hidden; }
     </section></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="F_t=\alpha_tS_{t-1},\quad S_t=F_t+\beta_t(v_t-F_tk_t)k_t^{\mathsf T},\quad y_t=S_tq_t">F_t=\alpha_tS_{t-1},\quad S_t=F_t+\beta_t(v_t-F_tk_t)k_t^{\mathsf T},\quad y_t=S_tq_t</div></div>
-          <dl class="symbol-list"><div><dt>Sₜ</dt><dd>按内容维×键维排列的状态矩阵</dd></div><div><dt>αₜ</dt><dd>整体保留门</dd></div><div><dt>βₜ</dt><dd>当前方向的校正门</dd></div><div><dt>kₜ</dt><dd>本页假定已单位化的键</dd></div><div><dt>vₜ</dt><dd>要写入的新内容</dd></div><div><dt>qₜ</dt><dd>读取查询</dd></div><div><dt>Fₜ</dt><dd>衰减后的状态</dd></div></dl><p>Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="S_t" data-display="inline">S_t</span></dt><dd>按内容维×键维排列的状态矩阵</dd></div><div><dt><span class="latex-inline" data-latex="\alpha_t" data-display="inline">\alpha_t</span></dt><dd>整体保留门</dd></div><div><dt><span class="latex-inline" data-latex="\beta_t" data-display="inline">\beta_t</span></dt><dd>当前方向的校正门</dd></div><div><dt><span class="latex-inline" data-latex="k_t" data-display="inline">k_t</span></dt><dd>本页假定已单位化的键</dd></div><div><dt><span class="latex-inline" data-latex="v_t" data-display="inline">v_t</span></dt><dd>要写入的新内容</dd></div><div><dt><span class="latex-inline" data-latex="q_t" data-display="inline">q_t</span></dt><dd>读取查询</dd></div><div><dt><span class="latex-inline" data-latex="F_t" data-display="inline">F_t</span></dt><dd>衰减后的状态</dd></div></dl><p>Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>旧标量状态为 6，保留门 α=0.5。</li><li>衰减后状态为 3。</li><li>新目标 10，差量为 10−3=7。</li><li>β=1、单位键下，写完得到 3+7=10。</li></ol><p class="worked-conclusion">Gated DeltaNet 在衰减后的状态上计算残差，再沿键方向校正。单位键且 β=1 时当前方向可被完整改写，其他相似键仍可能受干扰。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>只看一个数字的状态。旧预测为 6，新目标为 10。若写入门 β=1，就补上差值 4，得到 10。若先遗忘一半，预测先变为 3，再补上 7。这个先衰减再校正的顺序决定了实际更新结果。 状态采用标量 value、二维单位 key。依次用 key A 写 1、key B 写 2、key A 重写 −1。</p></div>

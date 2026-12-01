@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用权限集合观察能力覆盖与暴露面，理解执行层的边界。">
   <title>沙箱与最小权限 · 给行动划出可执行范围 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathrm{Coverage}=\frac{|G\cap R|}{|R|},\qquad \mathrm{Extra}=|G\setminus R|">\mathrm{Coverage}=\frac{|G\cap R|}{|R|},\qquad \mathrm{Extra}=|G\setminus R|</div></div>
-          <dl class="symbol-list"><div><dt>R</dt><dd>任务所需能力集合</dd></div><div><dt>G</dt><dd>实际授予能力集合</dd></div><div><dt>Coverage</dt><dd>所需能力覆盖率</dd></div><div><dt>Extra</dt><dd>额外授予能力数量</dd></div></dl><p>覆盖率检查必要能力有没有给足，额外数量检查授予了多少当前任务用不到的能力。能力的风险并不相等，因此集合计数只适合教学，实际还要按数据和操作影响分级。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="R" data-display="inline">R</span></dt><dd>任务所需能力集合</dd></div><div><dt><span class="latex-inline" data-latex="G" data-display="inline">G</span></dt><dd>实际授予能力集合</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{Coverage}" data-display="inline">\mathrm{Coverage}</span></dt><dd>所需能力覆盖率</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{Extra}" data-display="inline">\mathrm{Extra}</span></dt><dd>额外授予能力数量</dd></div></dl><p>覆盖率检查必要能力有没有给足，额外数量检查授予了多少当前任务用不到的能力。能力的风险并不相等，因此集合计数只适合教学，实际还要按数据和操作影响分级。</p></section></section>
     <section class="reading-block worked-example"><h2>CSV 分析的权限</h2><ol><li>任务需要读输入、写结果、执行 Python，共 3 项。</li><li>若授予这 3 项再加任意网络和读凭据，覆盖为 100%，额外 2 项。</li><li>移除额外 2 项后仍保留完成任务的能力。</li></ol><p class="worked-conclusion">先满足必要能力，再减少不必要暴露，并验证执行边界真实生效。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>任务需要前三项能力。勾选程度用授予前 N 项演示，后两项属于额外权限。</p></div>

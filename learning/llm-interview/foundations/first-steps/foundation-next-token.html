@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="聊天模型怎样从一句话写出下一句话？ 整段生成由许多条件预测连续组成。">
   <title>大模型在做什么 · 逐 token 续写 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{&lt;t})">p(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{&lt;t})</div></div>
-          <dl class="symbol-list"><div><dt>x₁:T</dt><dd>整段 token 序列</dd></div><div><dt>xₜ</dt><dd>当前位置选择的 token</dd></div><div><dt>x_&lt;t</dt><dd>此前已经出现的 token</dd></div><div><dt>T</dt><dd>序列长度</dd></div></dl><p>整段生成由许多条件预测连续组成。联合概率是沿实际前缀的条件概率之积，实际模型还依赖完整词表、解码设置与停止规则。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="x_{1:T}" data-display="inline">x_{1:T}</span></dt><dd>整段 token 序列</dd></div><div><dt><span class="latex-inline" data-latex="x_t" data-display="inline">x_t</span></dt><dd>当前位置选择的 token</dd></div><div><dt><span class="latex-inline" data-latex="x_{&lt;t}" data-display="inline">x_{&lt;t}</span></dt><dd>此前已经出现的 token</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>序列长度</dd></div></dl><p>整段生成由许多条件预测连续组成。联合概率是沿实际前缀的条件概率之积，实际模型还依赖完整词表、解码设置与停止规则。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>第一步某条路径概率为 0.6。</li><li>沿这条路径下一步的条件概率为 0.5。</li><li>两步路径联合概率为 0.6×0.5=0.3。</li></ol><p class="worked-conclusion">整段生成由许多条件预测连续组成。联合概率是沿实际前缀的条件概率之积，实际模型还依赖完整词表、解码设置与停止规则。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>提示为“今天气温很低，我穿上”。玩具词表包含“外套”“拖鞋”“雨衣”，概率分别为 0.6、0.25、0.15。本实验隔离两步路径概率，假设第一步已选中这条前缀，再看下一步条件概率怎样共同决定整条路径出现的机会。</p></div>

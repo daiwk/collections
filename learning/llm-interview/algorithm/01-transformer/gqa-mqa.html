@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="许多查询头能共用一本历史笔记吗？ GQA 用查询头共享 KV 降低历史缓存。">
   <title>MHA、GQA 与 MQA · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{KV}}=2LTH_{\mathrm{KV}}d_hb,\qquad g=\frac{H_Q}{H_{\mathrm{KV}}}">B_{\mathrm{KV}}=2LTH_{\mathrm{KV}}d_hb,\qquad g=\frac{H_Q}{H_{\mathrm{KV}}}</div></div>
-          <dl class="symbol-list"><div><dt>L</dt><dd>层数</dd></div><div><dt>T</dt><dd>已缓存 token 数</dd></div><div><dt>H_KV</dt><dd>每层 KV 头数</dd></div><div><dt>dₕ</dt><dd>每头维度</dd></div><div><dt>b</dt><dd>每元素字节数</dd></div><div><dt>H_Q</dt><dd>查询头数</dd></div><div><dt>g</dt><dd>每组共用 KV 的查询头数</dd></div></dl><p>GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>层数</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>已缓存 token 数</dd></div><div><dt><span class="latex-inline" data-latex="H_{\mathrm{KV}}" data-display="inline">H_{\mathrm{KV}}</span></dt><dd>每层 KV 头数</dd></div><div><dt><span class="latex-inline" data-latex="d_h" data-display="inline">d_h</span></dt><dd>每头维度</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>每元素字节数</dd></div><div><dt><span class="latex-inline" data-latex="H_Q" data-display="inline">H_Q</span></dt><dd>查询头数</dd></div><div><dt><span class="latex-inline" data-latex="g" data-display="inline">g</span></dt><dd>每组共用 KV 的查询头数</dd></div></dl><p>GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></section></section>
     <section class="reading-block worked-example"><h2>把一个小例子算到底</h2><ol><li>32 层、8 个 KV 头、每头 128 维、每元素 2 字节。</li><li>每 token 的 KV 为 2×32×8×128×2=131,072 字节。</li><li>4,096 token 共约 512 MiB。</li><li>KV 头增到 32 时，其余条件相同，缓存约 2 GiB。</li></ol><p class="worked-conclusion">GQA 用查询头共享 KV 降低历史缓存。上述公式计算未分片的逻辑内存，实际部署还要加入分页取整、元数据和并行复制等开销。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设一层有 32 个查询头，每头维度 128，键和值各用 2 字节。MHA 每 token 需要 2×32×128×2=16,384 字节。若只保留 8 个 KV 头，GQA 降为 4,096 字节。下面观察序列长度放大后的累计差异。 固定 32 个 Q head，选择可整除的 KV head 数。缓存采用 BF16 与 128 头维，忽略分片、对齐和元数据。</p></div>

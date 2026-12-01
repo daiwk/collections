@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="请求 Trace 沿同一请求定位等待阶段，再用资源指标和对照实验验证根因。">
   <title>推理 Trace 与尾延迟定位 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{first}}\approx T_g+T_q+T_p+T_h+T_d+T_s">T_{\mathrm{first}}\approx T_g+T_q+T_p+T_h+T_d+T_s</div></div>
-          <dl class="symbol-list"><div><dt>Tfirst</dt><dd>串行教学模型的首 token 耗时</dd></div><div><dt>Tg</dt><dd>网关处理</dd></div><div><dt>Tq</dt><dd>排队等待</dd></div><div><dt>Tp</dt><dd>Prefill 执行</dd></div><div><dt>Th</dt><dd>状态交接</dd></div><div><dt>Td</dt><dd>首输出相关生成</dd></div><div><dt>Ts</dt><dd>流式发送与缓冲</dd></div></dl><p>将同一请求串行经过的阶段时间相加，有助于估算优化一段最多影响多少总耗时。真实执行可能重叠或有重试，需根据 span 依赖和关键路径计算，并说明是客户端到达还是服务端生成端点。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="T_{\mathrm{first}}" data-display="inline">T_{\mathrm{first}}</span></dt><dd>串行教学模型的首 token 耗时</dd></div><div><dt><span class="latex-inline" data-latex="T_g" data-display="inline">T_g</span></dt><dd>网关处理</dd></div><div><dt><span class="latex-inline" data-latex="T_q" data-display="inline">T_q</span></dt><dd>排队等待</dd></div><div><dt><span class="latex-inline" data-latex="T_p" data-display="inline">T_p</span></dt><dd>Prefill 执行</dd></div><div><dt><span class="latex-inline" data-latex="T_h" data-display="inline">T_h</span></dt><dd>状态交接</dd></div><div><dt><span class="latex-inline" data-latex="T_d" data-display="inline">T_d</span></dt><dd>首输出相关生成</dd></div><div><dt><span class="latex-inline" data-latex="T_s" data-display="inline">T_s</span></dt><dd>流式发送与缓冲</dd></div></dl><p>将同一请求串行经过的阶段时间相加，有助于估算优化一段最多影响多少总耗时。真实执行可能重叠或有重试，需根据 span 依赖和关键路径计算，并说明是客户端到达还是服务端生成端点。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>总耗时 20+600+200+80=900 毫秒。</li><li>Prefill 从 200 降为 100 毫秒，总耗时仍 800 毫秒。</li><li>排队若能从 600 降到 200 毫秒，同样其余阶段下总耗时为 500 毫秒。</li></ol><p class="worked-conclusion">先量化阶段贡献，再选择能改变用户关键路径的优化。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>教学路径把 KV 交接放在首次回传之前。切换异常的阶段并调整额外延迟。ITL 中的网络回传卡顿仅在代理端拥堵场景增加。</p></div>

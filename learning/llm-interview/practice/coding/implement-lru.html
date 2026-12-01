@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把缓存想成容量有限的桌面，逐次访问并观察谁被挪动、谁被淘汰。">
   <title>手写 LRU 缓存 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>命中率</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="\mathrm{HitRate}=\frac{N_{\mathrm{hit}}}{N_{\mathrm{request}}},\qquad |C|\le K">\mathrm{HitRate}=\frac{N_{\mathrm{hit}}}{N_{\mathrm{request}}},\qquad |C|\le K</div></div>
-          <dl class="symbol-list"><div><dt>N_hit</dt><dd>命中的访问次数</dd></div><div><dt>N_request</dt><dd>总访问次数</dd></div><div><dt>C</dt><dd>当前缓存条目集合</dd></div><div><dt>K</dt><dd>缓存容量上限</dd></div></dl><p>命中率衡量多少访问可以直接从缓存取得结果，容量不变量要求条目数不超过上限。命中率还与访问模式有关，顺序扫描可能让 LRU 持续淘汰热点，不能只凭容量判断效果。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="N_{\mathrm{hit}}" data-display="inline">N_{\mathrm{hit}}</span></dt><dd>命中的访问次数</dd></div><div><dt><span class="latex-inline" data-latex="N_{\mathrm{request}}" data-display="inline">N_{\mathrm{request}}</span></dt><dd>总访问次数</dd></div><div><dt><span class="latex-inline" data-latex="C" data-display="inline">C</span></dt><dd>当前缓存条目集合</dd></div><div><dt><span class="latex-inline" data-latex="K" data-display="inline">K</span></dt><dd>缓存容量上限</dd></div></dl><p>命中率衡量多少访问可以直接从缓存取得结果，容量不变量要求条目数不超过上限。命中率还与访问模式有关，顺序扫描可能让 LRU 持续淘汰热点，不能只凭容量判断效果。</p></section></section>
     <section class="reading-block worked-example"><h2>A 被访问后谁最旧？</h2><ol><li>访问 A、B、C 后，旧到新为 A→B→C。</li><li>命中 A 后顺序变为 B→C→A。</li><li>新插入 D 超过容量，淘汰 B，留下 C→A→D。</li></ol><p class="worked-conclusion">LRU 必须在命中后刷新顺序，缓存策略还需要结合真实访问分布选择。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>把缓存看成从左侧最旧到右侧最新的书架。选择容量与请求序列，逐行对比 LRU 和先进先出，观察命中与淘汰。</p></div>

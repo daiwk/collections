@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="一组任意分数怎样变成加起来为 1 的概率？ Softmax 将相对分数转换成概率分布。">
   <title>概率与 Softmax · 给候选分配一块蛋糕 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="p_i=\frac{e^{z_i-m}}{\sum_j e^{z_j-m}},\qquad m=\max_jz_j">p_i=\frac{e^{z_i-m}}{\sum_j e^{z_j-m}},\qquad m=\max_jz_j</div></div>
-          <dl class="symbol-list"><div><dt>zᵢ</dt><dd>候选 i 的原始分数</dd></div><div><dt>m</dt><dd>本行最大分数</dd></div><div><dt>pᵢ</dt><dd>归一化后的候选概率</dd></div></dl><p>Softmax 将相对分数转换成概率分布。共同平移不改变理论结果，数值稳定实现与掩码边界仍需明确，输出概率是模型分布而非客观真实性。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="z_i" data-display="inline">z_i</span></dt><dd>候选 i 的原始分数</dd></div><div><dt><span class="latex-inline" data-latex="m" data-display="inline">m</span></dt><dd>本行最大分数</dd></div><div><dt><span class="latex-inline" data-latex="p_i" data-display="inline">p_i</span></dt><dd>归一化后的候选概率</dd></div></dl><p>Softmax 将相对分数转换成概率分布。共同平移不改变理论结果，数值稳定实现与掩码边界仍需明确，输出概率是模型分布而非客观真实性。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>分数 [2,1,0] 先减 2，变为 [0,−1,−2]。</li><li>指数约为 [1,0.368,0.135]。</li><li>除以总和 1.503，得到 [0.665,0.245,0.090]。</li></ol><p class="worked-conclusion">Softmax 将相对分数转换成概率分布。共同平移不改变理论结果，数值稳定实现与掩码边界仍需明确，输出概率是模型分布而非客观真实性。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>分数 [2,1,0] 的指数约为 [7.389,2.718,1]。总和约 11.107，概率约为 [0.665,0.245,0.090]。下面调最高分与共同平移量，观察排名、概率和直接指数范围的变化。</p></div>

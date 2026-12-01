@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="依据 2025 年 3 月报告，用局部与全局注意力混合解释长上下文中的 KV 内存取舍。">
   <title>Gemma 3 · 局部层与全局层轮流工作 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>本页需要用到的关系</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M_{\mathrm{KV}}=b\left[L_g S+L_l\min(S,W)\right]">M_{\mathrm{KV}}=b\left[L_g S+L_l\min(S,W)\right]</div></div>
-          <dl class="symbol-list"><div><dt>M_KV</dt><dd>所有这些层的逻辑 KV 存储字节数</dd></div><div><dt>b</dt><dd>单层每个 token 的 K 与 V 合计字节数</dd></div><div><dt>L_g、L_l</dt><dd>全局层数与局部层数</dd></div><div><dt>S</dt><dd>已保存的上下文 token 数</dd></div><div><dt>W</dt><dd>局部层窗口长度</dd></div></dl><p>全局层按完整历史长度 S 计费，局部层最多按窗口 W 计费。公式假定各层单 token 字节数相同且局部旧缓存可被回收，不含权重、分页空位及工作区。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="M_{\mathrm{KV}}" data-display="inline">M_{\mathrm{KV}}</span></dt><dd>所有这些层的逻辑 KV 存储字节数</dd></div><div><dt><span class="latex-inline" data-latex="b" data-display="inline">b</span></dt><dd>单层每个 token 的 K 与 V 合计字节数</dd></div><div><dt><span class="latex-inline" data-latex="L_g,\,L_l" data-display="inline">L_g,\,L_l</span></dt><dd>全局层数与局部层数</dd></div><div><dt><span class="latex-inline" data-latex="S" data-display="inline">S</span></dt><dd>已保存的上下文 token 数</dd></div><div><dt><span class="latex-inline" data-latex="W" data-display="inline">W</span></dt><dd>局部层窗口长度</dd></div></dl><p>全局层按完整历史长度 S 计费，局部层最多按窗口 W 计费。公式假定各层单 token 字节数相同且局部旧缓存可被回收，不含权重、分页空位及工作区。</p></section></section>
     <section class="reading-block worked-example"><h2>6 层教学网络怎样节省历史缓存</h2><ol><li>全部 6 层都全局时，需要 6×8192×1 KiB=48 MiB。</li><li>改成 5 个窗口 1024 的局部层加 1 个全局层，需要 13 MiB。</li><li>逻辑 KV 减少约 72.9%，但全局层随长度增长的部分仍在。</li></ol><p class="worked-conclusion">混合注意力可以改变历史缓存的增长系数，实际部署还要验证远距离任务质量与执行引擎的布局。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 6 层、每层每 token 的 KV 合计 1 KiB。调节局部层数量、输入长度与窗口，比较逻辑内存。5 个局部层时对应报告中的比例。</p></div>

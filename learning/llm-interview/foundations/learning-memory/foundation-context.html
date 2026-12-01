@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型记得刚才的话，为什么换个窗口又忘了？ 上下文预算由多种输入和输出预留共同占用。">
   <title>上下文、参数与记忆 · 信息分别存在哪里 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card"><h3>把关系写清楚</h3>
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="B_{\mathrm{free}}=B_{\mathrm{window}}-B_{\mathrm{system}}-B_{\mathrm{history}}-B_{\mathrm{evidence}}-B_{\mathrm{output}}">B_{\mathrm{free}}=B_{\mathrm{window}}-B_{\mathrm{system}}-B_{\mathrm{history}}-B_{\mathrm{evidence}}-B_{\mathrm{output}}</div></div>
-          <dl class="symbol-list"><div><dt>B_window</dt><dd>总上下文预算</dd></div><div><dt>B_system</dt><dd>系统说明长度</dd></div><div><dt>B_history</dt><dd>对话历史长度</dd></div><div><dt>B_evidence</dt><dd>外部资料长度</dd></div><div><dt>B_output</dt><dd>预留输出额度</dd></div><div><dt>B_free</dt><dd>剩余预算，单位 token</dd></div></dl><p>上下文预算由多种输入和输出预留共同占用。可输入的长度与能可靠利用的细节是两个评测维度，压缩与检索都需要检查信息损失。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="B_{\mathrm{window}}" data-display="inline">B_{\mathrm{window}}</span></dt><dd>总上下文预算</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{system}}" data-display="inline">B_{\mathrm{system}}</span></dt><dd>系统说明长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{history}}" data-display="inline">B_{\mathrm{history}}</span></dt><dd>对话历史长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{evidence}}" data-display="inline">B_{\mathrm{evidence}}</span></dt><dd>外部资料长度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{output}}" data-display="inline">B_{\mathrm{output}}</span></dt><dd>预留输出额度</dd></div><div><dt><span class="latex-inline" data-latex="B_{\mathrm{free}}" data-display="inline">B_{\mathrm{free}}</span></dt><dd>剩余预算，单位 token</dd></div></dl><p>上下文预算由多种输入和输出预留共同占用。可输入的长度与能可靠利用的细节是两个评测维度，压缩与检索都需要检查信息损失。</p></section></section>
     <section class="reading-block worked-example"><h2>用一组数字理解</h2><ol><li>窗口为 8,192，系统说明为 500。</li><li>历史 4,000，资料 2,000，输出预留 1,000。</li><li>剩余 8,192−500−4,000−2,000−1,000=692 token。</li></ol><p class="worked-conclusion">上下文预算由多种输入和输出预留共同占用。可输入的长度与能可靠利用的细节是两个评测维度，压缩与检索都需要检查信息损失。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>窗口上限为 8,192 token，系统说明占 500，历史占 4,000，检索材料占 2,000，预留输出 1,000 后还剩 692。下面改变各部分长度，观察超过预算时为什么需要明确删减或检索策略。</p></div>

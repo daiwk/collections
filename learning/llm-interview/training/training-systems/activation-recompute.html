@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="激活重计算保存断点并在反向回放局部前向，以额外计算换取显存空间。">
   <title>Activation Checkpointing 与重计算 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="M(k)\approx\frac{L}{k}B+(k-1)B+kA">M(k)\approx\frac{L}{k}B+(k-1)B+kA</div></div>
-          <dl class="symbol-list"><div><dt>M(k)</dt><dd>简化分段重算的激活峰值估计</dd></div><div><dt>L</dt><dd>层数，假定能被 k 整除</dd></div><div><dt>k</dt><dd>每段层数</dd></div><div><dt>B</dt><dd>每层输入边界的字节数</dd></div><div><dt>A</dt><dd>回放时每层内部需临时保存的字节数</dd></div></dl><p>第一项是长期断点输入，后两项描述回放一段时额外存活的边界和内部状态。段长增加会减少长期断点，但增加回放峰值，所以可能出现中间最优点。公式用于理解取舍，真实释放时序和框架实现会改变系数。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="M(k)" data-display="inline">M(k)</span></dt><dd>简化分段重算的激活峰值估计</dd></div><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>层数，假定能被 k 整除</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>每段层数</dd></div><div><dt><span class="latex-inline" data-latex="B" data-display="inline">B</span></dt><dd>每层输入边界的字节数</dd></div><div><dt><span class="latex-inline" data-latex="A" data-display="inline">A</span></dt><dd>回放时每层内部需临时保存的字节数</dd></div></dl><p>第一项是长期断点输入，后两项描述回放一段时额外存活的边界和内部状态。段长增加会减少长期断点，但增加回放峰值，所以可能出现中间最优点。公式用于理解取舍，真实释放时序和框架实现会改变系数。</p></section></section>
     <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>L=12，每段 k=3，边界输入 B=10 MB，内部状态 A=20 MB。</li><li>长期边界约 12÷3×10=40 MB，回放边界约 20 MB，内部约 60 MB。</li><li>这个简化模型峰值约 120 MB，再与其他段长比较。</li></ol><p class="worked-conclusion">省下的显存可以留给更长序列或更大微批，但应以实际峰值和有效吞吐验收。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 24 层。假设检查点保存每段边界，回放首个反向段时额外保留段内输入和层内激活。完整回放一次，假定单层反向算量为前向的 2 倍。</p></div>

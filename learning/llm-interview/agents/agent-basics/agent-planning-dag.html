@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把研究任务画成依赖图，理解关键路径、并行收益和计划更新。">
   <title>任务规划 · 找到能并行的工作 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=42104c0754e303a6">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -149,7 +149,7 @@ body.diagram-expanded { overflow: hidden; }
 
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
-  <script defer src="../../_assets/lesson.js?v=4b154a33fb41897e"></script>
+  <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
   <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
   <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
@@ -191,7 +191,7 @@ body.diagram-expanded { overflow: hidden; }
     </figure></section>
     <section id="math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
           <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="T_{\mathrm{parallel}}=T_0+\max(T_A,T_B,T_C)+T_m+T_h">T_{\mathrm{parallel}}=T_0+\max(T_A,T_B,T_C)+T_m+T_h</div></div>
-          <dl class="symbol-list"><div><dt>T_0</dt><dd>前置准备时间</dd></div><div><dt>T_A、T_B、T_C</dt><dd>三个独立调查分支耗时</dd></div><div><dt>T_m</dt><dd>合并时间</dd></div><div><dt>T_h</dt><dd>协调额外时间</dd></div></dl><p>并行分支由最慢的一条决定何时可以合并。准备、合并与协调仍需计入总时间。只有当分支之间确实独立且资源足够时，这个乐观估算才成立。</p></section></section>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="T_0" data-display="inline">T_0</span></dt><dd>前置准备时间</dd></div><div><dt><span class="latex-inline" data-latex="T_A,\,T_B,\,T_C" data-display="inline">T_A,\,T_B,\,T_C</span></dt><dd>三个独立调查分支耗时</dd></div><div><dt><span class="latex-inline" data-latex="T_m" data-display="inline">T_m</span></dt><dd>合并时间</dd></div><div><dt><span class="latex-inline" data-latex="T_h" data-display="inline">T_h</span></dt><dd>协调额外时间</dd></div></dl><p>并行分支由最慢的一条决定何时可以合并。准备、合并与协调仍需计入总时间。只有当分支之间确实独立且资源足够时，这个乐观估算才成立。</p></section></section>
     <section class="reading-block worked-example"><h2>三路调查的工期</h2><ol><li>串行时间为 2+4+6+3+3，共 18 分钟。</li><li>并行调查的最长分支为 6 分钟。</li><li>忽略协调成本时，总耗时为 2+6+3，共 11 分钟。</li></ol><p class="worked-conclusion">并行可以缩短独立阶段，关键路径仍限制总工期。</p></section>
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定准备 2 分钟、合并 3 分钟。分别改变三条调查的耗时和并行协调成本。</p></div>
