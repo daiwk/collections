@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="从“要读多少教材、每秒能学多少”估算训练工期，再用真实短跑校准。">
   <title>系统设计题 · 训练预算与交付 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,26 +150,26 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">手写与系统设计</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
     <header class="lesson-heading">
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>系统设计题 · 训练预算与交付</h1><p class="lead">从“要读多少教材、每秒能学多少”估算训练工期，再用真实短跑校准。</p>
       <p class="prerequisites">先了解这些会更顺手　理解总工作量除以每秒速度得到时间 · 知道参数和训练 token 的数量含义</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>申请几百张 GPU，怎样先判断三十天能不能训练完？</h2><p>学生读教材需要知道页数、每页工作量和每天有效学习时间。大模型训练也可以先估算总计算量，再除以 GPU 在实际效率下的速度。参数规模和训练 token 决定主要工作量，通信、重算、数据等待和故障让实际效率低于峰值。预算估算帮助发现数量级问题，正式开跑前还需要短跑测吞吐、显存与恢复能力。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>峰值固定每卡 300 TFLOP/s，作业可用率固定 92%，目标 30 天。改变模型、token、卡数和活跃 MFU，观察工期与最低卡数估算。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">模型参数量</label><output for="control-0" data-unit="B" aria-hidden="true">14 B</output></div>
             <input id="control-0" name="model" type="range" min="7" max="70" step="7" value="14">
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>停机损耗已经计入墙钟吞吐。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何验证线性扩容假设？</summary><p>在几组 GPU 数量下运行相同口径短跑，比较全局有效 token/s、局部 batch、通信和 MFU。若吞吐没有等比例增长，更新工期估算而非沿用旧效率。</p></details><details><summary>主训练开始前怎样降低风险？</summary><p>跑数据审计、单机数值对齐、小规模 loss 曲线和扩展短跑，测试故障恢复到同一训练位置。给项目设 tokens/s、峰值显存和恢复时长验收线。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../interview.html#base">基模预训练 · 算力怎么分给数据和参数</a></p><details><summary>如何验证线性扩容假设？</summary><p>在几组 GPU 数量下运行相同口径短跑，比较全局有效 token/s、局部 batch、通信和 MFU。若吞吐没有等比例增长，更新工期估算而非沿用旧效率。</p></details><details><summary>主训练开始前怎样降低风险？</summary><p>跑数据审计、单机数值对齐、小规模 loss 曲线和扩展短跑，测试故障恢复到同一训练位置。给项目设 tokens/s、峰值显存和恢复时长验收线。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/technical-decisions-collaboration.html">资深岗位的判断与协作</a>（<a href="deep-dives/technical-decisions-collaboration.md">Markdown</a>）<p>把质量、时延、成本和实验可信度纳入同一项技术决策。为跨团队协作定义交付物、验收指标和停止条件。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../training/training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Training Compute-Optimal Large Language Models</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

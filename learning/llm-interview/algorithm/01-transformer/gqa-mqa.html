@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="许多查询头能共用一本历史笔记吗？ GQA 用查询头共享 KV 降低历史缓存。">
   <title>MHA、GQA 与 MQA · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>MHA、GQA 与 MQA</h1><p class="lead">许多查询头能共用一本历史笔记吗？ GQA 用查询头共享 KV 降低历史缓存。</p>
       <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>许多查询头能共用一本历史笔记吗？</h2><p>多头注意力让不同查询从多个角度读上下文，但每套历史键和值都要占显存。GQA 让一组查询头共享一套键和值，就像多位读者共用一本索引笔记。MQA 将共享推到所有查询头，MHA 则每个查询头都有自己的一套。查询头数可保持较多，历史缓存却随 KV 头数明显改变。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设一层有 32 个查询头，每头维度 128，键和值各用 2 字节。MHA 每 token 需要 2×32×128×2=16,384 字节。若只保留 8 个 KV 头，GQA 降为 4,096 字节。下面观察序列长度放大后的累计差异。 固定 32 个 Q head，选择可整除的 KV head 数。缓存采用 BF16 与 128 头维，忽略分片、对齐和元数据。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">KV 头数</label></div>
             <select id="control-0" name="heads"><option value="32">32 · MHA</option><option value="16">16</option><option value="8" selected>8</option><option value="4">4</option><option value="2">2</option><option value="1">1 · MQA</option></select>

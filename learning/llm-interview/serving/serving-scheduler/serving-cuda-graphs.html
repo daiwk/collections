@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="CUDA Graph 通过重放预捕获执行图减少提交开销，动态形状常以分桶和填充适配。">
   <title>CUDA Graph 捕获、Batch Bucket 与 Padding · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>CUDA Graph 捕获、Batch Bucket 与 Padding</h1><p class="lead">CUDA Graph 通过重放预捕获执行图减少提交开销，动态形状常以分桶和填充适配。</p>
       <p class="prerequisites">先了解这些会更顺手　知道一次模型执行包含许多 kernel · 理解重复操作可预先安排</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>每天重复同一套工序，能不能只交一次流程图？</h2><p>小 batch Decode 往往由许多很短的 GPU kernel 组成，CPU 每次逐个提交也会耗时。CUDA Graph 先记录固定工作拓扑与依赖，之后一次重放整张图，减少反复调度。请求数每轮变化时，引擎常为几个 batch 桶预先捕获，实际请求向上放进合适的桶。较多桶减少填充，却增加预热、内存和管理成本。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>对比两种可捕获集合。80 个 kernel 的单次 eager dispatch 采用你选择的开销，图重放固定 10 μs，按每个槽 3 μs 估算工作。这里只做串行加法模型。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">真实 batch size</label><output for="control-0" data-unit="请求" aria-hidden="true">35 请求</output></div>
             <input id="control-0" name="batch" type="range" min="1" max="256" step="1" value="35">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>形状越多，捕获、存储和预热成本累积。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>Graph 下同一地址可以处理不同请求吗？</summary><p>可以把不同批的数据拷入图引用的静态缓冲区。还要更新索引、长度与 mask，并确保不会在前轮完成前覆盖活跃缓冲。</p></details><details><summary>为什么只能捕获部分 batch 或算子？</summary><p>动态控制流、形状、内存分配和个别 kernel 可能不满足捕获约束。用预定义 bucket、piecewise graphs 或 eager fallback。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#kernel">GPU 算子与编译 · 优化是否真的生效</a></p><details><summary>Graph 下同一地址可以处理不同请求吗？</summary><p>可以把不同批的数据拷入图引用的静态缓冲区。还要更新索引、长度与 mask，并确保不会在前轮完成前覆盖活跃缓冲。</p></details><details><summary>为什么只能捕获部分 batch 或算子？</summary><p>动态控制流、形状、内存分配和个别 kernel 可能不满足捕获约束。用预定义 bucket、piecewise graphs 或 eager fallback。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../serving-operations/deep-dives/inference-compilation-debugging.html">在线推理与编译排障</a>（<a href="../serving-operations/deep-dives/inference-compilation-debugging.md">Markdown</a>）<p>把一次请求按共享前缀和独立候选拆开。先证等价，再谈时延、容量和是否值得实时调用。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-continuous-batching.html">Continuous Batching 与迭代级调度</a></li><li><a href="../serving-operations/serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.vllm.ai/en/stable/design/cuda_graphs/" target="_blank" rel="noopener noreferrer">vLLM CUDA Graphs 设计</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html" target="_blank" rel="noopener noreferrer">CUDA 编程指南 · CUDA Graphs</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

@@ -4,9 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用查库存、执行动作和检查结果理解 Agent 的最小闭环。">
-  <title>Agent 循环 · 从回答到完成任务 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <meta name="description" content="一次查询返回缺货后，如何利用观察改选工具，又在证据足够时停止？">
+  <title>Agent 循环与 ReAct · 大模型交互学习</title>
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,28 +150,28 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
     <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#agents">Agent 与智能应用</a><span>/</span><a href="../../index.html#agents-agent-basics">从任务到行动</a></nav>
     <header class="lesson-heading">
-      <p class="eyebrow">入门 · 约 12 分钟</p>
-      <h1>Agent 循环 · 从回答到完成任务</h1><p class="lead">用查库存、执行动作和检查结果理解 Agent 的最小闭环。</p>
-      <p class="prerequisites">先了解这些会更顺手　能区分计划做一件事和确认已经完成</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <p class="eyebrow">入门 · 约 24 分钟</p>
+      <h1>Agent 循环与 ReAct</h1><p class="lead">一次查询返回缺货后，如何利用观察改选工具，又在证据足够时停止？</p>
+      <p class="prerequisites">先了解这些会更顺手　能区分计划做一件事和确认已经完成 · 知道查证会带来新信息 · 理解概率表示事件发生的可能性</p>
+      <nav aria-label="本页导航"><a href="#first">上篇</a><a href="#lab">实验一</a><a href="#second">下篇</a><a href="#second-lab">实验二</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
-    <section id="intuition" class="reading-block intro-block">
+<h2 class="reading-block" id="first">上篇 · Agent 循环 · 从回答到完成任务</h2>    <section id="intuition" class="reading-block intro-block">
       <h2>为什么一个会回答问题的模型，还需要 Agent 循环？</h2><p>假设你请同事帮忙安排会议，他需要先查大家的日历，找到共同空档，再创建日程，最后确认日程真的存在。模型也需要这样的往返过程。Agent 可以理解成带有目标、工具和状态记录的工作循环。每轮根据已有信息选择下一步行动，把工具返回的真实结果放进下一轮，直到满足完成条件或遇到需要处理的阻碍。</p>
       <div class="everyday-example"><p>用户说“找一个三人都方便的时间”。第一次查日历发现周二冲突，Agent 应继续查周三。创建事件后还要读取事件 ID、时间和参与人。只有在日历里核对成功，才能把任务状态改为完成。</p></div>
       <p class="takeaway">流程越长，越需要减少无意义步骤并检查中间结果。独立假设只是教学近似。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>调整每步正确率与流程长度，观察整条任务全部成功的概率。这里只模拟独立、同分布的必要步骤。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">单步正确率</label><output for="control-0" data-unit="%" aria-hidden="true">95 %</output></div>
             <input id="control-0" name="p" type="range" min="50" max="100" step="1" value="95">
@@ -207,8 +207,48 @@ body.diagram-expanded { overflow: hidden; }
           </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
       <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>保持单步 95%，把步骤数从 3 调到 20。</li><li>把单步正确率调到 99%，比较改善幅度。</li></ul></details>
     </section>
-    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>状态是什么</h3><p>状态包括已知事实、正在处理的子任务、工具结果及完成标记。它让下一轮知道已经做了什么。把最终答案作为唯一状态会丢失未完成工作，也难以恢复中断。</p></section><section><h3>工具让外部世界进入循环</h3><p>模型输出的是行动意图。工具负责执行并返回结果，运行程序再决定如何把结果交给模型。把意图、执行和验证分开记录，可以定位选择错工具、工具失败和验收失败三类问题。</p></section><section><h3>何时采用</h3><p>适合需要根据中途结果调整后续动作的任务。若步骤固定，先用清晰的程序流程也能交付。选择时比较最终成功率、人工接管率、耗时和调用成本。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把模型声称“完成”直接当作任务完成，会把工具未执行或结果错误的情况漏掉。</li><li>独立单步概率模型省略了共享故障和任务难度差异，应按完整任务实际测量。</li></ul></aside></section>
-    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>Agent 就是多次问模型吗？</summary><p>多轮模型调用可以组成 Agent，但还需要目标、状态、外部行动和停止条件。例如三次改写文案只操作文本，安排会议则必须检查日历中的真实事件。</p></details><details><summary>产品经理应该先定义什么？</summary><p>先写用户希望得到的可观察结果，以及超时或缺信息时如何结束。给“会议已安排”配上事件时间、参与人和事件 ID，评测与用户界面才有共同标准。</p></details><details><summary>工程上怎样防止无限循环？</summary><p>记录动作和状态摘要，设置总调用数、墙钟时长和重复动作阈值。检测连续几轮没有新事实时，让策略改用另一条路径或返回清楚的阻碍。</p></details></section>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>状态是什么</h3><p>状态包括已知事实、正在处理的子任务、工具结果及完成标记。它让下一轮知道已经做了什么。把最终答案作为唯一状态会丢失未完成工作，也难以恢复中断。</p></section><section><h3>工具让外部世界进入循环</h3><p>模型输出的是行动意图。工具负责执行并返回结果，运行程序再决定如何把结果交给模型。把意图、执行和验证分开记录，可以定位选择错工具、工具失败和验收失败三类问题。</p></section><section><h3>何时采用</h3><p>适合需要根据中途结果调整后续动作的任务。若步骤固定，先用清晰的程序流程也能交付。选择时比较最终成功率、人工接管率、耗时和调用成本。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把模型声称“完成”直接当作任务完成，会把工具未执行或结果错误的情况漏掉。</li><li>独立单步概率模型省略了共享故障和任务难度差异，应按完整任务实际测量。</li></ul></aside></section><h2 class="reading-block" id="second">下篇 · ReAct · 查到新信息后改变行动</h2>    <section id="second-intuition" class="reading-block intro-block">
+      <h2>查资料时，为什么不能先把所有动作一次写死？</h2><p>你想知道一家商店今天是否营业。搜索摘要可能是旧时间表，官网却写着临时闭店。合理的做法是先拿到一条证据，再决定是否继续查证。ReAct 将语言模型的任务推理与行动交替组织，工具观察会影响后续决策。我们用“根据证据更新判断”的教学模型，观察信息可靠程度和查证轮数如何改变结论。</p>
+      <div class="everyday-example"><p>先验上认为商店营业的可能性是 70%。若官网公告写着闭店，就应明显降低营业判断。再找到相同公告的转载，增量证据很少。独立官网状态和实时电话确认，通常比同一稿件的多次转载更有价值。</p></div>
+      <p class="takeaway">观察的质量影响结论。重复转载存在相关性，不能按独立证据重复相乘。</p>
+    </section>
+    <section id="second-visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-react">
+      <figcaption><h3>ReAct 中动作与证据的双向依赖</h3><p id="second-schematic-caption">图中展示“先查网页，再依据新证据改变下一步”的一次检索任务。动作框含实际工具名，观察框含可引用字段。实线表示工具请求和返回，虚线将新证据送回决策，未把模型内部推理文本当作可验证的事实。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "ReAct 中动作与证据的双向依赖", "caption": "图中展示“先查网页，再依据新证据改变下一步”的一次检索任务。动作框含实际工具名，观察框含可引用字段。实线表示工具请求和返回，虚线将新证据送回决策，未把模型内部推理文本当作可验证的事实。", "width": 1000, "height": 665, "nodes": [{"id": "question", "x": 45, "y": 60, "w": 190, "h": 74, "label": "用户问题", "sub": "博物馆周一开放吗？", "kind": "tensor", "tone": "plain", "detail": "用户问题 在这个例子中表示 博物馆周一开放吗？。其结果沿图中所标的数据或控制关系到达证据上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "state", "x": 365, "y": 60, "w": 190, "h": 74, "label": "证据上下文", "sub": "question + citations", "kind": "store", "tone": "teal", "detail": "证据上下文 在这个例子中表示 question + citations。它接收用户问题、搜索观察的输入或状态。其结果沿图中所标的数据或控制关系到达下一步决策。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "choose", "x": 365, "y": 215, "w": 190, "h": 95, "label": "下一步决策", "sub": "search / open / answer", "kind": "decision", "tone": "teal", "detail": "下一步决策 在这个例子中表示 search / open / answer。它接收证据上下文的输入或状态。其结果沿图中所标的数据或控制关系到达搜索工具、打开官方网页。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "search", "x": 735, "y": 200, "w": 190, "h": 74, "label": "搜索工具", "sub": "query=开放时间", "kind": "op", "tone": "plain", "detail": "搜索请求只包含查询条件。它返回候选网页及片段，片段可帮助定位，但未必是当前且完整的开放时间。"}, {"id": "snippet", "x": 735, "y": 345, "w": 190, "h": 74, "label": "搜索观察", "sub": "片段称周一开放", "kind": "tensor", "tone": "amber", "detail": "搜索观察 在这个例子中表示 片段称周一开放。它接收搜索工具的输入或状态。其结果沿图中所标的数据或控制关系到达证据上下文。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "open", "x": 365, "y": 385, "w": 190, "h": 74, "label": "打开官方网页", "sub": "open(official_url)", "kind": "op", "tone": "plain", "detail": "当片段与来源日期不明确时，模型可以选择读取官方页面。这个动作由观察到的证据缺口触发，体现动作随信息变化。"}, {"id": "page", "x": 45, "y": 385, "w": 190, "h": 74, "label": "官方页面", "sub": "周一闭馆 · 页面日期", "kind": "tensor", "tone": "plain", "detail": "官方页面 在这个例子中表示 周一闭馆 · 页面日期。它接收打开官方网页的输入或状态。其结果沿图中所标的数据或控制关系到达证据与问题匹配。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "verify", "x": 365, "y": 540, "w": 190, "h": 74, "label": "证据与问题匹配", "sub": "当前日期 / 官方来源", "kind": "op", "tone": "plain", "detail": "证据与问题匹配 在这个例子中表示 当前日期 / 官方来源。它接收官方页面、打开官方网页的输入或状态。其结果沿图中所标的数据或控制关系到达带来源的回答。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "answer", "x": 735, "y": 540, "w": 190, "h": 74, "label": "带来源的回答", "sub": "周一闭馆 + citation", "kind": "output", "tone": "plain", "detail": "带来源的回答 在这个例子中表示 周一闭馆 + citation。它接收证据与问题匹配的输入或状态。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "question", "to": "state", "fromPort": "right", "toPort": "left", "kind": "data"}, {"from": "state", "to": "choose", "fromPort": "bottom", "toPort": "top", "kind": "data"}, {"from": "choose", "to": "search", "fromPort": "right", "toPort": "left", "kind": "data", "label": "先搜索"}, {"from": "search", "to": "snippet", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "返回"}, {"from": "snippet", "to": "state", "fromPort": "right", "toPort": "right", "kind": "return", "label": "新观察", "points": [[965, 382], [965, 97]], "labelX": 952, "labelY": 280}, {"from": "choose", "to": "open", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "继续核实"}, {"from": "open", "to": "page", "fromPort": "left", "toPort": "right", "kind": "data", "label": "页面内容"}, {"from": "page", "to": "verify", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "来源证据", "points": [[140, 577]]}, {"from": "open", "to": "verify", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "已知缺口"}, {"from": "verify", "to": "answer", "fromPort": "right", "toPort": "left", "kind": "data", "label": "证据充分"}], "groups": [], "notes": []}</script>
+    </figure></section>
+    <section id="second-math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="O_{\mathrm{new}}=O_{\mathrm{old}}\,L^k,\qquad P=\frac{O}{1+O}">O_{\mathrm{new}}=O_{\mathrm{old}}\,L^k,\qquad P=\frac{O}{1+O}</div></div>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="O" data-display="inline">O</span></dt><dd>事件发生的赔率，等于概率除以一减概率</dd></div><div><dt><span class="latex-inline" data-latex="L" data-display="inline">L</span></dt><dd>每条独立支持证据的似然比</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>独立支持证据条数</dd></div><div><dt><span class="latex-inline" data-latex="P" data-display="inline">P</span></dt><dd>更新后的概率</dd></div></dl><p>先把概率换成赔率，每条独立证据将赔率乘以自己的似然比，再换回概率。本页是贝叶斯更新的教学演示，用来说明观察的作用，ReAct 本身不要求采用这个数值公式。</p></section></section>
+    <section class="reading-block worked-example"><h2>一次可靠查证的作用</h2><ol><li>70% 的先验概率对应赔率 0.7÷0.3，约 2.33。</li><li>一条似然比为 3 的支持证据将赔率变为 7。</li><li>换回概率为 7÷8，等于 87.5%。</li></ol><p class="worked-conclusion">观察的质量影响结论。重复转载存在相关性，不能按独立证据重复相乘。</p></section>
+    <section id="second-lab" class="lab-panel" aria-labelledby="second-lab-heading">
+      <div class="lab-heading"><h2 id="second-lab-heading">现在，自己动手试试</h2><p>将先验与独立支持证据的似然比换成后验概率。该实验专门演示观察更新，数值并非 ReAct 的性能指标。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="second-lab-controls" class="lab-controls" aria-label="实验参数">
+          <div class="lab-control">
+            <div><label for="second-control-0">先验概率</label><output for="second-control-0" data-unit="%" aria-hidden="true">70 %</output></div>
+            <input id="second-control-0" name="prior" type="range" min="10" max="90" step="5" value="70">
+          </div>
+          <div class="lab-control">
+            <div><label for="second-control-1">证据似然比</label><output for="second-control-1" data-unit="" aria-hidden="true">3</output></div>
+            <input id="second-control-1" name="ratio" type="range" min="1" max="5" step="0.5" value="3">
+          </div>
+          <div class="lab-control">
+            <div><label for="second-control-2">独立证据数</label><output for="second-control-2" data-unit="" aria-hidden="true">1</output></div>
+            <input id="second-control-2" name="count" type="range" min="0" max="5" step="1" value="1">
+          </div><button type="reset">恢复默认参数</button></form><div id="second-lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把证据数设为 0，检查是否回到先验。</li><li>把似然比设为 1，解释为什么查了也没有改变判断。</li></ul></details>
+    </section>
+    <section id="second-principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>推理与行动交替</h3><p>ReAct 原论文将推理文本与环境动作交替生成，让系统能够查知识、处理异常并更新行动计划。这里借商店查询展示“先观察再决定”的结构，数值概率来自我们构造的例子。</p></section><section><h3>证据应能追溯</h3><p>每条结论保留来源、时间和关键摘录。若两个网站都引用同一公告，应标记共同来源，避免在汇总时把信息量错误地翻倍。</p></section><section><h3>行动应有信息收益</h3><p>查证动作需要回答某个仍未确定的问题。若已经有足够官方证据，继续搜索可能只增加成本。若工具返回空结果，要区分事实不存在和检索失败。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把旧摘要的时间当作当前状态，会造成有来源却仍然答错。</li><li>本页概率由人为指定似然比计算，不能当作模型校准过的置信度。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>Agent 就是多次问模型吗？</summary><p>多轮模型调用可以组成 Agent，但还需要目标、状态、外部行动和停止条件。例如三次改写文案只操作文本，安排会议则必须检查日历中的真实事件。</p></details><details><summary>产品经理应该先定义什么？</summary><p>先写用户希望得到的可观察结果，以及超时或缺信息时如何结束。给“会议已安排”配上事件时间、参与人和事件 ID，评测与用户界面才有共同标准。</p></details><details><summary>工程上怎样防止无限循环？</summary><p>记录动作和状态摘要，设置总调用数、墙钟时长和重复动作阈值。检测连续几轮没有新事实时，让策略改用另一条路径或返回清楚的阻碍。</p></details><details><summary>ReAct 是某个固定模型吗？</summary><p>它是一种组织模型推理和工具行动的方式，可以应用到不同模型和环境。原论文发表于 2022 年，本页借它说明行动结果怎样进入下一步决策。</p></details><details><summary>产品里如何展示可信程度？</summary><p>可以展示来源时间、关键证据和仍有冲突的事实。把“已从官方核对”与“仅搜索摘要推断”表达清楚，比在所有答案后贴同一个可信标签更容易理解。</p></details><details><summary>为什么不能机械地叠加每条证据？</summary><p>证据通常有关联。相同新闻稿的十次转载共享同一个错误来源。只有在给定真实状态时近似独立，教学公式的逐条相乘才成立。</p></details></section>
     <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="0">
         <legend>Agent 就是多次问模型吗？</legend>
@@ -221,15 +261,30 @@ body.diagram-expanded { overflow: hidden; }
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 95%</label><label><input type="radio" name="quiz-2" value="1"> 59.9%</label><label><input type="radio" name="quiz-2" value="2"> 9.5%</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>每一步都要成功，概率为 0.95 的十次方，约 59.9%。</p>
+      </fieldset>
+      <fieldset class="quiz-question" data-answer="1">
+        <legend>ReAct 是某个固定模型吗？</legend>
+        <div class="quiz-options"><label><input type="radio" name="quiz-3" value="0"> 它要求一次生成全部工具操作而不看返回</label><label><input type="radio" name="quiz-3" value="1"> 它是一种组织模型推理和工具行动的方式，可以应用到不同模型和环境</label><label><input type="radio" name="quiz-3" value="2"> 它规定了某个固定大小的模型</label></div>
+        <p class="feedback" role="status"></p>
+        <p class="explanation" hidden>它是一种组织模型推理和工具行动的方式，可以应用到不同模型和环境。原论文发表于 2022 年，本页借它说明行动结果怎样进入下一步决策。</p>
+      </fieldset>
+      <fieldset class="quiz-question" data-answer="1">
+        <legend>同一公告的十次转载，应如何理解证据量？</legend>
+        <div class="quiz-options"><label><input type="radio" name="quiz-4" value="0"> 十条独立确认</label><label><input type="radio" name="quiz-4" value="1"> 可能共享同一来源，应避免重复计权</label><label><input type="radio" name="quiz-4" value="2"> 每条转载都可覆盖官方公告</label></div>
+        <p class="feedback" role="status"></p>
+        <p class="explanation" hidden>转载通常相关，需要追溯共同来源。数量增加不自动代表独立证据增加。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样设计可以恢复的停止条件？</summary><p>把成功、明确失败、等待外部条件和预算结束设成可区分状态。每次状态转换保存产物与工具标识，恢复时先核验真实状态，再继续尚未完成的动作。</p></details><details><summary>工程上怎样防止无限循环？</summary><p>记录动作和状态摘要，设置总调用数、墙钟时长和重复动作阈值。检测连续几轮没有新事实时，让策略改用另一条路径或返回清楚的阻碍。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#agent">Agent 应用 · 跨系统写入与断点恢复</a></p><details><summary>怎样设计可以恢复的停止条件？</summary><p>把成功、明确失败、等待外部条件和预算结束设成可区分状态。每次状态转换保存产物与工具标识，恢复时先核验真实状态，再继续尚未完成的动作。</p></details><details><summary>工程上怎样防止无限循环？</summary><p>记录动作和状态摘要，设置总调用数、墙钟时长和重复动作阈值。检测连续几轮没有新事实时，让策略改用另一条路径或返回清楚的阻碍。</p></details><details><summary>如何发现查询循环没有信息增量？</summary><p>按来源和待查事实记录已获得证据，检测连续动作是否只返回同一内容。触发阈值后换检索词、访问原文或说明证据缺口，而非继续重复搜索。</p></details><details><summary>为什么不能机械地叠加每条证据？</summary><p>证据通常有关联。相同新闻稿的十次转载共享同一个错误来源。只有在给定真实状态时近似独立，教学公式的逐条相乘才成立。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../agent-tools/deep-dives/agent-tools-reliability.html">Agent 工具与可靠性</a>（<a href="../agent-tools/deep-dives/agent-tools-reliability.md">Markdown</a>）<p>从“猜你想看”走到“替你完成任务”。以购物助手为例，区分可学习的策略、可验证的动作和必须由系统维护的状态。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="agent-workflow.html">工作流与自主 Agent · 哪些分支值得交给模型</a></li></ul></section>
-    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk" target="_blank" rel="noopener noreferrer">Claude Agent SDK 工作循环（2025-09）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="agent-react.html">ReAct · 查到新信息后改变行动</a></div></nav>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk" target="_blank" rel="noopener noreferrer">Claude Agent SDK 工作循环（2025-09）</a></li><li><a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener noreferrer">ReAct（2022）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="agent-workflow.html">工作流与自主 Agent · 哪些分支值得交给模型</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const success=Math.pow(p.p/100,p.n); return {metrics:[['整条成功率',fmt(success*100,2)+'%']],bars:{title:'成功与失败概率',unit:'%',items:[['全部成功',success*100],['至少一步失败',(1-success)*100]]},note:'每一步都不可省略，且独立同分布。'};
+  };</script>
+  <script>window.runSecondExperiment = function (p, fmt) {
+const before=p.prior/100; const odds=before/(1-before)*Math.pow(p.ratio,p.count); const after=odds/(1+odds);return {metrics:[['更新后概率',fmt(after*100,2)+'%']],bars:{title:'观察前后',unit:'%',items:[['先验',before*100],['后验',after*100]]},note:'证据均支持同一结论并假设条件独立。'};
   };</script>
 </body>
 </html>

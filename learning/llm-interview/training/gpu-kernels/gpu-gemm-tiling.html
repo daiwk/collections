@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="矩阵分块通过重复使用片上数据减少显存搬运，块大小同时影响并行资源。">
   <title>GEMM Tiling 与数据复用 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 12 分钟</p>
       <h1>GEMM Tiling 与数据复用</h1><p class="lead">矩阵分块通过重复使用片上数据减少显存搬运，块大小同时影响并行资源。</p>
       <p class="prerequisites">先了解这些会更顺手　知道矩阵乘法的行列相乘 · 理解显存读写比片上复用昂贵</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>矩阵里的同一个数要用很多次，能不能少去显存拿几趟？</h2><p>矩阵乘法像给整班学生发材料。一页材料可能被许多学生使用，如果每人都去仓库取一次，就浪费搬运。分块计算把一小份 A 和 B 先搬到计算单元附近，让它们产生一小块输出，再换下一份材料。这个小块叫 tile。块越大往往复用越多，但也占更多寄存器和共享内存，可能挤掉并行工作的其他 block，所以需要平衡。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定 4096×4096×4096 的 BF16 GEMM。各 block 独立从下一层存储读取 A/B，最终只写一次 BF16 C，忽略跨 block 缓存与 padding。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">Tile M</label></div>
             <select id="control-0" name="tm"><option value="16">16</option><option value="32">32</option><option value="64" selected>64</option><option value="128">128</option><option value="256">256</option></select>
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>K 只是每次循环处理的深度。同一个 C tile 对完整 K 仍读同样多的 A、B 元素。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么不能一味增大 tile？</summary><p>大 tile 可以增加复用，却也消耗更多寄存器和共享内存。小矩阵或不规则尾块还可能无法填满 SM，需按形状测量。</p></details><details><summary>什么情况下考虑 Split-K？</summary><p>当 M、N 太小、K 很大，输出 tile 不足以铺满设备时，可将 K 切到多个 block，再做部分和归约。要测归约、额外写入和浮点累加差异。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#kernel">GPU 算子与编译 · 优化是否真的生效</a></p><details><summary>为什么不能一味增大 tile？</summary><p>大 tile 可以增加复用，却也消耗更多寄存器和共享内存。小矩阵或不规则尾块还可能无法填满 SM，需按形状测量。</p></details><details><summary>什么情况下考虑 Split-K？</summary><p>当 M、N 太小、K 很大，输出 tile 不足以铺满设备时，可将 K 切到多个 block，再做部分和归约。要测归约、额外写入和浮点累加差异。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://triton-lang.org/main/getting-started/tutorials/03-matrix-multiplication.html" target="_blank" rel="noopener noreferrer">Triton 矩阵乘法教程</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-memory-coalescing.html">Coalescing 与 Bank Conflict</a></div><div><span>下一篇</span><a href="gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a></div></nav>

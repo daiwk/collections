@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。">
   <title>Coalescing 与 Bank Conflict · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 12 分钟</p>
       <h1>Coalescing 与 Bank Conflict</h1><p class="lead">让相邻线程访问相邻数据，并分散共享内存 bank，能减少多余搬运和串行等待。</p>
       <p class="prerequisites">先了解这些会更顺手　知道数组元素按地址存放 · 知道一组线程会同时读写数据</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>同样读 32 个数，为什么一种写法要跑更多次内存事务？</h2><p>想象 32 个人从书架取资料。每人要的页码连在一起，搬运工一次搬几叠就够。若页码散落在许多书架，每人只要一页也得跑很多趟。GPU 显存按小段取数据，warp 内线程访问相邻地址更容易合并。片上的共享内存又分成多个 bank，类似多个服务窗口。同一时刻都找同一个窗口的不同资料，就要排队。两类问题对应不同存储层级。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>模拟一条 warp load。每个 lane 读取 4 B，起始地址以 32 B 对齐，stride 以 32-bit word 计且各 lane 地址互异。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">lane 地址步幅</label><output for="control-0" data-unit="word" aria-hidden="true">32 word</output></div>
             <input id="control-0" name="stride" type="range" min="1" max="40" step="1" value="32">
@@ -218,7 +218,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>bank 冲突来自相同 bank 上的不同地址，同地址读取支持广播。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>内存合并差与 bank 冲突怎样区分？</summary><p>先确定指令走的是 global 还是 shared，查看 Nsight Compute 的 memory workload 和 shared bank 统计，再对照地址、数据宽度与访问模式。</p></details><details><summary>float4 一定能提升带宽吗？</summary><p>若对齐良好且数据可以向量化，它可能减少指令数量。要比较 sector 数、有效带宽、尾部处理和寄存器压力。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#kernel">GPU 算子与编译 · 优化是否真的生效</a></p><details><summary>内存合并差与 bank 冲突怎样区分？</summary><p>先确定指令走的是 global 还是 shared，查看 Nsight Compute 的 memory workload 和 shared bank 统计，再对照地址、数据宽度与访问模式。</p></details><details><summary>float4 一定能提升带宽吗？</summary><p>若对齐良好且数据可以向量化，它可能减少指令数量。要比较 sector 数、有效带宽、尾部处理和寄存器压力。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></li><li><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></div><div><span>下一篇</span><a href="gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></div></nav>

@@ -158,13 +158,14 @@
     const graph = JSON.parse(figure.querySelector("[data-graph]").textContent);
     const byId = new Map(graph.nodes.map((node) => [node.id, node]));
     const viewport = figure.querySelector(".schematic-scroll");
-    const svg = svgElement("svg", {viewBox: `0 0 ${graph.width} ${graph.height}`, class: "mechanism-svg", "font-family": 'system-ui, "PingFang SC", sans-serif', role: "group", "aria-label": graph.title, "aria-describedby": "schematic-caption", xmlns: ns});
+    const markerPrefix = figure.dataset.lessonId + "-arrow-";
+    const svg = svgElement("svg", {viewBox: `0 0 ${graph.width} ${graph.height}`, class: "mechanism-svg", "font-family": 'system-ui, "PingFang SC", sans-serif', role: "group", "aria-label": graph.title, "aria-describedby": figure.querySelector("figcaption p").id, xmlns: ns});
     svg.style.display = "block";
     svg.style.height = "auto";
     svg.style.maxWidth = "none";
     const defs = svgElement("defs");
     for (const kind of ["data", "gradient", "control", "residual", "return"]) {
-      const marker = svgElement("marker", {id: "arrow-" + kind, markerWidth: 9, markerHeight: 7, refX: 8, refY: 3.5, orient: "auto", markerUnits: "userSpaceOnUse"});
+      const marker = svgElement("marker", {id: markerPrefix + kind, markerWidth: 9, markerHeight: 7, refX: 8, refY: 3.5, orient: "auto", markerUnits: "userSpaceOnUse"});
       marker.append(svgElement("path", {d: "M 0 0 L 8 3.5 L 0 7 Z", class: "sg-arrow sg-arrow-" + kind}));
       defs.append(marker);
     }
@@ -178,7 +179,7 @@
       const kind = edge.kind || "data";
       const points = route(edge, byId);
       const group = svgElement("g", {class: "sg-connection", "data-from": edge.from, "data-to": edge.to});
-      group.append(svgElement("path", {d: roundedPath(points), class: "sg-edge sg-edge-" + kind, "marker-end": `url(#arrow-${kind})`}));
+      group.append(svgElement("path", {d: roundedPath(points), class: "sg-edge sg-edge-" + kind, "marker-end": `url(#${markerPrefix}${kind})`}));
       if (edge.label) {
         const [x, y] = labelPosition(points);
         group.append(svgElement("text", {x: edge.labelX ?? x, y: edge.labelY ?? y, "text-anchor": "middle", class: "sg-edge-label"}, edge.label));

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="每个 token 读完上下文后，还要怎样加工？ SwiGLU 通过内容相关的门调制特征。">
   <title>SwiGLU 与 FFN 宽度 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>SwiGLU 与 FFN 宽度</h1><p class="lead">每个 token 读完上下文后，还要怎样加工？ SwiGLU 通过内容相关的门调制特征。</p>
       <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>每个 token 读完上下文后，还要怎样加工？</h2><p>注意力像把相关资料拿到桌上，前馈网络则像对每份资料做一轮加工。SwiGLU 给这个加工过程加了一扇由内容决定的门。一条分支形成候选特征，另一条分支算出门值，两者逐元素相乘后再压回原宽度。每个 token 独立经过同一套参数，所以前馈层会占据模型很大一部分参数和计算。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>若某维候选特征为 4，门分支经过 SiLU 后为 0.5，相乘得到 2。门并非只有开和关，也可能产生负值。下面调隐藏宽度与中间宽度，观察两层普通前馈与三矩阵 SwiGLU 的参数差异。 报告一个门控通道的数值，并把 h=4d 的常规 FFN 与可调宽度的 SwiGLU 放在同一参数预算内比较。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">输入宽度 d</label><output for="control-0" data-unit="" aria-hidden="true">4096</output></div>
             <input id="control-0" name="d" type="range" min="1024" max="8192" step="256" value="4096">

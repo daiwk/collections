@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="给模型看聊天记录，怎样教它只学会回答？ SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。">
   <title>SFT、Chat Template 与 Loss Mask · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>SFT、Chat Template 与 Loss Mask</h1><p class="lead">给模型看聊天记录，怎样教它只学会回答？ SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。</p>
       <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>给模型看聊天记录，怎样教它只学会回答？</h2><p>给新客服看优秀对话时，我们希望它学习如何回答用户，而不是把用户的问题也当作自己该说的话。监督微调 SFT 将对话序列化为带角色和结束符的 token，再指定哪些位置参与预测损失。助手看到用户上下文后学习目标回答，训练过程仍是预测下一个 token，只是数据与监督位置经过了精心安排。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一段对话含 8 个用户 token 和 12 个助手 token。若只监督助手，损失分母就是 12。用户部分仍参与上下文计算，但自己的标签被忽略。下面改变监督范围，观察样本权重和有效 token 数怎样变化。 固定一段 12 位置的教学会话和每个目标的 NLL。控制 assistant-only、最后答复与结束标记策略。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">训练目标</label></div>
             <select id="control-0" name="policy"><option value="full">整串</option><option value="all-assistant" selected>所有 assistant 答复</option><option value="last">仅最后答复</option></select>
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>自回归语言建模使用前缀预测下一个 token。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何排查 SFT 后答复不停止？</summary><p>核对训练目标中 EOS 或消息结束符是否有效，再查 chat template、控制 token ID、推理 stop 条件和截断策略。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></details><details><summary>多个微批有 8、32 个监督 token，怎样实现 token 平均？</summary><p>分别累积 NLL 总和与有效 token 数，最终按有效 token 总数归一，并消除框架默认的逐步平均或 DDP 缩放造成的差异。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#align">后训练与 RL · 奖励涨了，正确率没涨</a> · <a href="../../practice/interview.html#lora">领域微调 · LoRA 该挂在哪些层</a> · <a href="../../practice/interview.html#tokens">手写交叉熵 · 忽略标签与数值稳定</a></p><details><summary>如何排查 SFT 后答复不停止？</summary><p>核对训练目标中 EOS 或消息结束符是否有效，再查 chat template、控制 token ID、推理 stop 条件和截断策略。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></details><details><summary>多个微批有 8、32 个监督 token，怎样实现 token 平均？</summary><p>分别累积 NLL 总和与有效 token 数，最终按有效 token 总数归一，并消除框架默认的逐步平均或 DDP 缩放造成的差异。 SFT 的监督范围由标签掩码决定，上下文可见范围由注意力掩码决定。二者作用不同，聊天模板和结束符也必须与线上推理保持兼容。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/sft-lora.html">指令微调与 LoRA</a>（<a href="deep-dives/sft-lora.md">Markdown</a>）<p>先问示范从哪里来、模型该预测哪些词，再决定更新哪些参数。能在白板上标出标签、算出参数量、排查训练后退化。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="../03-pretraining/sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="lora.html">LoRA 与低秩参数高效微调</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 的监督微调流程</a></li><li><a href="https://huggingface.co/docs/trl/sft_trainer" target="_blank" rel="noopener noreferrer">Hugging Face TRL 的 SFTTrainer</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

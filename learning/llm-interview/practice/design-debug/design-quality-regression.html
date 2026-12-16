@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。">
   <title>诊断题 · 模型升级的切片回归 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,26 +150,26 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">手写与系统设计</a><span>/</span><a href="../../index.html#practice-design-debug">系统设计与故障诊断</a></nav>
     <header class="lesson-heading">
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>诊断题 · 模型升级的切片回归</h1><p class="lead">用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。</p>
       <p class="prerequisites">先了解这些会更顺手　理解百分比与加权平均 · 知道评测应使用可比样本</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>总准确率上升了，为什么一部分用户仍明显变差？</h2><p>学校平均分提高，不代表每个班都进步。大模型升级也可能让常见任务更好，却让长文本、小语种或关键业务下降。整体分数由各类任务成绩和流量权重共同决定。评估升级时应固定对照条件，按重要切片报告变化，并在上线前定义关键人群允许的退化范围。总分、切片和不确定性需要一起看。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>两类任务的基线固定为常规 80%、关键 75%。改变流量权重和新成绩，观察总分与关键门槛。示例允许关键切片最多下降 2 个百分点。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">关键切片流量权重</label><output for="control-0" data-unit="%" aria-hidden="true">10 %</output></div>
             <input id="control-0" name="weight" type="range" min="1" max="60" step="1" value="10">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>门槛已经对业务风险作了明确约定，应保留复盘及更改决策的证据。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样区分模型退化与服务差异？</summary><p>固定样本，对模型版本和运行栈做交叉对照。核对 tokenizer、模板、截断、精度和解码设置，保存样本级结果，用可重现差异定位责任环节。</p></details><details><summary>怎么拆分服务差异和模型差异？</summary><p>做模型版本和运行栈的两因子对照。同样本比较模板、token 数、截断、拒答和随机种子，先复现再定位变更。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../interview.html#project">项目深挖 · 增益到底来自哪里</a> · <a href="../interview.html#experiment">实验可信度 · 分流、样本量与停止规则</a> · <a href="../interview.html#eval">模型评测与数据 · 裁判更喜欢长答案吗</a> · <a href="../interview.html#product">AI 产品经理 · 该不该上线自动客服</a> · <a href="../interview.html#sql">手写 SQL · 七日转化与重复归因</a></p><details><summary>怎样区分模型退化与服务差异？</summary><p>固定样本，对模型版本和运行栈做交叉对照。核对 tokenizer、模板、截断、精度和解码设置，保存样本级结果，用可重现差异定位责任环节。</p></details><details><summary>怎么拆分服务差异和模型差异？</summary><p>做模型版本和运行栈的两因子对照。同样本比较模板、token 数、截断、拒答和随机种子，先复现再定位变更。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html">评测与在线实验</a>（<a href="../../algorithm/05-evaluation/deep-dives/evaluation-online-experiments.md">Markdown</a>）<p>先定义什么算完成，再判断评分是否可信，最后用随机实验验证真实收益。一次改动要能回答“谁受益、效应多大、代价是什么”。</p></li><li><a href="deep-dives/technical-decisions-collaboration.html">资深岗位的判断与协作</a>（<a href="deep-dives/technical-decisions-collaboration.md">Markdown</a>）<p>把质量、时延、成本和实验可信度纳入同一项技术决策。为跨团队协作定义交付物、验收指标和停止条件。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../../foundations/product-decisions/foundation-evaluation.html">准确率、召回率与切片 · 怎样判断真的有进步</a></li><li><a href="../../algorithm/05-evaluation/online-cuped.html">A/B 实验与 CUPED · 指标更精确，为什么显著性消失了？</a></li><li><a href="../../algorithm/07-search-recommendation/ranking-auc-gauc.html">精排 AUC、UAUC 与请求内 GAUC</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://crfm.stanford.edu/helm/" target="_blank" rel="noopener noreferrer">Stanford CRFM · Holistic Evaluation of Language Models</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

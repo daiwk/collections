@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="自动扩容要同时覆盖冷启动期积压和之后的清队能力，指标应反映实际 token 负载。">
   <title>推理自动扩容与冷启动预算 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>推理自动扩容与冷启动预算</h1><p class="lead">自动扩容要同时覆盖冷启动期积压和之后的清队能力，指标应反映实际 token 负载。</p>
       <p class="prerequisites">先了解这些会更顺手　知道新增副本要加载模型 · 理解负载超过服务速率会积压</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>流量翻倍才开始拉机器，用户为什么还是排很久？</h2><p>新厨师到场后还要换衣、开灶、备料，GPU 副本也要拉权重、分配显存、编译或捕获图并预热。扩容命令发出不等于容量立刻可用。冷启动期间超出的流量会积压，新容量若只刚好追平到达率，旧队列永远清不掉。自动扩容需要提前信号、热余量、过载准入和稳定缩容共同配合。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>常驻 3 个热副本，每个稳定 4 请求/s，突增后触发增加若干副本。所有请求成本相同、无拒绝、按确定性流体队列累积。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">突增后的到达率</label><output for="control-0" data-unit="请求/s" aria-hidden="true">22 请求/s</output></div>
             <input id="control-0" name="rate" type="range" min="8" max="40" step="1" value="22">
@@ -229,7 +229,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>缩容为何要 drain？</summary><p>在途流有 KV、已返回 token 和连接状态。先停止新 admission，再允许存量完成或按定义迁移，随后回收副本。</p></details><details><summary>P/D 分离要怎么选扩容信号？</summary><p>分别观测排队 prefill tokens、在途 decode/KV、各池健康和最终 TTFT/ITL，避免只加 Prefill 副本后让交接与 Decode 排队更严重。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="../serving-scheduler/serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-operations/serving-release-rollout.html">推理模型灰度、质量守门与故障余量</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/dynamo/latest/knowledge-base/modular-components/planner/planner-design" target="_blank" rel="noopener noreferrer">NVIDIA Dynamo Planner 设计</a></li><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></div><div><span>下一篇</span><a href="../serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></div></nav>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></div><div><span>下一篇</span><a href="../serving-operations/serving-streaming-metrics.html">流式指标与 SLO Goodput 压测</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const oldRate=12, newRate=4*(3+p.extra);

@@ -36,6 +36,15 @@ READER_ROUTES = {
     "电商搜索与推荐": ("retrieval-contrastive", "semantic-id-rq", "search-dual-history", "gram-rr", "redmall", "ranking-auc-gauc"),
 }
 
+# Adjacent lessons share an introduction, question bank, references and sequence.
+# Keep separate diagrams and experiments, including anchors for old bookmarks.
+CHAPTERS = {
+    "agent-loop": ("agent-react", "Agent 循环与 ReAct", "一次查询返回缺货后，如何利用观察改选工具，又在证据足够时停止？"),
+    "agent-tool-design": ("agent-structured-output", "工具设计与结构化输出", "从选对工具到校验参数，分别检查格式、业务约束和执行权限。"),
+    "agent-retries": ("agent-idempotency", "工具重试与幂等执行", "订单已创建，响应却超时了。先算剩余重试预算，再判断怎样恢复才不会重复下单。"),
+    "serving-streaming-metrics": ("serving-goodput", "流式指标与 SLO Goodput 压测", "从单请求的 TTFT、ITL、TPOT 出发，用开环压测计算每秒真正达标的请求数。"),
+}
+
 LEGACY = {
     "legacy:linear-attention": ("线性注意力 · 商品历史实验", "linear-attention-interactive.html"),
     "legacy:linear-attention-overview": ("Linear Attention · 成本与状态实验", "Linear Attention交互讲解.html"),
@@ -107,12 +116,43 @@ def load_tracks():
         for related in lesson.get("related", []):
             if related == lesson["id"] or (related not in all_lessons and related not in LEGACY):
                 raise ValueError(f'{lesson["id"]}: invalid related lesson {related}')
+    load_deep_dives(all_lessons)
+    merge_chapters(tracks, all_lessons)
     for route_name, route in READER_ROUTES.items():
         missing = set(route) - all_lessons.keys()
         if missing:
             raise ValueError(f"{route_name}: unknown route entries {sorted(missing)}")
-    load_deep_dives(all_lessons)
     return tracks, all_lessons
+
+
+def merge_chapters(tracks, lessons):
+    aliases = {child: key for key, (child, _, _) in CHAPTERS.items()}
+    missing = (CHAPTERS.keys() | aliases.keys()) - lessons.keys()
+    if missing or len(aliases) != len(CHAPTERS) or aliases.keys() & CHAPTERS.keys():
+        raise ValueError(f"Invalid chapter pairs, check overlaps and missing IDs: {sorted(missing)}")
+    for track in tracks:
+        for section in track["sections"]:
+            rows = section["lessons"]
+            for index, first in enumerate(rows):
+                if first["id"] not in CHAPTERS:
+                    continue
+                child, title, summary = CHAPTERS[first["id"]]
+                second = lessons.pop(child)
+                if index + 1 == len(rows) or rows[index + 1] is not second or any(
+                        first[k] != second[k] for k in ("priority", "level")):
+                    raise ValueError(f"Check order or difficulty of {child}")
+                if any(k in part for part in (first, second) for k in ("paper", "implementation")):
+                    raise ValueError(f"Keep standalone paper or code lessons separate: {child}")
+                first["parts"] = [first.copy(), second]
+                first.update(title=title, summary=summary, duration=first["duration"] + second["duration"])
+                for field in ("related", "resources", "sources", "prerequisites", "faq", "interview", "quiz"):
+                    combined = list(first.get(field, []))
+                    combined.extend(item for item in second.get(field, []) if item not in combined)
+                    first[field] = combined
+            section["lessons"] = [row for row in rows if row["id"] not in aliases]
+    for key, lesson in lessons.items():
+        related = (aliases.get(item, item) for item in lesson.get("related", []))
+        lesson["related"] = list(dict.fromkeys(item for item in related if item != key))
 
 
 def load_deep_dives(lessons):
@@ -220,7 +260,7 @@ def document(page, title, description, body, script=None):
     scripts = [script] if script else []
     if script == "lab.js":
         scripts = ["katex/katex.min.js", "lesson.js", "schematic.js", "state-matrix.js", "lab.js"]
-    script_tag = "\n  ".join(f'<script defer src="{asset_url(page, name)}"></script>' for name in scripts)
+    script_tag = "\n".join(f'  <script defer src="{asset_url(page, name)}"></script>' for name in scripts)
     math_style = f'<link rel="stylesheet" href="{asset_url(page, "katex/katex.min.css")}">' if script == "lab.js" else ""
     critical_style = ""
     if script == "lab.js":
@@ -238,14 +278,14 @@ def document(page, title, description, body, script=None):
   <link rel="stylesheet" href="{style}">
 {math_style}
 {critical_style}
-  {script_tag}
+{script_tag}
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="{home}">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="{home}">专题目录</a><a href="{home}#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="{home}">专题目录</a><a href="{home}#paths">学习路线</a><a href="{relative_url(page, GUIDE)}">社招实战</a></nav>
     </div>
   </header>
 {body}
@@ -270,8 +310,106 @@ def recent_papers(lessons):
     return sorted(papers, key=lambda item: item[0]["date"], reverse=True)[:6]
 
 
-def render_landing(tracks, lessons):
+GUIDE = INTERVIEW / "practice" / "interview.html"
+GUIDE_TITLE = "大模型社招面试实战"
+GUIDE_INTRO = "45 分钟模拟一轮。用 5 分钟讲项目，20 分钟拆一道岗位题，15 分钟手写并测试，最后 5 分钟复盘。题中数字均为练习假设。"
+RUBRIC = "复盘时每项给自己 0–2 分。能否定义分母和基线、算出关键数字、解释备选方案、设计反证与回滚、区分个人与团队贡献？0 分表示遗漏，1 分表示只提到概念，2 分表示给出可复核的证据或测试。"
+
+
+def load_cards(lessons):
+    cards = json.loads((INTERVIEW / "_source/interview.json").read_text(encoding="utf-8"))
+    seen = {"main", "questions"}
+    by_id = {c["id"]: c for c in cards}
+    for card in cards:
+        key = card["id"]
+        if (not is_slug(key) or key in seen or not card["steps"] or not card["lessons"]
+                or set(card["lessons"]) - lessons.keys()):
+            raise ValueError(f"Invalid interview card: {key}")
+        if (not all(card.get(k) for k in ("title", "group", "prompt", "follow", "answer"))
+                or set(card.get("next", [])) - by_id.keys() or key in card.get("next", [])
+                or ("code" in card and card.get("language") not in {"sql", "python"})
+                or ("source" in card and not card["source"][1].startswith("https://"))):
+            raise ValueError(f"Incomplete interview card: {key}")
+        seen.add(key)
+        card["more"] = [(item, by_id[item]["title"].split(" · ")[0]) for item in card.get("next", [])]
+        for lesson_id in card["lessons"]:
+            lessons[lesson_id].setdefault("cases", []).append(card)
+    return cards
+
+
+def case_links(page, cards):
+    return " · ".join(f'<a href="{relative_url(page, GUIDE)}#{card["id"]}">{e(card["title"])}</a>'
+                      for card in cards)
+
+
+def render_guide(cards, lessons):
+    groups = {}
+    articles = []
+    for number, card in enumerate(cards, 1):
+        key = card["id"]
+        groups.setdefault(card["group"], []).append(f'<li><a href="#{key}">{e(card["title"])}</a></li>')
+        steps = "".join(f"<li>{e(step)}</li>" for step in card["steps"])
+        code = f'<pre><code>{e(card["code"])}</code></pre>' if "code" in card else ""
+        links = " · ".join(lesson_link(GUIDE, lessons[k]) for k in card["lessons"])
+        if "source" in card:
+            name, url = card["source"]
+            links += f' · <a href="{e(url)}">{e(name)}</a>'
+        more = " · ".join(f'<a href="#{target}">{e(label)}</a>' for target, label in card["more"])
+        followups = f'<p class="muted">再练　{more}</p>' if more else ""
+        articles.append(f'''<article id="{key}" class="reading-block catalog-section">
+          <p class="eyebrow">{e(card["group"])} · {number:02d} / {len(cards)}</p>
+          <h2>{e(card["title"])}</h2><p>{e(card["prompt"])}</p>
+          <details><summary>参考解法{"与代码" if code else ""}</summary><ol>{steps}</ol>{code}</details>
+          <details><summary>追问 · {e(card["follow"])}</summary><p>{e(card["answer"])}</p></details>
+          <p class="muted">复习　{links}</p>{followups}<a class="muted" href="#questions">返回题单 ↑</a>
+        </article>''')
+    menus = "".join(f'<div class="case-group"><h3>{e(name)}</h3><ul>{"".join(items)}</ul></div>' for name, items in groups.items())
+    body = f'''<main id="main" class="shell lesson-main">
+      <header class="lesson-heading"><p class="eyebrow">社招实战 · {len(cards)} 题</p>
+      <h1>{GUIDE_TITLE}</h1><p class="lead">{GUIDE_INTRO}</p></header>
+      <nav id="questions" class="case-menu" aria-label="按题型浏览">{menus}</nav>
+      <p class="everyday-example">{RUBRIC} 手写题使用 Python 3.9+ 或 SQLite。</p>
+      {"".join(articles)}</main>'''
+    write_text(GUIDE, document(GUIDE, GUIDE_TITLE, GUIDE_INTRO, body))
+
+
+def guide_markdown(cards, lessons):
+    """Pandoc input. Keep the printable answers in sync with the offline cards."""
+    lines = [f"# {GUIDE_TITLE}", "", GUIDE_INTRO, "", RUBRIC, "", "代码环境为 Python 3.9+ 或 SQLite。", ""]
+    lines.append(r"\begingroup\small")
+    group = None
+    for i, card in enumerate(cards, 1):
+        if card["group"] != group:
+            group = card["group"]
+            lines.extend(["", f"## {group}", ""])
+        lines.append(f'{i}. [{card["title"]}](#{card["id"]})')
+    lines.extend(["", r"\endgroup"])
+    for i, card in enumerate(cards, 1):
+        lines.extend(["", r"\newpage", "", f'# {i:02d}　{card["title"]} {{#{card["id"]}}}',
+                      "", card["prompt"], "", "## 参考解法", ""])
+        lines.extend(f'{j}. {step}' for j, step in enumerate(card["steps"], 1))
+        if "code" in card:
+            lines.extend(["", r"\begingroup\small\setstretch{1.05}", "", "```" + card["language"], card["code"], "```", "", r"\endgroup"])
+        lines.extend(["", "## 追问", "", "**" + card["follow"] + "**", "", card["answer"], ""])
+        links = [f'[{md_text(lessons[k]["title"])}]({pages_url(lessons[k]["path"])})' for k in card["lessons"]]
+        if "source" in card:
+            name, url = card["source"]
+            links.append(f"[{name}]({url})")
+        lines.extend(["复习　" + " · ".join(links), ""])
+        if card["more"]:
+            more = [f"[{label}](#{target})" for target, label in card["more"]]
+            lines.extend(["再练　" + " · ".join(more), ""])
+        if "code" not in card:
+            lines.extend(["", "## 复盘笔记", "", "我还缺哪项证据？换一个条件，我会改变哪项决策？", ""])
+            lines.extend([r"\par\vspace{1.6em}\noindent\textcolor{lightgray}{\rule{\linewidth}{0.4pt}}"] * 4)
+    return "\n".join(lines)
+
+
+def render_landing(tracks, lessons, cards):
     page = INTERVIEW / "index.html"
+    jobs = [c for c in cards if c["group"] == "岗位模拟"]
+    job_options = "".join(f'<option value="{c["id"]}">{e(c["title"].split(" · ")[0])}</option>' for c in jobs)
+    job_links = "".join(f'<a href="{relative_url(page, GUIDE)}#{c["id"]}">{e(c["title"].split(" · ")[0])}</a>' for c in jobs)
     track_nav, panels = [], []
     for track in tracks:
         sections = []
@@ -284,9 +422,11 @@ def render_landing(tracks, lessons):
                 supplement = f'<p>深入讲义：{resource_links(page, resources)}</p>' if resources else ""
                 if fragment := paper_fragment(lesson):
                     supplement += f'<p><a href="{relative_url(page, lesson["path"])}{fragment}">{e(lesson["paper"]["name"])}</a></p>'
-                rows.append(f'''<li class="lesson-row" data-priority="{lesson["priority"]}" data-level="{e(lesson["level"])}">
+                roles = " ".join(c["id"] for c in jobs if lesson["id"] in c["lessons"])
+                keywords = " ".join(part["title"] for part in lesson.get("parts", []))
+                rows.append(f'''<li class="lesson-row" data-roles="{roles}" data-keywords="{e(keywords)}" data-priority="{lesson["priority"]}" data-level="{e(lesson["level"])}">
                   <div>{lesson_link(page, lesson)}<p>{e(lesson["summary"])}</p>{supplement}</div>
-                  <span class="reading-meta">{e(lesson["level"])} · {lesson["duration"]} 分钟</span>
+                  <span class="reading-meta">{lesson["priority"]} · {e(lesson["level"])} · {lesson["duration"]} 分钟</span>
                 </li>''')
             anchor = track["id"] + "-" + section["id"]
             sections.append(f'''<section class="catalog-section" id="{anchor}" data-section>
@@ -319,6 +459,11 @@ def render_landing(tracks, lessons):
       {supplement_nav}
       <nav class="track-nav" aria-label="知识方向">{"".join(track_nav)}</nav>
     </header>
+    <section class="catalog-section" id="jobs">
+      <h2><a href="{relative_url(page, GUIDE)}">社招实战 · {len(cards)} 题</a></h2>
+      <p>先练项目复盘，再选岗位模拟题，最后做手写与测试。<a href="#catalog">直接搜索全部专题 ↓</a></p>
+      <nav class="track-nav" aria-label="社招岗位">{job_links}</nav>
+    </section>
     <section id="paths" class="routes">
       <h2>从适合自己的地方开始</h2>
       <p class="muted">第一次接触时先读例子和示意图。想继续深入，可以接着推公式、运行实验，再看工程问答。</p>
@@ -328,10 +473,13 @@ def render_landing(tracks, lessons):
       <h2 id="catalog-title">全部 {len(lessons)} 个知识点</h2>
       <div class="filters" hidden>
         <label>找一个问题<input id="search" type="search" placeholder="例如 注意力、Agent、显存、GRPO" autocomplete="off"></label>
+        <label>岗位重点<select id="role-filter"><option value="">全部岗位</option>{job_options}</select></label>
         <label>知识方向<select id="track-filter"><option value="">全部方向</option>{choices}</select></label>
         <label>阅读深度<select id="level-filter"><option value="">全部深度</option><option>入门</option><option>进阶</option><option>深入</option></select></label>
+        <label>优先级<select id="priority-filter"><option value="">全部优先级</option>{"".join(f'<option value="{k}">{k} {v}</option>' for k,v in PRIORITIES.items())}</select></label>
         <button type="button" id="clear-filters">清空</button>
       </div>
+      <p id="role-case" hidden><a href="{relative_url(page, GUIDE)}">进入岗位模拟题</a></p>
       <p id="catalog-count" class="muted" role="status" hidden></p>
       <p id="no-results" hidden>没有匹配的专题。试试缩短关键词或清空筛选。</p>
       <noscript><p>启用 JavaScript 后可搜索、运行实验和排版公式。</p></noscript>
@@ -342,8 +490,8 @@ def render_landing(tracks, lessons):
     write_text(page, document(page, "大模型交互学习 · 从直觉到公式", "面向学生、算法工程师和产品经理的大模型图文讲义", body, "catalog.js"))
 
 
-def render_control(control, index):
-    element_id = f"control-{index}"
+def render_control(control, index, prefix=""):
+    element_id = f"{prefix}control-{index}"
     value = control["value"]
     if "options" in control:
         options = []
@@ -410,13 +558,13 @@ def validate_schematic(graph, lesson_id):
             require(0 <= edge.get(field, .5) <= 1, "invalid port offset")
 
 
-def render_schematic(lesson):
+def render_schematic(lesson, prefix=""):
     graph = lesson["schematic"]
     data = json.dumps(graph, ensure_ascii=False).replace("</", "<\\/")
     sources = " · ".join(f'<a href="{e(url)}" target="_blank" rel="noopener noreferrer">{e(title)}</a>' for title, url in graph.get("sources", []))
     provenance = f'<p class="schematic-sources">{sources}</p>' if sources else ""
     return f'''<figure class="mechanism-figure" data-schematic data-lesson-id="{e(lesson["id"])}">
-      <figcaption><h3>{e(graph["title"])}</h3><p id="schematic-caption">{e(graph["caption"])}</p>{provenance}</figcaption>
+      <figcaption><h3>{e(graph["title"])}</h3><p id="{prefix}schematic-caption">{e(graph["caption"])}</p>{provenance}</figcaption>
       <div class="schematic-tools" hidden>
         <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
         <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
@@ -471,19 +619,63 @@ def question_details(pairs):
     return "".join(f'<details><summary>{e(question)}</summary><p>{e(answer)}</p></details>' for question, answer in pairs)
 
 
-def render_lesson(track, section, lesson, previous, following, lessons):
-    page, lab = lesson["path"], lesson["lab"]
-    home = relative_url(page, INTERVIEW / "index.html")
-    controls = "".join(render_control(control, i) for i, control in enumerate(lab["controls"]))
+def render_part(lesson, prefix=""):
+    lab = lesson["lab"]
+    controls = "".join(render_control(control, i, prefix) for i, control in enumerate(lab["controls"]))
     tasks = "".join(f"<li>{e(task)}</li>" for task in lab["tasks"])
     concepts = []
     for title, body in lesson["concepts"]:
         anchor = ' id="paper"' if title == lesson.get("paper", {}).get("name") else ""
         concepts.append(f'<section{anchor}><h3>{e(title)}</h3><p>{e(body)}</p></section>')
+    intuition, worked = lesson["intuition"], lesson["worked"]
+    example_steps = "".join(f"<li>{e(step)}</li>" for step in worked["steps"])
+    pitfalls = "".join(f"<li>{e(item)}</li>" for item in lesson["pitfalls"])
+    return f'''    <section id="{prefix}intuition" class="reading-block intro-block">
+      <h2>{e(intuition["question"])}</h2><p>{e(intuition["answer"])}</p>
+      <div class="everyday-example"><p>{e(intuition["example"])}</p></div>
+      <p class="takeaway">{e(intuition["takeaway"])}</p>
+    </section>
+    <section id="{prefix}visual" class="reading-block"><h2>看清结构与数据流</h2>{render_schematic(lesson, prefix)}{render_state_matrix(lesson)}</section>
+    <section id="{prefix}math" class="reading-block"><h2>把直觉写成公式</h2>{render_math(lesson["math"])}</section>
+    <section class="reading-block worked-example"><h2>{e(worked["title"])}</h2><ol>{example_steps}</ol><p class="worked-conclusion">{e(worked["conclusion"])}</p></section>
+    <section id="{prefix}lab" class="lab-panel" aria-labelledby="{prefix}lab-heading">
+      <div class="lab-heading"><h2 id="{prefix}lab-heading">现在，自己动手试试</h2><p>{e(lab["intro"])}</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="{prefix}lab-controls" class="lab-controls" aria-label="实验参数">{controls}<button type="reset">恢复默认参数</button></form><div id="{prefix}lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul>{tasks}</ul></details>
+    </section>
+    <section id="{prefix}principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts">{"".join(concepts)}</div><aside class="pitfalls"><h3>使用时留意</h3><ul>{pitfalls}</ul></aside></section>'''
+
+
+def experiment_script(lesson, name):
+    code = re.sub(r"</script", lambda match: "<\\/" + match[0][2:], lesson["lab"]["code"], flags=re.IGNORECASE)
+    return f'''  <script>window.{name} = function (p, fmt) {{
+{code}
+  }};</script>'''
+
+
+def render_lesson(track, section, lesson, previous, following, lessons):
+    page = lesson["path"]
+    home = relative_url(page, INTERVIEW / "index.html")
+    if "parts" in lesson:
+        first, second = lesson["parts"]
+        scripts = experiment_script(first, "runLearningExperiment") + "\n" + experiment_script(second, "runSecondExperiment")
+        content = (f'<h2 class="reading-block" id="first">上篇 · {e(first["title"])}</h2>'
+                   + render_part(first)
+                   + f'<h2 class="reading-block" id="second">下篇 · {e(second["title"])}</h2>'
+                   + render_part(second, "second-"))
+        part_nav = '<a href="#first">上篇</a><a href="#lab">实验一</a><a href="#second">下篇</a><a href="#second-lab">实验二</a>'
+        render_redirect(second["path"], page, lesson["title"])
+    else:
+        scripts = experiment_script(lesson, "runLearningExperiment")
+        content = render_part(lesson)
+        part_nav = '<a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a>'
     sources = "".join(f'<li><a href="{e(link)}" target="_blank" rel="noopener noreferrer">{e(label)}</a></li>' for label, link in lesson["sources"])
     implementation = ""
     if sample := lesson.get("implementation"):
         implementation = f'<details><summary>参考实现 · {e(sample["language"])}</summary><pre><code>{e(sample["code"])}</code></pre></details>'
+    cases = case_links(page, lesson.get("cases", []))
+    practice = f'<p class="everyday-example">社招模拟题　{cases}</p>' if cases else ""
     related_links = []
     for entry in lesson.get("related", []):
         if entry in LEGACY:
@@ -501,10 +693,6 @@ def render_lesson(track, section, lesson, previous, following, lessons):
     supplement_nav = '<a href="#deep-dives">深入讲义</a>' if resources else ""
     prev = f'<div><span>上一篇</span>{lesson_link(page, previous)}</div>' if previous else "<div></div>"
     nxt = f'<div><span>下一篇</span>{lesson_link(page, following)}</div>' if following else ""
-    code = re.sub(r"</script", lambda match: "<\\/" + match[0][2:], lab["code"], flags=re.IGNORECASE)
-    intuition, worked = lesson["intuition"], lesson["worked"]
-    example_steps = "".join(f"<li>{e(step)}</li>" for step in worked["steps"])
-    pitfalls = "".join(f"<li>{e(item)}</li>" for item in lesson["pitfalls"])
     prerequisites = " · ".join(e(item) for item in lesson["prerequisites"])
     body = f'''
   <main id="main" class="shell lesson-main">
@@ -513,38 +701,40 @@ def render_lesson(track, section, lesson, previous, following, lessons):
       <p class="eyebrow">{e(lesson["level"])} · 约 {lesson["duration"]} 分钟</p>
       <h1>{e(lesson["title"])}</h1><p class="lead">{e(lesson["summary"])}</p>
       <p class="prerequisites">先了解这些会更顺手　{prerequisites}</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a>{supplement_nav}</nav>
+      <nav aria-label="本页导航">{part_nav}<a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a>{supplement_nav}</nav>
     </header>
-    <section id="intuition" class="reading-block intro-block">
-      <h2>{e(intuition["question"])}</h2><p>{e(intuition["answer"])}</p>
-      <div class="everyday-example"><p>{e(intuition["example"])}</p></div>
-      <p class="takeaway">{e(intuition["takeaway"])}</p>
-    </section>
-    <section id="visual" class="reading-block"><h2>看清结构与数据流</h2>{render_schematic(lesson)}{render_state_matrix(lesson)}</section>
-    <section id="math" class="reading-block"><h2>把直觉写成公式</h2>{render_math(lesson["math"])}</section>
-    <section class="reading-block worked-example"><h2>{e(worked["title"])}</h2><ol>{example_steps}</ol><p class="worked-conclusion">{e(worked["conclusion"])}</p></section>
-    <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
-      <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>{e(lab["intro"])}</p></div>
-      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">{controls}<button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
-      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul>{tasks}</ul></details>
-    </section>
-    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts">{"".join(concepts)}</div><aside class="pitfalls"><h3>使用时留意</h3><ul>{pitfalls}</ul></aside></section>
+{content}
     <section id="faq" class="reading-block"><h2>常见问题</h2>{question_details(lesson["faq"])}</section>
     <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>{render_quiz(lesson["quiz"])}</section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2>{question_details(lesson["interview"])}{implementation}</section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2>{practice}{question_details(lesson["interview"])}{implementation}</section>
     {supplements}{related}
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul>{sources}</ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题">{prev}{nxt}</nav>
   </main>
-  <script>window.runLearningExperiment = function (p, fmt) {{
-{code}
-  }};</script>'''
+{scripts}'''
     write_text(page, document(page, lesson["title"] + " · 大模型交互学习", lesson["summary"], body, "lab.js"))
 
 
-def generate_interview(tracks, lessons):
-    render_landing(tracks, lessons)
+def render_redirect(old, page, title):
+    target = relative_url(old, page)
+    write_text(old, f"""<!doctype html>
+{GENERATED_MARKER}
+<html lang="zh-CN"><head><meta charset="utf-8"><title>{e(title)}</title>
+<link rel="canonical" href="{target}">
+<noscript><meta http-equiv="refresh" content="0; url={target}#second"></noscript>
+</head><body><a href="{target}#second">{e(title)} · 下篇</a>
+<script>
+const id = location.hash.slice(1);
+const part = ["intuition", "visual", "schematic-caption", "math", "lab", "lab-heading", "lab-controls",
+              "lab-results", "principles"].includes(id) || /^control-[0-9]+$/.test(id);
+location.replace("{target}" + (part ? "#second-" + id : location.hash || "#second"));
+</script></body></html>
+""")
+
+
+def generate_interview(tracks, lessons, cards):
+    render_guide(cards, lessons)
+    render_landing(tracks, lessons, cards)
     for track in tracks:
         flat_lessons = list(chain.from_iterable(section["lessons"] for section in track["sections"]))
         previous_by_id = dict(zip((lesson["id"] for lesson in flat_lessons), [None, *flat_lessons]))
@@ -571,13 +761,16 @@ def previous_output(page):
                 and content.readline().rstrip() == GENERATED_MARKER.encode("ascii"))
 
 
-def generate_learning_md():
+def generate_learning_md(pdf_input=None):
     if not LEARNING.is_dir():
         return
     tracks, lessons = [], {}
     if INTERVIEW.is_dir():
         tracks, lessons = load_tracks()
-        generate_interview(tracks, lessons)
+        cards = load_cards(lessons)
+        generate_interview(tracks, lessons, cards)
+        if pdf_input:
+            write_text(pdf_input, guide_markdown(cards, lessons))
     landing = INTERVIEW / "index.html"
     lines = [
         "# 7.learning (交互式图解与讲义)",
@@ -591,11 +784,17 @@ def generate_learning_md():
             "",
             f"共 {len(lessons)} 个专题。每页包含通俗讲解、可逐步查看的示意图、LaTeX 公式、计算例子、交互实验和常见问答。",
             "",
-            f"[打开专题目录与学习路线]({live})",
+            f"[打开专题目录与学习路线]({live}) · [社招实战题单]({pages_url(GUIDE)})",
+            "",
+            "### 社招岗位模拟",
+            "",
+            *[f'* [{c["title"]}]({pages_url(GUIDE)}#{c["id"]})' for c in cards if c["group"] == "岗位模拟"],
             "",
         ])
         if resources:
             lines.extend([
+                "### 深入讲义",
+                "",
                 f"另有 {len(resources)} 篇深入讲义，按下方对应知识点提供交互版与 Markdown。",
                 "",
                 f"[深入讲义目录]({pages_url(INTERVIEW / 'deep-dives.html')}) · "
@@ -620,7 +819,8 @@ def generate_learning_md():
                         lines.append(f'  * 深入讲义：[{md_text(resource["title"])}]({pages_url(resource["path"])}) · [Markdown]({markdown})')
                 lines.append("")
 
-    generated = {landing, *(lesson["path"] for lesson in lessons.values())} if tracks else set()
+    generated = {landing, GUIDE, *(lesson["path"] for lesson in lessons.values())} if tracks else set()
+    generated.update(part["path"] for lesson in lessons.values() for part in lesson.get("parts", []))
     if tracks and deep_dives(lessons):
         generated.add(INTERVIEW / "deep-dives.html")
         generated.update(resource["path"] for resource in deep_dives(lessons).values())
@@ -665,4 +865,7 @@ def generate_learning_md():
 
 
 if __name__ == "__main__":
-    generate_learning_md()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--interview-pdf-input", type=Path, help="Write the interview workbook for Pandoc")
+    generate_learning_md(parser.parse_args().interview_pdf_input)

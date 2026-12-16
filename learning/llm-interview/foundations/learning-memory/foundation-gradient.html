@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型怎样从“答错了”变成下一次更接近？ 梯度下降按损失的局部变化率更新参数。">
   <title>梯度下降 · 沿着误差减少的方向改参数 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>梯度下降 · 沿着误差减少的方向改参数</h1><p class="lead">模型怎样从“答错了”变成下一次更接近？ 梯度下降按损失的局部变化率更新参数。</p>
       <p class="prerequisites">先了解这些会更顺手　能进行加减乘除 · 知道表格的一行可以表示一条数据</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>模型怎样从“答错了”变成下一次更接近？</h2><p>练习投篮时，球总落在篮筐左侧，就会试着向右调整。模型训练也需要一个告诉它往哪改的信号。损失衡量预测偏离目标多少，梯度描述参数向正方向微调时损失怎样变化。梯度下降沿相反方向修改参数，学习率控制一次改多大。步子过大可能来回震荡，过小则进展缓慢。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>目标数字为 3，当前参数为 0，损失设成 (w−3)²。梯度是 2(w−3)=−6。学习率为 0.1 时，新参数为 0−0.1×(−6)=0.6。下面逐步观察误差如何变化。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">学习率</label><output for="control-0" data-unit="" aria-hidden="true">0.1</output></div>
             <input id="control-0" name="lr" type="range" min="0.05" max="1.2" step="0.05" value="0.1">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>局部更新幅度过大可以反复跨过最小值，示例可直接观察。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>学习率该怎么选？</summary><p>可先用小规模实验看损失是否稳定下降、梯度是否异常和任务是否进步，再配合预热与衰减。不存在能对所有模型和数据通用的一个最佳常数。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>梯度下降按损失的局部变化率更新参数。玩具平方损失能展示步长过大的震荡，真实训练还受到数据噪声、优化器和复杂损失曲面的影响。 步长过大可能跨过目标反复震荡甚至发散。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#ml">机器学习基础 · 为什么准确率 99% 仍不可用</a></p><details><summary>学习率该怎么选？</summary><p>可先用小规模实验看损失是否稳定下降、梯度是否异常和任务是否进步，再配合预热与衰减。不存在能对所有模型和数据通用的一个最佳常数。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>梯度下降按损失的局部变化率更新参数。玩具平方损失能展示步长过大的震荡，真实训练还受到数据噪声、优化器和复杂损失曲面的影响。 步长过大可能跨过目标反复震荡甚至发散。</p></details></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://d2l.ai/chapter_optimization/gd.html" target="_blank" rel="noopener noreferrer">Dive into Deep Learning · Gradient Descent</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../first-steps/foundation-softmax.html">概率与 Softmax · 给候选分配一块蛋糕</a></div><div><span>下一篇</span><a href="foundation-backprop.html">反向传播 · 谁该为这次错误负责</a></div></nav>

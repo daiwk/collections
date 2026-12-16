@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="从“把分数变成概率”讲起，手写不易溢出的归一化，并处理被屏蔽的位置。">
   <title>手写稳定 Masked Softmax · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,26 +150,26 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-coding">手写代码</a></nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">手写与系统设计</a><span>/</span><a href="../../index.html#practice-coding">手写代码</a></nav>
     <header class="lesson-heading">
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>手写稳定 Masked Softmax</h1><p class="lead">从“把分数变成概率”讲起，手写不易溢出的归一化，并处理被屏蔽的位置。</p>
       <p class="prerequisites">先了解这些会更顺手　知道概率总和为 1 · 理解指数与除法的基本含义</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>分数整体都加一千，为什么概率应该保持不变？</h2><p>一次投票有四个候选位置，模型先给它们打分，再把分数变成总和为 1 的概率。只要大家都加相同分数，相对偏好并没有改变。但计算机直接对很大的分数取指数，可能超出可表示范围。稳定 Softmax 利用共同平移不改变概率的性质，先减去有效位置的最大值，再取指数和归一化。屏蔽位置则完全不参与分母。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>四个分数固定为 1、0、−2、3，再共同加一个常数。拖动整体平移量，观察直接指数在极大或极小值下失效，而稳定实现保持相对概率。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">整体平移量</label><output for="control-0" data-unit="" aria-hidden="true">760</output></div>
             <input id="control-0" name="shift" type="range" min="-1000" max="1000" step="20" value="760">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>提前确定输出语义能防止 NaN，并保留输入形状。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何测试多维与全屏蔽情况？</summary><p>覆盖共同平移、单个有效项、全屏蔽、极大正负数和 mask 广播。与可信实现按容差对齐，检查有效行概率和约为 1，全屏蔽行符合明确约定。</p></details><details><summary>怎么写单测？</summary><p>覆盖巨大正负值、共同平移不变性、全屏蔽、单个有效项、掩码长度不匹配和概率和。用容差比较浮点结果。</p></details><details><summary>参考实现 · Python</summary><pre><code>from math import exp
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../interview.html#tokens">手写交叉熵 · 忽略标签与数值稳定</a> · <a href="../interview.html#attention">手写因果注意力 · 解码时别遮住历史</a> · <a href="../interview.html#sampling">手写 Top-p · 边界 token 留不留</a></p><details><summary>如何测试多维与全屏蔽情况？</summary><p>覆盖共同平移、单个有效项、全屏蔽、极大正负数和 mask 广播。与可信实现按容差对齐，检查有效行概率和约为 1，全屏蔽行符合明确约定。</p></details><details><summary>怎么写单测？</summary><p>覆盖巨大正负值、共同平移不变性、全屏蔽、单个有效项、掩码长度不匹配和概率和。用容差比较浮点结果。</p></details><details><summary>参考实现 · Python</summary><pre><code>from math import exp
 
 def masked_softmax(logits, keep):
     if len(logits) != len(keep):

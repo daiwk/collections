@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用检查点间隔估计中断后的返工，理解持久任务状态。">
   <title>长任务恢复 · 记下可重做和不可重做的边界 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>长任务恢复 · 记下可重做和不可重做的边界</h1><p class="lead">用检查点间隔估计中断后的返工，理解持久任务状态。</p>
       <p class="prerequisites">先了解这些会更顺手　有保存文档和从保存点恢复的经验</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>Agent 工作两小时后中断，怎样避免从头再来？</h2><p>写论文时定期保存文档，断电后只损失最近一小段工作。长任务 Agent 也需要检查点，将目标、当前阶段、产物位置、外部任务 ID 和已完成写操作持久化。恢复时重新核对真实世界，再从未完成部分继续。保存聊天并不等于保存外部操作状态，创建订单与运行后台作业都需要稳定标识。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>平均故障间隔固定 120 分钟。改变保存间隔与保存耗时，比较近似开销。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">保存间隔</label><output for="control-0" data-unit="分钟" aria-hidden="true">10 分钟</output></div>
             <input id="control-0" name="interval" type="range" min="2" max="60" step="2" value="10">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>均匀位置的平均年龄为间隔的一半，即 5 分钟。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样保证多文件检查点一致？</summary><p>先写到暂存版本，校验所有文件与元数据完整后再发布一个可恢复索引。读取端只选择已发布版本，并检查输入版本、任务句柄与产物校验和。</p></details><details><summary>什么时候要额外保存？</summary><p>不可安全重复的外部动作前后、阶段产物验收后，以及交给其他系统运行长作业时。周期保存处理一般返工，关键边界保存处理副作用一致性。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#agent">Agent 应用 · 跨系统写入与断点恢复</a> · <a href="../../practice/interview.html#dag">手写 DAG · 并行任务何时能结束</a></p><details><summary>怎样保证多文件检查点一致？</summary><p>先写到暂存版本，校验所有文件与元数据完整后再发布一个可恢复索引。读取端只选择已发布版本，并检查输入版本、任务句柄与产物校验和。</p></details><details><summary>什么时候要额外保存？</summary><p>不可安全重复的外部动作前后、阶段产物验收后，以及交给其他系统运行长作业时。周期保存处理一般返工，关键边界保存处理副作用一致性。</p></details></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents" target="_blank" rel="noopener noreferrer">Anthropic 长运行 Agent（2025-11）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="agent-budget-stop.html">预算与停止 · 下一轮还值得做吗</a></div><div><span>下一篇</span><a href="agent-sandbox.html">沙箱与最小权限 · 给行动划出可执行范围</a></div></nav>

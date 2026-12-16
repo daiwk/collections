@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="同样的训练预算，模型越大越好吗？ 固定训练计算时，参数与数据要共同配置。">
   <title>Scaling Law 与计算预算 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>Scaling Law 与计算预算</h1><p class="lead">同样的训练预算，模型越大越好吗？ 固定训练计算时，参数与数据要共同配置。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>同样的训练预算，模型越大越好吗？</h2><p>把训练模型想成培养一位阅读者。脑容量很大却只读很少材料，知识覆盖会不足。读了很多材料却容量太小，也可能记不住复杂规律。Scaling Law 用一组实验拟合这种“容量、数据、损失”关系，再为给定计算预算寻找合适组合。规律来自特定数据和训练设置，换领域后需要重新校准。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>按简化训练量 6ND，10B 参数读 200B token，与 20B 参数读 100B token 的理论矩阵计算相近。两者的质量未必相同，而且后者在每次推理时通常需要更多权重计算。下面的损失曲线使用教学系数。 固定 C，用示例系数计算若干网络规模的拟合 loss。数值仅为演示，不复制论文系数。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">训练预算</label><output for="control-0" data-unit="×10²¹ FLOPs" aria-hidden="true">6 ×10²¹ FLOPs</output></div>
             <input id="control-0" name="compute" type="range" min="1" max="24" step="1" value="6">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>更换数据或架构后，拟合系数可能变化。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样推导最优 N 和 D 的关系？</summary><p>将 D=C/(6N) 代入 L，令对 log N 的导数为零，得到 αA N⁻ᵅ=βB D⁻ᵝ。两种加权误差的边际贡献相等。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></details><details><summary>为什么小模型可能值得训练超过计算最优点？</summary><p>大量推理请求会放大参数量带来的常驻内存和算量成本，提高训练 token 可换取较低服务成本下的任务质量。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#base">基模预训练 · 算力怎么分给数据和参数</a></p><details><summary>怎样推导最优 N 和 D 的关系？</summary><p>将 D=C/(6N) 代入 L，令对 log N 的导数为零，得到 αA N⁻ᵅ=βB D⁻ᵝ。两种加权误差的边际贡献相等。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></details><details><summary>为什么小模型可能值得训练超过计算最优点？</summary><p>大量推理请求会放大参数量带来的常驻内存和算量成本，提高训练 token 可换取较低服务成本下的任务质量。 固定训练计算时，参数与数据要共同配置。经验损失拟合用于指导实验，长上下文、重算、硬件效率和生命周期推理成本还需另行核算。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../03-pretraining/deep-dives/pretraining-data-scaling.html">预训练数据与 Scaling Laws</a>（<a href="../03-pretraining/deep-dives/pretraining-data-scaling.md">Markdown</a>）<p>从原始语料到有效训练 token，在固定预算下设计可解释的对照实验。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../03-pretraining/data-mixture.html">预训练数据配比与去重</a></li><li><a href="../03-pretraining/lr-token-schedule.html">学习率调度与有效 Token 计数</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Chinchilla 与计算最优训练</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

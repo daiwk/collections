@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。">
   <title>NCCL Collective 与 Ring 估算 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 12 分钟</p>
       <h1>NCCL Collective 与 Ring 估算</h1><p class="lead">集合通信的选择由结果需要落在哪些设备上决定，算法和拓扑再影响实际耗时。</p>
       <p class="prerequisites">先了解这些会更顺手　理解求和与数组切片 · 知道不同 GPU 可以相互发送张量</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>“大家汇总数据”到底有几种不同做法？</h2><p>四个小组都有成绩表。若每组最后都要完整总分，用 AllReduce。若每组只负责总分表的一段，可以用 ReduceScatter。若每组各有完整表的一段，希望所有组拼出整张表，用 AllGather。若每组要把不同部分分别送给不同组，用 AllToAll。这些集合通信的区别在于输入输出应在哪里，先理解语义，才知道通信算法有没有做对。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>以 Q 为完整张量或每 rank 的 AllToAll 输入总大小，分别估算每 rank 发送字节。不计接收与 self-copy。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">通信组 rank 数</label></div>
             <select id="control-0" name="ranks"><option value="2">2</option><option value="4">4</option><option value="8" selected>8</option><option value="16">16</option><option value="32">32</option></select>
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>每个目标接收每个发送 rank 为它准备的分片。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>8 卡 1 GB AllReduce，为什么算法带宽和总线带宽口径不同？</summary><p>算法带宽是输入张量字节除以时间。nccl-tests 的 AllReduce 总线带宽由算法带宽乘 2(P−1)/P 得出，用数据搬运因子便于比较同类通信。</p></details><details><summary>小消息的 ring 估算主要受什么影响？</summary><p>Q/B 变小时，随 P 线性增长的轮数和启动延迟更显著。可通过 nccl-tests 做消息大小和拓扑的实测曲线。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#training">训练 Infra · 显存够了，扩卡却变慢</a></p><details><summary>8 卡 1 GB AllReduce，为什么算法带宽和总线带宽口径不同？</summary><p>算法带宽是输入张量字节除以时间。nccl-tests 的 AllReduce 总线带宽由算法带宽乘 2(P−1)/P 得出，用数据搬运因子便于比较同类通信。</p></details><details><summary>小消息的 ring 估算主要受什么影响？</summary><p>Q/B 变小时，随 P 线性增长的轮数和启动延迟更显著。可通过 nccl-tests 做消息大小和拓扑的实测曲线。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="expert-parallel-routing.html">Expert Parallel 与 AllToAll</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html" target="_blank" rel="noopener noreferrer">NCCL Collective Operations</a></li><li><a href="https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md" target="_blank" rel="noopener noreferrer">NCCL Tests 性能口径</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></div><div><span>下一篇</span><a href="tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></div></nav>

@@ -4,9 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="从两个相似搜索工具出发，理解工具名、参数、说明和结果格式。">
-  <title>工具设计 · 让模型选对并填对参数 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <meta name="description" content="从选对工具到校验参数，分别检查格式、业务约束和执行权限。">
+  <title>工具设计与结构化输出 · 大模型交互学习</title>
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,28 +150,28 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
     <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#agents">Agent 与智能应用</a><span>/</span><a href="../../index.html#agents-agent-tools">工具与执行可靠性</a></nav>
     <header class="lesson-heading">
-      <p class="eyebrow">进阶 · 约 12 分钟</p>
-      <h1>工具设计 · 让模型选对并填对参数</h1><p class="lead">从两个相似搜索工具出发，理解工具名、参数、说明和结果格式。</p>
-      <p class="prerequisites">先了解这些会更顺手　知道函数接受输入并返回结果</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <p class="eyebrow">进阶 · 约 24 分钟</p>
+      <h1>工具设计与结构化输出</h1><p class="lead">从选对工具到校验参数，分别检查格式、业务约束和执行权限。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道函数接受输入并返回结果 · 见过表单中的必填字段 · 知道数字与字符串是不同的数据类型</p>
+      <nav aria-label="本页导航"><a href="#first">上篇</a><a href="#lab">实验一</a><a href="#second">下篇</a><a href="#second-lab">实验二</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
-    <section id="intuition" class="reading-block intro-block">
+<h2 class="reading-block" id="first">上篇 · 工具设计 · 让模型选对并填对参数</h2>    <section id="intuition" class="reading-block intro-block">
       <h2>工具明明能用，为什么模型还是总选错？</h2><p>想象商场里两扇门都写着“查询”。一扇查询商品库存，另一扇查询订单，顾客很容易走错。模型面对工具列表也有类似困难。工具需要说明适用场景、必填参数和返回内容。再强的模型也会受含糊描述影响。把用户语言中的目标映射到清晰的工具契约，可以减少选择错误和参数错误，也方便工程师复现问题。</p>
       <div class="everyday-example"><p>“查昨天订单”需要订单搜索，参数可以明确为起止时间和订单状态。库存搜索则接受商品编号与仓库。若两个工具都叫 search、都接受自由文本 query，模型需要猜测更多隐藏规则，错误更难归因。</p></div>
       <p class="takeaway">工具可用性需要联合衡量选择、参数和执行，单看 API 可用率会漏掉前两类错误。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>分别调整工具选择、参数和执行成功率。三项按条件概率计算。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">选择正确率</label><output for="control-0" data-unit="%" aria-hidden="true">90 %</output></div>
             <input id="control-0" name="selection" type="range" min="50" max="100" step="1" value="90">
@@ -211,8 +211,44 @@ body.diagram-expanded { overflow: hidden; }
           </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
       <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>只提高执行成功率，观察选择错误是否会消失。</li><li>让三项都达到 99%，比较整体和单项的差距。</li></ul></details>
     </section>
-    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>工具契约</h3><p>工具描述应说明何时使用、何时返回空结果、调用是否改变外部状态。输入约束用结构化字段表达，输出保留稳定 ID。这样模型选择与后端执行之间有可检查的接口。</p></section><section><h3>观察真实错误</h3><p>收集代表性任务的工具选择和参数，对错误按类别归因。名称冲突、默认值歧义和结果过长，通常需要不同修复。用固定任务集比较改动后的结果。</p></section><section><h3>保持输出节制</h3><p>工具可提供摘要与详情两种返回方式。先给模型下一步需要的信息，允许按 ID 继续获取详情。结果压缩时保留错误标记和分页信息，避免信息不全却看起来完整。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把空结果、权限失败和服务异常都返回为空列表，会让模型错误判断事实。</li><li>实验中的条件概率由人为指定，线上需从带标注的调用记录估计。</li></ul></aside></section>
-    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>工具函数越少越好吗？</summary><p>数量本身不能决定好坏。关键是每个工具职责清楚且易于区分。把完全不同的业务塞进一个万能函数，可能减少工具数却增加参数和描述的歧义。</p></details><details><summary>如何评估工具说明改写？</summary><p>用同一组用户任务测选择正确率、参数有效率和任务完成率。再看调用数与延迟是否变化。少数漂亮演示不足以说明工具对真实流量都更友好。</p></details><details><summary>结构校验能解决所有参数错误吗？</summary><p>它能抓住类型、必填和枚举问题。一个格式正确但属于其他用户的订单 ID，仍需权限和业务校验。结构约束、身份绑定与执行反馈共同起作用。</p></details></section>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>工具契约</h3><p>工具描述应说明何时使用、何时返回空结果、调用是否改变外部状态。输入约束用结构化字段表达，输出保留稳定 ID。这样模型选择与后端执行之间有可检查的接口。</p></section><section><h3>观察真实错误</h3><p>收集代表性任务的工具选择和参数，对错误按类别归因。名称冲突、默认值歧义和结果过长，通常需要不同修复。用固定任务集比较改动后的结果。</p></section><section><h3>保持输出节制</h3><p>工具可提供摘要与详情两种返回方式。先给模型下一步需要的信息，允许按 ID 继续获取详情。结果压缩时保留错误标记和分页信息，避免信息不全却看起来完整。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>把空结果、权限失败和服务异常都返回为空列表，会让模型错误判断事实。</li><li>实验中的条件概率由人为指定，线上需从带标注的调用记录估计。</li></ul></aside></section><h2 class="reading-block" id="second">下篇 · 结构化输出 · 把文本变成可检查的数据</h2>    <section id="second-intuition" class="reading-block intro-block">
+      <h2>模型说“已提取”，程序为什么仍然读不懂结果？</h2><p>用户输入是自然语言，后端程序通常要读固定字段。就像填写报销单，金额应该是数字，币种应该来自指定列表，必填项需要补齐。JSON Schema 可以描述这些结构规则，受约束生成和校验帮助结果进入程序。格式符合要求之后，仍然需要检查金额、日期和身份是否与原始证据一致。</p>
+      <div class="everyday-example"><p>要从发票提取金额和币种。文本“约一百美元”很容易读懂，但程序要明确 amount=100、currency=USD，并保留发票来源。金额类型正确却读错小数点，也会通过结构校验，所以还要核对原图或原文。</p></div>
+      <p class="takeaway">有限修正可提高格式通过率，同时增加调用量。事实核对仍需独立检查。</p>
+    </section>
+    <section id="second-visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="agent-structured-output">
+      <figcaption><h3>JSON 格式、结构规则与业务约束三道检查</h3><p id="second-schematic-caption">三道验证分别检查能否解析、字段是否符合 schema、业务含义是否成立。示例记录中的价格格式正确，也可能因金额为负而被业务规则拒绝。错误码送入修复回路，只有全部通过的对象进入数据库。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "JSON 格式、结构规则与业务约束三道检查", "caption": "三道验证分别检查能否解析、字段是否符合 schema、业务含义是否成立。示例记录中的价格格式正确，也可能因金额为负而被业务规则拒绝。错误码送入修复回路，只有全部通过的对象进入数据库。", "width": 1000, "height": 655, "nodes": [{"id": "raw", "x": 45, "y": 80, "w": 260, "h": 74, "label": "模型输出文本", "sub": "{\"sku\":\"A\",\"price\":-2}", "kind": "tensor", "tone": "plain", "detail": "模型输出文本 在这个例子中表示 {\"sku\":\"A\",\"price\":-2}。它接收受限修复的输入或状态。其结果沿图中所标的数据或控制关系到达JSON 解析。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "parse", "x": 390, "y": 80, "w": 190, "h": 74, "label": "JSON 解析", "sub": "语法与编码", "kind": "op", "tone": "plain", "detail": "JSON 解析 在这个例子中表示 语法与编码。它接收模型输出文本的输入或状态。其结果沿图中所标的数据或控制关系到达Schema 验证、解析错误。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "schema", "x": 735, "y": 80, "w": 190, "h": 74, "label": "Schema 验证", "sub": "sku:string · price:number", "kind": "op", "tone": "plain", "detail": "Schema 验证 在这个例子中表示 sku:string · price:number。它接收JSON 解析的输入或状态。其结果沿图中所标的数据或控制关系到达业务规则、结构错误。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "business", "x": 735, "y": 280, "w": 190, "h": 95, "label": "业务规则", "sub": "price ≥ 0", "kind": "decision", "tone": "amber", "detail": "业务规则 在这个例子中表示 price ≥ 0。它接收Schema 验证的输入或状态。其结果沿图中所标的数据或控制关系到达合格记录、业务拒绝。各出口的条件写在箭头旁，只有满足条件才沿对应分支继续。"}, {"id": "accepted", "x": 735, "y": 500, "w": 190, "h": 74, "label": "合格记录", "sub": "可存储的业务对象", "kind": "store", "tone": "teal", "detail": "合格记录 在这个例子中表示 可存储的业务对象。它接收业务规则的输入或状态。存储节点保留可重新读取的记录，读取结果与执行状态需要一起核对。"}, {"id": "syntaxerr", "x": 45, "y": 280, "w": 190, "h": 74, "label": "解析错误", "sub": "非法 JSON / 截断", "kind": "tensor", "tone": "plain", "detail": "解析错误 在这个例子中表示 非法 JSON / 截断。它接收JSON 解析的输入或状态。其结果沿图中所标的数据或控制关系到达受限修复。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "typeerr", "x": 390, "y": 280, "w": 190, "h": 74, "label": "结构错误", "sub": "缺字段 / 类型不符", "kind": "tensor", "tone": "plain", "detail": "结构错误 在这个例子中表示 缺字段 / 类型不符。它接收Schema 验证的输入或状态。其结果沿图中所标的数据或控制关系到达受限修复。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "repair", "x": 390, "y": 500, "w": 190, "h": 74, "label": "受限修复", "sub": "错误字段 + 原始请求", "kind": "op", "tone": "plain", "detail": "受限修复 在这个例子中表示 错误字段 + 原始请求。它接收解析错误、结构错误、业务拒绝的输入或状态。其结果沿图中所标的数据或控制关系到达模型输出文本。箭头旁的字段或数值说明这一步真正传递的对象。"}, {"id": "reject", "x": 45, "y": 500, "w": 190, "h": 74, "label": "业务拒绝", "sub": "负金额 / ID 不存在", "kind": "tensor", "tone": "plain", "detail": "业务拒绝 在这个例子中表示 负金额 / ID 不存在。它接收业务规则的输入或状态。其结果沿图中所标的数据或控制关系到达受限修复。箭头旁的字段或数值说明这一步真正传递的对象。"}], "edges": [{"from": "raw", "to": "parse", "fromPort": "right", "toPort": "left", "kind": "data", "label": "原始字节"}, {"from": "parse", "to": "schema", "fromPort": "right", "toPort": "left", "kind": "data", "label": "解析对象"}, {"from": "schema", "to": "business", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "字段合法"}, {"from": "business", "to": "accepted", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "业务合法"}, {"from": "parse", "to": "syntaxerr", "fromPort": "bottom", "toPort": "right", "kind": "data", "label": "语法失败", "points": [[485, 230], [330, 230], [330, 317]]}, {"from": "schema", "to": "typeerr", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "结构失败", "points": [[830, 210], [485, 210]]}, {"from": "business", "to": "reject", "fromPort": "left", "toPort": "top", "kind": "data", "label": "业务失败", "points": [[665, 327.5], [665, 450], [140, 450]]}, {"from": "syntaxerr", "to": "repair", "fromPort": "bottom", "toPort": "left", "kind": "data", "label": "错误信息", "points": [[140, 420], [330, 420], [330, 537]]}, {"from": "typeerr", "to": "repair", "fromPort": "bottom", "toPort": "top", "kind": "data", "label": "字段差异"}, {"from": "reject", "to": "repair", "fromPort": "right", "toPort": "left", "kind": "data", "label": "约束反馈"}, {"from": "repair", "to": "raw", "fromPort": "left", "toPort": "bottom", "kind": "return", "label": "重新生成", "points": [[330, 537], [330, 220], [175, 220]]}], "groups": [], "notes": []}</script>
+    </figure></section>
+    <section id="second-math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="P_{\mathrm{valid}}=1-(1-p)^k">P_{\mathrm{valid}}=1-(1-p)^k</div></div>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="p" data-display="inline">p</span></dt><dd>每次独立尝试通过结构校验的概率</dd></div><div><dt><span class="latex-inline" data-latex="k" data-display="inline">k</span></dt><dd>最多尝试次数</dd></div><div><dt><span class="latex-inline" data-latex="P_{\mathrm{valid}}" data-display="inline">P_{\mathrm{valid}}</span></dt><dd>至少一次得到合法结构的概率</dd></div></dl><p>只要一次尝试通过就结束，全部失败的概率是单次失败率的 k 次方。真实重试会共享相同错误原因，独立假设偏乐观。格式成功率与事实正确率需要分别测量。</p></section></section>
+    <section class="reading-block worked-example"><h2>一次修正是否值得？</h2><ol><li>单次结构合法率为 80%。</li><li>允许两次独立尝试，全部失败概率为 0.2²，即 4%。</li><li>至少一次结构合法的概率是 96%。</li></ol><p class="worked-conclusion">有限修正可提高格式通过率，同时增加调用量。事实核对仍需独立检查。</p></section>
+    <section id="second-lab" class="lab-panel" aria-labelledby="second-lab-heading">
+      <div class="lab-heading"><h2 id="second-lab-heading">现在，自己动手试试</h2><p>调整单次结构合法率和最多尝试次数，比较成功概率与期望调用量。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="second-lab-controls" class="lab-controls" aria-label="实验参数">
+          <div class="lab-control">
+            <div><label for="second-control-0">单次合法率</label><output for="second-control-0" data-unit="%" aria-hidden="true">80 %</output></div>
+            <input id="second-control-0" name="valid" type="range" min="10" max="100" step="5" value="80">
+          </div>
+          <div class="lab-control">
+            <div><label for="second-control-1">最多尝试次数</label><output for="second-control-1" data-unit="" aria-hidden="true">2</output></div>
+            <input id="second-control-1" name="tries" type="range" min="1" max="6" step="1" value="2">
+          </div><button type="reset">恢复默认参数</button></form><div id="second-lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>把合法率设为 100%，看期望调用数。</li><li>比较 80% 和 30% 合法率时增加一次重试的效果。</li></ul></details>
+    </section>
+    <section id="second-principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>Schema 的职责</h3><p>JSON Schema 描述数据类型、属性和约束。生成服务支持的能力存在差异，因此应按当前接口说明测试。执行端仍运行校验器，避免只依赖提示词中的格式要求。</p></section><section><h3>表达缺失值</h3><p>对无法从原文确定的字段，可以在业务允许时表达 null、未知或缺失原因。明确缺失语义能帮助后续补问，也能避免模型为了填写所有字段而猜测。</p></section><section><h3>受约束生成与重试</h3><p>受约束解码在生成过程中限制可选 token，校验后修复则发生在生成之后。两者都需要监控拒绝、截断与接口错误，不能把这些状态当作正常业务数据。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>将 null 自动转成 0，会把未知金额变成确定事实。</li><li>实验只计算结构通过概率，错误相关和事实准确率都需另测。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>工具函数越少越好吗？</summary><p>数量本身不能决定好坏。关键是每个工具职责清楚且易于区分。把完全不同的业务塞进一个万能函数，可能减少工具数却增加参数和描述的歧义。</p></details><details><summary>如何评估工具说明改写？</summary><p>用同一组用户任务测选择正确率、参数有效率和任务完成率。再看调用数与延迟是否变化。少数漂亮演示不足以说明工具对真实流量都更友好。</p></details><details><summary>结构校验能解决所有参数错误吗？</summary><p>它能抓住类型、必填和枚举问题。一个格式正确但属于其他用户的订单 ID，仍需权限和业务校验。结构约束、身份绑定与执行反馈共同起作用。</p></details><details><summary>输出 JSON 就一定结构正确吗？</summary><p>合法 JSON 只保证能解析。Schema 还能检查必填、类型和允许值。例如金额为字符串的 JSON 可以合法，但可能不符合 amount 必须为数字的业务接口。</p></details><details><summary>结构化输出能降低哪些人工工作？</summary><p>它可以减少手工复制和字段整理。评估时分别看结构通过率、字段准确率、缺失值比例和人工修正时长，避免只统计能被程序读入的比例。</p></details><details><summary>重试应该怎样设上限？</summary><p>根据延迟和成本预算限制尝试次数。对稳定出现的错误，如不受支持的 Schema 或缺少来源，应直接修正配置或补信息，重复生成通常无法解决。</p></details></section>
     <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>工具函数越少越好吗？</legend>
@@ -225,15 +261,30 @@ body.diagram-expanded { overflow: hidden; }
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 99%</label><label><input type="radio" name="quiz-2" value="1"> 94.7%</label><label><input type="radio" name="quiz-2" value="2"> 84.6%</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>完整链路为 0.9×0.95×0.99，约 84.6%。</p>
+      </fieldset>
+      <fieldset class="quiz-question" data-answer="2">
+        <legend>输出 JSON 就一定结构正确吗？</legend>
+        <div class="quiz-options"><label><input type="radio" name="quiz-3" value="0"> 只要 JSON 能解析，金额与来源就一定正确</label><label><input type="radio" name="quiz-3" value="1"> 字段类型正确就能省去权限校验</label><label><input type="radio" name="quiz-3" value="2"> 合法 JSON 只保证能解析</label></div>
+        <p class="feedback" role="status"></p>
+        <p class="explanation" hidden>合法 JSON 只保证能解析。Schema 还能检查必填、类型和允许值。例如金额为字符串的 JSON 可以合法，但可能不符合 amount 必须为数字的业务接口。</p>
+      </fieldset>
+      <fieldset class="quiz-question" data-answer="0">
+        <legend>单次结构合法率 80%，允许两次独立尝试，至少一次合法率是多少？</legend>
+        <div class="quiz-options"><label><input type="radio" name="quiz-4" value="0"> 96%</label><label><input type="radio" name="quiz-4" value="1"> 160%</label><label><input type="radio" name="quiz-4" value="2"> 80%</label></div>
+        <p class="feedback" role="status"></p>
+        <p class="explanation" hidden>全部失败概率为 20%×20%=4%，至少一次合法为 96%。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何诊断工具改名后任务表现下降？</summary><p>固定任务集与模型配置，比较工具选择、参数有效性和执行结果。检查名称与既有描述是否冲突，再对错误案例做定向修正与相关回归。</p></details><details><summary>结构校验能解决所有参数错误吗？</summary><p>它能抓住类型、必填和枚举问题。一个格式正确但属于其他用户的订单 ID，仍需权限和业务校验。结构约束、身份绑定与执行反馈共同起作用。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#agent">Agent 应用 · 跨系统写入与断点恢复</a></p><details><summary>如何诊断工具改名后任务表现下降？</summary><p>固定任务集与模型配置，比较工具选择、参数有效性和执行结果。检查名称与既有描述是否冲突，再对错误案例做定向修正与相关回归。</p></details><details><summary>结构校验能解决所有参数错误吗？</summary><p>它能抓住类型、必填和枚举问题。一个格式正确但属于其他用户的订单 ID，仍需权限和业务校验。结构约束、身份绑定与执行反馈共同起作用。</p></details><details><summary>如何区分格式失败与信息缺失？</summary><p>结构校验给出字段类型与约束错误，来源检查给出证据缺失。信息缺失应允许未知或补问，不能通过不断重试逼模型填入不存在的事实。</p></details><details><summary>重试应该怎样设上限？</summary><p>根据延迟和成本预算限制尝试次数。对稳定出现的错误，如不受支持的 Schema 或缺少来源，应直接修正配置或补信息，重复生成通常无法解决。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/agent-tools-reliability.html">Agent 工具与可靠性</a>（<a href="deep-dives/agent-tools-reliability.md">Markdown</a>）<p>从“猜你想看”走到“替你完成任务”。以购物助手为例，区分可学习的策略、可验证的动作和必须由系统维护的状态。</p></li></ul></section>
     
-    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.anthropic.com/research/writing-tools-for-agents" target="_blank" rel="noopener noreferrer">Anthropic 工具设计（2025-09）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../agent-basics/agent-planning-dag.html">任务规划 · 找到能并行的工作</a></div><div><span>下一篇</span><a href="agent-structured-output.html">结构化输出 · 把文本变成可检查的数据</a></div></nav>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.anthropic.com/research/writing-tools-for-agents" target="_blank" rel="noopener noreferrer">Anthropic 工具设计（2025-09）</a></li><li><a href="https://json-schema.org/understanding-json-schema/reference/object" target="_blank" rel="noopener noreferrer">JSON Schema 对象约束</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../agent-basics/agent-planning-dag.html">任务规划 · 找到能并行的工作</a></div><div><span>下一篇</span><a href="agent-retries.html">工具重试与幂等执行</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const a=p.selection/100,b=p.args/100,c=p.execution/100;return {metrics:[['完整调用成功率',fmt(a*b*c*100,2)+'%']],bars:{title:'逐关保留下来的调用',unit:'%',items:[['选对工具',a*100],['参数也正确',a*b*100],['最终成功',a*b*c*100]]}};
+  };</script>
+  <script>window.runSecondExperiment = function (p, fmt) {
+const q=1-p.valid/100;let calls=0;for(let i=0;i<p.tries;i++)calls+=Math.pow(q,i);return {metrics:[['期望调用次数',fmt(calls,3)]],bars:{title:'结构校验结果',unit:'%',items:[['至少一次通过',(1-Math.pow(q,p.tries))*100],['全部失败',Math.pow(q,p.tries)*100]]},note:'各次尝试假设独立，第一次通过后停止。'};
   };</script>
 </body>
 </html>

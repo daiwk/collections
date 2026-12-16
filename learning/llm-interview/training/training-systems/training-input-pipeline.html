@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="数据管线要同时提高供给速度和有效 token 比例，避免 GPU 等数据或计算填充。">
   <title>数据管线、Padding 与 Packing · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>数据管线、Padding 与 Packing</h1><p class="lead">数据管线要同时提高供给速度和有效 token 比例，避免 GPU 等数据或计算填充。</p>
       <p class="prerequisites">先了解这些会更顺手　知道训练数据要读入并组成 batch · 理解不同文本长度不同</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>GPU 明明很快，为什么总在等下一批数据？</h2><p>工厂机器再快，原材料送不来仍会停线。训练数据要经历读文件、解码分词、组成 batch、拷贝到 GPU。预取让下一批准备与当前批计算重叠。文本长度不同时，padding 还会让 GPU 处理许多填充位置。按长度分桶或把短样本 packing 到同一序列，可减少无效位置，但必须正确处理样本边界、注意力与 loss。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>用固定的 24 个样本。普通和分桶模式每批 4 个样本并补至批内最长。Packing 依次填 1024 token 的块，每批最多四块。CPU worker 在空闲时准备下一批，GPU 按顺序取。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">批处理方式</label></div>
             <select id="control-0" name="batching"><option value="plain" selected>按原顺序 Padding</option><option value="bucket">按长度分组</option><option value="pack">拼成 1024 token 块</option></select>
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>CPU 数据供给可能已经足够，进一步收益来自 GPU 消费或其他关键路径。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>DataLoader 在多卡下为什么会重复或漏样本？</summary><p>确认 sampler 为每个 rank 分配的数据区间、分布式 padding/drop_last 规则与 iterable worker 的拆分。断点恢复后验证全局样本 ID 或 token 游标。</p></details><details><summary>全局 batch 样本数没变，换成 packing 后训练还是同配方吗？</summary><p>有效 token 数、序列长度分布、位置/attention mask 与全局 loss 归一化可能改变。比较这些量并据此检查 LR schedule 与评估可比性。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#base">基模预训练 · 算力怎么分给数据和参数</a></p><details><summary>DataLoader 在多卡下为什么会重复或漏样本？</summary><p>确认 sampler 为每个 rank 分配的数据区间、分布式 padding/drop_last 规则与 iterable worker 的拆分。断点恢复后验证全局样本 ID 或 token 游标。</p></details><details><summary>全局 batch 样本数没变，换成 packing 后训练还是同配方吗？</summary><p>有效 token 数、序列长度分布、位置/attention mask 与全局 loss 归一化可能改变。比较这些量并据此检查 LR schedule 与评估可比性。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../distributed-training/ddp-gradient-buckets.html">DDP 与梯度 Bucket</a></li><li><a href="../gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li><li><a href="training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.pytorch.org/docs/stable/data.html" target="_blank" rel="noopener noreferrer">PyTorch DataLoader 与 DistributedSampler</a></li><li><a href="https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/data-loading.html" target="_blank" rel="noopener noreferrer">Megatron Core Data Loading at Scale</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></div><div><span>下一篇</span><a href="training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></div></nav>

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="为什么同一句话会被数成不同数量的 token？ BPE 每轮减少的是当前语料中的 token 数。">
   <title>Tokenizer 与 BPE · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>Tokenizer 与 BPE</h1><p class="lead">为什么同一句话会被数成不同数量的 token？ BPE 每轮减少的是当前语料中的 token 数。</p>
       <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>为什么同一句话会被数成不同数量的 token？</h2><p>可以把分词器想成一盒能拼字的积木。常见片段有整块积木，罕见词就拆成几小块。BPE 会先数哪些相邻小块经常一起出现，再把最常见的一对合成新块。模型看到的是积木的编号，词表保存编号与片段的对应关系。因此换一套积木，就会改变句子的长度和输入编号，模型也要跟着适配。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设小语料里 low 出现 5 次，lower 出现 2 次。开头 l 与 o 相邻共出现 7 次，就可能先被合成 lo。下一轮重新数相邻对，编码同一个词所需的小块便逐渐减少。下面可以亲手选择语料和合并轮数。 观察一份按词计数的小语料。实验以字符为基础，词间独立统计，以词典序打破频数平局。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">合并轮数</label><output for="control-0" data-unit="" aria-hidden="true">5</output></div>
             <input id="control-0" name="rounds" type="range" min="0" max="12" step="1" value="5">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>压缩率直接改变序列长度，质量要结合训练与任务测量。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>用上新 tokenizer 能否直接复用旧权重？</summary><p>先看词表与 ID 是否原样兼容。新增 token 通常要加 embedding/LM head 行并继续训练，全面替换切分会改变输入分布与词表语义。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></details><details><summary>中文、代码、数学的 tokenizer 怎么评估？</summary><p>同时看分域 tokens/byte、最长样本分位数、特殊 token 隔离、可逆性，以及可比预算下的实际困惑度与任务指标。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#base">基模预训练 · 算力怎么分给数据和参数</a></p><details><summary>用上新 tokenizer 能否直接复用旧权重？</summary><p>先看词表与 ID 是否原样兼容。新增 token 通常要加 embedding/LM head 行并继续训练，全面替换切分会改变输入分布与词表语义。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></details><details><summary>中文、代码、数学的 tokenizer 怎么评估？</summary><p>同时看分域 tokens/byte、最长样本分位数、特殊 token 隔离、可逆性，以及可比预算下的实际困惑度与任务指标。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../03-pretraining/deep-dives/pretraining-data-scaling.html">预训练数据与 Scaling Laws</a>（<a href="../03-pretraining/deep-dives/pretraining-data-scaling.md">Markdown</a>）<p>从原始语料到有效训练 token，在固定预算下设计可解释的对照实验。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../../foundations/first-steps/foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">Subword Units 与 BPE</a></li><li><a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener noreferrer">OpenAI tiktoken</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

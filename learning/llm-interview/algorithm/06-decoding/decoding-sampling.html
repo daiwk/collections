@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型每次回答不同，随机性从哪里来？ 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。">
   <title>Temperature、Top-k 与 Top-p · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>Temperature、Top-k 与 Top-p</h1><p class="lead">模型每次回答不同，随机性从哪里来？ 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>模型每次回答不同，随机性从哪里来？</h2><p>模型先给候选词打分，解码器再决定实际选哪一个。温度调节分布尖锐程度，Top-k 只保留分数最高的 k 项，Top-p 则保留累计概率达到阈值的一小组候选。过滤后还要重新归一化再抽样。创意、稳定性与长尾风险会随设置改变，具体收益必须用任务观察。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>候选概率为 [0.5,0.3,0.15,0.05]。Top-p 设为 0.8 时，前两项刚好达到阈值，保留后重新归一化为 [0.625,0.375]。下面按固定操作顺序，看看温度和两种过滤如何改变抽样支持集。 固定六个候选词的 logits。从左到右查看温度概率、top-k 后的分布、top-p 保留集合与最终采样结果。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">温度 T</label><output for="control-0" data-unit="" aria-hidden="true">1</output></div>
             <input id="control-0" name="temperature" type="range" min="0.2" max="3" step="0.1" value="1">
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>正的公共温度系数保留顺序，缩小 logit 差，概率仍归一化。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>Top-k 与 top-p 的主要差异？</summary><p>top-k 的目标保留个数固定，top-p 的目标累计质量固定。概率更集中时，同一个 p 通常只需更少候选。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></details><details><summary>温度和 top-p 都一样时，为何两个引擎仍可能出不同文本？</summary><p>核对 logits processor 的顺序与重复惩罚、随机种子/RNG、分片加总误差、平局处理和 EOS 停止规则。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#sampling">手写 Top-p · 边界 token 留不留</a></p><details><summary>Top-k 与 top-p 的主要差异？</summary><p>top-k 的目标保留个数固定，top-p 的目标累计质量固定。概率更集中时，同一个 p 通常只需更少候选。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></details><details><summary>温度和 top-p 都一样时，为何两个引擎仍可能出不同文本？</summary><p>核对 logits processor 的顺序与重复惩罚、随机种子/RNG、分片加总误差、平局处理和 EOS 停止规则。 温度先改变相对概率，过滤再改变可抽样集合，最终还要归一化。操作顺序和阈值边界依实现约定，比较服务时应核对实际配置与随机种子策略。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../05-evaluation/deep-dives/generative-recommendation.html">搜索推荐与生成式推荐</a>（<a href="../05-evaluation/deep-dives/generative-recommendation.md">Markdown</a>）<p>从生成查询、类目和语义 ID 到直接生成整页列表。重点比较候选可达性、用户反馈偏差、训练目标和线上代价。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></li><li><a href="../../serving/serving-optimization/serving-speculative-decoding.html">Speculative Decoding 与接受率</a></li><li><a href="constrained-beam-search.html">Beam Search 与前缀树 · 屏蔽非法词后要重新归一化吗？</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener noreferrer">Nucleus Sampling 原论文</a></li><li><a href="https://huggingface.co/docs/transformers/main/en/internal/generation_utils" target="_blank" rel="noopener noreferrer">Hugging Face 的生成参数与处理器</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

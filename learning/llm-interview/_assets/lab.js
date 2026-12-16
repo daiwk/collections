@@ -1,10 +1,6 @@
 (() => {
   "use strict";
 
-  const form = document.getElementById("lab-controls");
-  const results = document.getElementById("lab-results");
-  const controls = [...form.querySelectorAll("input, select")];
-  const outputs = new Map([...form.querySelectorAll("output")].map((output) => [output.htmlFor.value, output]));
   const formatters = new Map();
 
   function fmt(number, digits = 2) {
@@ -83,34 +79,45 @@
     return scroll;
   }
 
-  function run() {
-    try {
-      const params = Object.create(null);
-      for (const control of controls) {
-        if (control.type === "range") {
-          const output = outputs.get(control.id);
-          params[control.name] = control.valueAsNumber;
-          output.value = control.value + (output.dataset.unit ? " " + output.dataset.unit : "");
-          control.setAttribute("aria-valuetext", output.value);
-        } else {
-          params[control.name] = control.value;
+  function bindLab(form, experiment) {
+    const results = form.parentElement.querySelector(".lab-results");
+    const controls = [...form.querySelectorAll("input, select")];
+    const outputs = new Map([...form.querySelectorAll("output")].map((output) => [output.htmlFor.value, output]));
+    function run() {
+      try {
+        const params = Object.create(null);
+        for (const control of controls) {
+          if (control.type === "range") {
+            const output = outputs.get(control.id);
+            params[control.name] = control.valueAsNumber;
+            output.value = control.value + (output.dataset.unit ? " " + output.dataset.unit : "");
+            control.setAttribute("aria-valuetext", output.value);
+          } else {
+            params[control.name] = control.value;
+          }
         }
+        const {metrics, bars, table, note} = experiment(params, fmt);
+        const content = [renderMetrics(metrics)];
+        if (bars) content.push(renderBars(bars));
+        if (table) content.push(renderTable(table));
+        if (note) content.push(element("p", note, "lab-note"));
+        results.replaceChildren(...content);
+      } catch (error) {
+        console.error(error);
+        results.replaceChildren(element("p", "实验计算出错。可恢复默认参数后重试。", "lab-error"));
       }
-      const {metrics, bars, table, note} = window.runLearningExperiment(params, fmt);
-      const content = [renderMetrics(metrics)];
-      if (bars) content.push(renderBars(bars));
-      if (table) content.push(renderTable(table));
-      if (note) content.push(element("p", note, "lab-note"));
-      results.replaceChildren(...content);
-    } catch (error) {
-      console.error(error);
-      results.replaceChildren(element("p", "实验计算出错。可恢复默认参数后重试。", "lab-error"));
     }
+
+    form.addEventListener("input", run);
+    form.addEventListener("submit", (event) => event.preventDefault());
+    form.addEventListener("reset", () => requestAnimationFrame(run));
+
+    run();
   }
 
-  form.addEventListener("input", run);
-  form.addEventListener("submit", (event) => event.preventDefault());
-  form.addEventListener("reset", () => requestAnimationFrame(run));
+  bindLab(document.getElementById("lab-controls"), window.runLearningExperiment);
+  const second = document.getElementById("second-lab-controls");
+  if (second) bindLab(second, window.runSecondExperiment);
 
   for (const question of document.querySelectorAll(".quiz-question")) {
     const feedback = question.querySelector(".feedback");
@@ -122,6 +129,4 @@
       explanation.hidden = false;
     });
   }
-
-  run();
 })();

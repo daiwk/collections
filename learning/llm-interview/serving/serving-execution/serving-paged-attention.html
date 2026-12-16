@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。">
   <title>PagedAttention 与块式 KV 分配 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>PagedAttention 与块式 KV 分配</h1><p class="lead">块式 KV 管理让增长的序列按需使用非连续显存，减少预留和外部碎片压力。</p>
       <p class="prerequisites">先了解这些会更顺手　理解数组可分成固定大小块 · 知道历史长度会逐步增长</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>每条对话都在变长，显存怎样避免留下许多无法利用的空洞？</h2><p>可以把显存想成一本可借出的活页本。若为每条对话预留一整段连续页面，实际长度较短时会空置很多页，后续变长还可能找不到相邻空间。PagedAttention 把 KV 分成固定大小块，请求通过块表记住“逻辑第几块放在哪里”，用完再借新块。物理块可以分散，空闲块也能被其他请求立即使用。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>让 4 个不同长度的请求共享物理块池，对比为每个请求预留最大长度的朴素连续布局。固定其余 3 条请求长度为 91、249、511 token。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">请求 A 当前长度</label><output for="control-0" data-unit="token" aria-hidden="true">129 token</output></div>
             <input id="control-0" name="current" type="range" min="1" max="512" step="1" value="129">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>attention kernel 通过映射访问非连续的物理块。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>PagedAttention 和 FlashAttention 各解决什么问题？</summary><p>块式分配和访问解决 KV 地址和容量利用，FlashAttention tiling 解决注意力中间矩阵的 HBM IO。一套 engine 可以兼用。</p></details><details><summary>beam 的两个分支共享块，什么时候复制？</summary><p>共享完整只读前缀。若多个分支对同一共享尾块继续写入，先隔离可写副本，再各自追加，引用归零后回收块。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#serving">推理 Infra · 从 KV 字节到可承诺容量</a></p><details><summary>PagedAttention 和 FlashAttention 各解决什么问题？</summary><p>块式分配和访问解决 KV 地址和容量利用，FlashAttention tiling 解决注意力中间矩阵的 HBM IO。一套 engine 可以兼用。</p></details><details><summary>beam 的两个分支共享块，什么时候复制？</summary><p>共享完整只读前缀。若多个分支对同一共享尾块继续写入，先隔离可写副本，再各自追加，引用归零后回收块。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></li><li><a href="serving-flash-decode.html">FlashAttention 到 Flash-Decoding</a></li><li><a href="../serving-scheduler/serving-kv-preemption.html">KV 压力、抢占与恢复</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li><li><a href="https://docs.vllm.ai/en/stable/design/prefix_caching/" target="_blank" rel="noopener noreferrer">vLLM 前缀缓存设计</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></div><div><span>下一篇</span><a href="serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></div></nav>

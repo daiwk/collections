@@ -53,7 +53,8 @@ pre { background: var(--bg); padding: 16px; border-radius: 10px; overflow-x: aut
 .route-grid > div { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 20px; }
 .route-grid h3 { color: var(--teal); }
 .route-grid ol { margin: 10px 0 0; font-size: 14px; }
-.filters { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, .8fr) auto; gap: 12px; align-items: end; margin-top: 18px; }
+.filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 12px; align-items: end; margin-top: 18px; }
+.filters label:first-child { grid-column: 1 / -1; }
 .filters label { font-size: 13px; color: var(--muted); display: grid; gap: 5px; }
 .filters input, .filters select { min-width: 0; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--panel); height: 44px; }
 #catalog-count { margin-top: 10px; }
@@ -130,13 +131,13 @@ pre { background: var(--bg); padding: 16px; border-radius: 10px; overflow-x: aut
 .lab-panel { padding: 23px; background: var(--panel); border: 1px solid var(--teal); border-radius: 14px; margin-top: 46px; }
 .lab-heading > p { color: var(--muted); font-size: 15px; margin-bottom: 18px; }
 .lab-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-#lab-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 20px; background: var(--bg); padding: 16px; border-radius: 10px; }
+.lab-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 20px; background: var(--bg); padding: 16px; border-radius: 10px; }
 .lab-control > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; }
 .lab-control label { font-size: 13px; font-weight: 650; }
 .lab-control output { color: var(--teal); font: 12px var(--mono); }
 .lab-control input, .lab-control select { display: block; width: 100%; margin: 8px 0 0; min-height: 29px; accent-color: var(--teal); }
 .lab-control select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--ink); font-size: 13px; min-height: 40px; }
-#lab-controls > button { justify-self: start; align-self: end; }
+.lab-controls > button { justify-self: start; align-self: end; }
 .lab-results { min-width: 0; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 9px; margin: 0 0 18px; }
 .metrics > div { background: var(--teal-bg); padding: 12px; border-radius: 9px; }
@@ -182,11 +183,18 @@ pre { background: var(--bg); padding: 16px; border-radius: 10px; overflow-x: aut
 .sequence-links { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; font-size: 14px; }
 .sequence-links div:last-child { text-align: right; }
 .sequence-links span { display: block; font-size: 12px; color: var(--muted); }
-@media (max-width: 650px) {
+.case-menu { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px 16px; margin-top: 24px; font-size: 14px; }
+.case-group:nth-child(2) { grid-column: 2; grid-row: 1 / 3; }
+.case-group:last-child { grid-column: 3; grid-row: 1 / 3; }
+.case-menu ul { padding-left: 1.2em; }
+article.catalog-section > .muted { display: block; margin-top: 12px; }
+@media (max-width: 760px) {
+  .case-menu { grid-template-columns: 1fr; gap: 0; }
+  .case-menu .case-group { grid-row: auto; grid-column: auto; }
   .shell { width: calc(100% - 32px); }
   .catalog-main { padding-top: 32px; }
   .filters { grid-template-columns: 1fr 1fr; }
-  .filters label:first-child { grid-column: 1 / -1; }
+
   .filters button { justify-self: start; }
   .lesson-row { display: block; }
   .lesson-row .reading-meta { display: block; margin-top: 3px; }
@@ -206,7 +214,7 @@ pre { background: var(--bg); padding: 16px; border-radius: 10px; overflow-x: aut
 }
 @media (max-width: 420px) {
   .route-grid { grid-template-columns: 1fr; }
-  #lab-controls { grid-template-columns: 1fr; }
+  .lab-controls { grid-template-columns: 1fr; }
 }
 @media (prefers-color-scheme: dark) {
   :root { color-scheme: dark; --bg: #0e1a21; --panel: #16252e; --ink: #e6eef2; --muted: #a3b7c2; --line: #324955; --teal: #57c5ce; --teal-bg: #1a3b42; --amber: #f0b63c; --amber-bg: #392f1a; }
@@ -219,7 +227,14 @@ pre { background: var(--bg); padding: 16px; border-radius: 10px; overflow-x: aut
 .concept-sketch output { color: var(--teal); font: 14px var(--mono); margin-left: 12px; }
 .concept-sketch input { display: block; width: 100%; accent-color: var(--teal); min-height: 32px; }
 .concept-sketch p { font-size: 14px; color: var(--muted); margin-top: 10px; }
-@media (max-width: 650px) { .concept-sketch { padding: 14px; } }
+.case-menu { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px 16px; margin-top: 24px; font-size: 14px; }
+.case-group:nth-child(2) { grid-column: 2; grid-row: 1 / 3; }
+.case-group:last-child { grid-column: 3; grid-row: 1 / 3; }
+.case-menu ul { padding-left: 1.2em; }
+article.catalog-section > .muted { display: block; margin-top: 12px; }
+@media (max-width: 760px) {
+  .case-menu { grid-template-columns: 1fr; gap: 0; }
+  .case-menu .case-group { grid-row: auto; grid-column: auto; } .concept-sketch { padding: 14px; } }
 /* Mechanism diagrams use tensor/module geometry and named connections. */
 .mechanism-figure { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 14px; padding: 22px; background: var(--panel); }
 .mechanism-figure > figcaption h3 { font-size: 18px; }
@@ -294,7 +309,14 @@ pre { background: var(--bg); padding: 16px; border-radius: 10px; overflow-x: aut
 .state-vector { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(4, minmax(0, .4fr)); gap: 6px; align-items: center; font-size: 13px; }
 .vector-value { font: 12px var(--mono); text-align: center; padding: 7px 1px; background: var(--panel); border-radius: 4px; }
 .state-status { padding: 13px 16px; border-left: 3px solid var(--teal); background: var(--teal-bg); font-size: 14px !important; margin-top: 16px !important; }
-@media (max-width: 650px) {
+.case-menu { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px 16px; margin-top: 24px; font-size: 14px; }
+.case-group:nth-child(2) { grid-column: 2; grid-row: 1 / 3; }
+.case-group:last-child { grid-column: 3; grid-row: 1 / 3; }
+.case-menu ul { padding-left: 1.2em; }
+article.catalog-section > .muted { display: block; margin-top: 12px; }
+@media (max-width: 760px) {
+  .case-menu { grid-template-columns: 1fr; gap: 0; }
+  .case-menu .case-group { grid-row: auto; grid-column: auto; }
   .mechanism-figure, .state-laboratory { padding: 15px; }
   .schematic-tools label { margin-left: 0; }
   .schematic-tools { gap: 8px 5px; }

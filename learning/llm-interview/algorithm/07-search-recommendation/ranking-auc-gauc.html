@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="商品顺序一件没变，全局 AUC 却从 0.417 涨到 0.583。把 12 对曝光按请求和用户拆开，就能找到涨幅的来源。">
   <title>精排 AUC、UAUC 与请求内 GAUC · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>精排 AUC、UAUC 与请求内 GAUC</h1><p class="lead">商品顺序一件没变，全局 AUC 却从 0.417 涨到 0.583。把 12 对曝光按请求和用户拆开，就能找到涨幅的来源。</p>
       <p class="prerequisites">先了解这些会更顺手　知道曝光与点击标签的含义 · 能计算加权平均数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>把甲的所有商品都加 6 分，谁的购物体验会变好？</h2><p>假设单次请求只按分数从高到低排序，候选和展示数固定。甲每件商品加同一个常数，甲看到的次序不变，乙和丙也没有变化。离线全局 AUC 却会拿甲点过的鞋和丙没点过的包比较。这两件商品的相对次序可能发生变化。</p>
@@ -198,7 +198,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>沿用上面的 7 条曝光。前两个滑块分别改变一位用户和一次请求的分数基线，第三个滑块能改变乙的商品次序。表中先列请求，再合并为用户，最后混合全部样本。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">甲的全部商品加分</label><output for="control-0" data-unit="" aria-hidden="true">0</output></div>
             <input id="control-0" name="userShift" type="range" min="-6" max="8" step="1" value="0">
@@ -238,7 +238,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>乙有一对可比较的平局，丙没有任何正负对。丙的曝光仍参与全局 AUC。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>融合 LLM 后全局 AUC 涨，UAUC 反而跌，你会先查什么？</summary><p>固定样本、标签窗口和模型版本，分解同请求、同人跨请求、跨用户三种配对的胜率与对数。同时查看各用户平均分和组内分差。若用户基线更准但同请求胜率变差，继续检查候选相关特征、融合权重和高活跃用户切片。</p></details><details><summary>如何避免在超大用户组内逐对枚举？</summary><p>各组按分数升序排序，把同分曝光一起处理。每个分数桶的正样本数乘以此前所有负样本数，再加桶内正负对数的一半。最后除以总正负对数，单组排序耗时 O(n log n)。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#ranking">搜索推荐与广告 · CTR 升了，成交为何下降</a> · <a href="../../practice/interview.html#ml">机器学习基础 · 为什么准确率 99% 仍不可用</a> · <a href="../../practice/interview.html#coldstart">推荐系统设计 · 新商品零点击怎么排</a> · <a href="../../practice/interview.html#auc">手写 AUC · 并列分数怎么算</a> · <a href="../../practice/interview.html#sql">手写 SQL · 七日转化与重复归因</a></p><details><summary>融合 LLM 后全局 AUC 涨，UAUC 反而跌，你会先查什么？</summary><p>固定样本、标签窗口和模型版本，分解同请求、同人跨请求、跨用户三种配对的胜率与对数。同时查看各用户平均分和组内分差。若用户基线更准但同请求胜率变差，继续检查候选相关特征、融合权重和高活跃用户切片。</p></details><details><summary>如何避免在超大用户组内逐对枚举？</summary><p>各组按分数升序排序，把同分曝光一起处理。每个分数桶的正样本数乘以此前所有负样本数，再加桶内正负对数的一半。最后除以总正负对数，单组排序耗时 O(n log n)。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../05-evaluation/deep-dives/evaluation-online-experiments.html">评测与在线实验</a>（<a href="../05-evaluation/deep-dives/evaluation-online-experiments.md">Markdown</a>）<p>先定义什么算完成，再判断评分是否可信，最后用随机实验验证真实收益。一次改动要能回答“谁受益、效应多大、代价是什么”。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../foundations/product-decisions/foundation-evaluation.html">准确率、召回率与切片 · 怎样判断真的有进步</a></li><li><a href="retrieval-contrastive.html">双塔召回与 InfoNCE · 哪些商品被当成了负例</a></li><li><a href="semantic-id-rq.html">TIGER 与语义 ID · 从残差量化到合法前缀解码</a></li><li><a href="../../practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li><li><a href="../05-evaluation/online-cuped.html">A/B 实验与 CUPED · 指标更精确，为什么显著性消失了？</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/pdf/1706.06978#page=6" target="_blank" rel="noopener noreferrer">DIN §6.3 式 (10) · 用户分组、曝光加权</a></li><li><a href="https://arxiv.org/pdf/2509.19876#page=4" target="_blank" rel="noopener noreferrer">CDP · 同一搜索任务分别报告 AUC、UAUC、请求 GAUC</a></li><li><a href="https://arxiv.org/pdf/2011.11826#page=6" target="_blank" rel="noopener noreferrer">Delayed Feedback Modeling for the Entire Space CVR Prediction · 请求分组与单类过滤</a></li><li><a href="https://arxiv.org/html/2604.05314v1" target="_blank" rel="noopener noreferrer">NSGR（美团，2026）· 列表内 GAUC 与生成器评测</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

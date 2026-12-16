@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。">
   <title>推理模型灰度、质量守门与故障余量 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>推理模型灰度、质量守门与故障余量</h1><p class="lead">模型灰度需要端到端版本、质量与性能门槛、足够样本和可用回滚容量。</p>
       <p class="prerequisites">先了解这些会更顺手　知道模型部署含多项配置 · 理解小样本可能看不到罕见故障</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>新模型小流量跑了十分钟没报错，就能放心全量吗？</h2><p>新品试吃只有几位熟客，没遇到过敏不代表所有人都适合。模型上线要同时检查质量、延迟、错误和容量，且覆盖长输入、工具调用与关键人群。版本不只是权重，还包括分词器、模板、采样、量化与缓存身份。灰度逐步增加真实流量，旧版本留在可回滚状态。稀有故障需要足够样本，关键长尾可以单独回放。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>一个评估窗内总流量固定 20000 请求，按灰度比例入候选版本。以独立等概率故障计算观测概率。另假定 8 副本满载时提供 80 RPS，日常高峰为 55 RPS，更新时恰有 1 个额外故障。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">灰度流量比例</label><output for="control-0" data-unit="%" aria-hidden="true">5 %</output></div>
             <input id="control-0" name="share" type="range" min="1" max="50" step="1" value="5">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>不兼容的模型状态可能悄悄改变结果，或使 kernel 读取错误。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样定义具备接流量条件？</summary><p>权重完整且 checksum/version 对齐，tokenizer 与模板核验通过，缓存与图预热完成，健康请求预测无误，资源信号在预算内，再加入路由。</p></details><details><summary>灰度 TTFT 变差但质量变好，如何决定是否切全量？</summary><p>按流量和长度评估是否跨过 SLO 与容量成本边界，定位性能回退。提前定义质量门槛和性能门槛，必要时保留分流或回滚。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#incident">技术负责人 · 故障复盘与跨团队决策</a> · <a href="../../practice/interview.html#serving">推理 Infra · 从 KV 字节到可承诺容量</a></p><details><summary>怎样定义具备接流量条件？</summary><p>权重完整且 checksum/version 对齐，tokenizer 与模板核验通过，缓存与图预热完成，健康请求预测无误，资源信号在预算内，再加入路由。</p></details><details><summary>灰度 TTFT 变差但质量变好，如何决定是否切全量？</summary><p>按流量和长度评估是否跨过 SLO 与容量成本边界，定位性能回退。提前定义质量门槛和性能门槛，必要时保留分流或回滚。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></li><li><a href="../serving-execution/serving-prefix-cache.html">Prefix Cache 命中、共享与隔离</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" target="_blank" rel="noopener noreferrer">Kubernetes Deployment 滚动更新</a></li><li><a href="https://kubernetes.io/docs/concepts/workloads/pods/probes/" target="_blank" rel="noopener noreferrer">Kubernetes 容器探针</a></li><li><a href="https://docs.vllm.ai/en/stable/usage/metrics/" target="_blank" rel="noopener noreferrer">vLLM 生产指标</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div><div><span>下一篇</span><a href="../recent-serving-systems/serving-mooncake-pool.html">Mooncake · 围绕 KV 组织服务</a></div></nav>

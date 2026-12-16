@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="模型不知道公司文档，怎样让它带着资料回答？ RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。">
   <title>检索增强与 RRF 排名融合 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>检索增强与 RRF 排名融合</h1><p class="lead">模型不知道公司文档，怎样让它带着资料回答？ RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。</p>
       <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>模型不知道公司文档，怎样让它带着资料回答？</h2><p>让同事回答制度问题时，先给他找出相关条款，通常比让他背完整资料更容易核对。RAG 先检索外部材料，再把片段放入模型上下文，让回答有可追溯依据。关键词与语义检索各有强项，排名融合可综合多个结果。检索到、读懂、引用准确是不同环节，需要分别检查。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>文档 A 在关键词结果里排第 1，在向量结果里排第 5。文档 B 分别排第 3 与第 2。RRF 用每个排名的倒数形式累加分数，避免直接相加两个尺度不同的原始相似度。下面观察排序与召回片段的变化。 两条固定的教学排名有部分重叠，其中 B、E、F 含参考证据。调整候选深度、top-k 和融合方式。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">排序方式</label></div>
             <select id="control-0" name="mode"><option value="lex">词法排名</option><option value="dense">向量排名</option><option value="rrf" selected>RRF 融合</option></select>
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>oracle evidence 和原链路对照可分清证据丢失、干扰与生成失败。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>top-k 越大为什么效果不一定越好？</summary><p>更多文本会增加干扰、截断概率、prefill 时间及缓存占用。报告证据覆盖、回答正确率和时延的联合变化。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></details><details><summary>混合检索上线后先监控哪些指标？</summary><p>按查询类别看各路召回、合并后重排、结果是否包含引用证据、回答正确率及 p95 延迟，并检测索引时效。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#rag">RAG 与搜索工程 · 召回、引用和权限</a></p><details><summary>top-k 越大为什么效果不一定越好？</summary><p>更多文本会增加干扰、截断概率、prefill 时间及缓存占用。报告证据覆盖、回答正确率和时延的联合变化。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></details><details><summary>混合检索上线后先监控哪些指标？</summary><p>按查询类别看各路召回、合并后重排、结果是否包含引用证据、回答正确率及 p95 延迟，并检测索引时效。 RRF 利用名次融合多个检索结果，适合原始分数尺度难以统一的情况。融合后的相关性仍需检验，权限、时效、片段长度和回答引用也属于完整 RAG 链路。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/vector-retrieval-reranking.html">向量检索与重排</a>（<a href="deep-dives/vector-retrieval-reranking.md">Markdown</a>）<p>把“没搜到”拆成三次判断。表示能否区分相关性，索引能否找回近邻，排序能否把答案送进有限的窗口？</p></li><li><a href="deep-dives/rag-evidence-attribution.html">RAG 与证据归因</a>（<a href="deep-dives/rag-evidence-attribution.md">Markdown</a>）<p>以“哪条规则适用于这张订单”为例，从文档版本、检索、上下文组装一路追到逐句引用。每一步都应能单独重放。</p></li><li><a href="deep-dives/generative-recommendation.html">搜索推荐与生成式推荐</a>（<a href="deep-dives/generative-recommendation.md">Markdown</a>）<p>从生成查询、类目和语义 ID 到直接生成整页列表。重点比较候选可达性、用户反馈偏差、训练目标和线上代价。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../../practice/coding/implement-sharded-topk.html">手写分片 Top-K 合并</a></li><li><a href="../../agents/agent-context/agent-rag-evidence.html">Agent 检索 · 找到资料还要找到证据</a></li><li><a href="../07-search-recommendation/retrieval-contrastive.html">双塔召回与 InfoNCE · 哪些商品被当成了负例</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener noreferrer">Retrieval-Augmented Generation</a></li><li><a href="https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf" target="_blank" rel="noopener noreferrer">Reciprocal Rank Fusion 原论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

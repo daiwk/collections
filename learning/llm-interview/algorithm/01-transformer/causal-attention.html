@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="写“它”时，模型怎样回头找所指的东西？ 注意力把匹配强度转换成加权读取。">
   <title>因果注意力与 QKV · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>因果注意力与 QKV</h1><p class="lead">写“它”时，模型怎样回头找所指的东西？ 注意力把匹配强度转换成加权读取。</p>
       <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>写“它”时，模型怎样回头找所指的东西？</h2><p>读到“杯子掉在地上，它碎了”，人会把“它”与“杯子”联系起来。注意力给模型提供一种按当前需要回看上下文的办法。当前位置提出一个查询 Q，历史位置提供可匹配的索引 K，以及要取出的内容 V。匹配分数转成权重后，模型把相关内容加权读出来。自回归生成时，它只能看见已经出现的文字。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设查询与“杯子”“地上”两处的匹配分数为 2 和 0。softmax 会得到约 0.881 和 0.119 的权重。模型读出的结果更接近“杯子”的内容向量。下面可以观察掩码和温度怎样改变权重分配。 四个 token 使用固定 2D 投影。查看所选 query 对不同 key 的分数、合法性和贡献。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">query 位置</label><output for="control-0" data-unit="" aria-hidden="true">2</output></div>
             <input id="control-0" name="index" type="range" min="1" max="4" step="1" value="2">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>非法 key 已占了分母份额。完整做法在 softmax 前 mask，或对合法权重重新归一。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>训练看到完整序列为什么还能自回归？</summary><p>所有位置并行运算，因果掩码约束每个位置的感受野，目标移位确保位置 i 预测 xᵢ₊₁。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></details><details><summary>prefill 与 decode 的主要形状差别？</summary><p>prefill 每个请求有一批 query，要和合法 key 组成大量配对。单 token decode 的 query 长度通常为 1，历史 K/V 长度随已处理上下文增长。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#multimodal">多模态算法 · 文档识别还是推理出错</a> · <a href="../../practice/interview.html#attention">手写因果注意力 · 解码时别遮住历史</a></p><details><summary>训练看到完整序列为什么还能自回归？</summary><p>所有位置并行运算，因果掩码约束每个位置的感受野，目标移位确保位置 i 预测 xᵢ₊₁。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></details><details><summary>prefill 与 decode 的主要形状差别？</summary><p>prefill 每个请求有一批 query，要和合法 key 组成大量配对。单 token decode 的 query 长度通常为 1，历史 K/V 长度随已处理上下文增长。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/transformer-attention.html">Transformer 与手写注意力</a>（<a href="deep-dives/transformer-attention.md">Markdown</a>）<p>从一个 token 的前向计算走到交叉熵梯度，能写、能测，也能解释每个维度。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="gqa-mqa.html">MHA、GQA 与 MQA</a></li><li><a href="rope-position.html">RoPE 与相对位置</a></li><li><a href="../02-architectures/linear-attention.html">线性注意力与状态递推</a></li><li><a href="../../training/gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li><li><a href="../../practice/coding/implement-masked-softmax.html">手写稳定 Masked Softmax</a></li><li><a href="../../foundations/first-steps/foundation-next-token.html">大模型在做什么 · 逐 token 续写</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Transformer 原论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

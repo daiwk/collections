@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="一个模型总体 90 分，为什么仍可能不适合你的业务？ 准确率与召回分别描述标出结果的可靠程度和目标覆盖程度。">
   <title>准确率、召回率与切片 · 怎样判断真的有进步 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>准确率、召回率与切片 · 怎样判断真的有进步</h1><p class="lead">一个模型总体 90 分，为什么仍可能不适合你的业务？ 准确率与召回分别描述标出结果的可靠程度和目标覆盖程度。</p>
       <p class="prerequisites">先了解这些会更顺手　能进行加减乘除 · 知道表格的一行可以表示一条数据</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>一个模型总体 90 分，为什么仍可能不适合你的业务？</h2><p>班级平均分高，不代表每一科都擅长。模型评测也需要看任务构成、错误类型和关键人群。准确率回答预测里有多少正确，召回率回答需要找出的目标有没有被找到。总分还会受样本权重影响。先固定业务目标和数据，再把主指标、关键切片、成本与延迟一起比较，才能判断改动是否值得。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>系统标出 20 条风险文本，其中 15 条确有风险。标出的准确率为 75%。若真实共有 30 条风险文本，召回率只有 50%。下面改变漏报与误报，观察两个指标为何会向不同方向变化。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">正确找到的正例</label><output for="control-0" data-unit="" aria-hidden="true">30</output></div>
             <input id="control-0" name="tp" type="range" min="0" max="50" step="1" value="30">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>平均值会受构成权重影响，关键业务场景应独立验收。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎么判断 1 个百分点提升可信？</summary><p>需要看样本量、配对结果和不确定区间。固定同一批问题可减少任务差异，再用适合指标的统计方法评估，避免反复挑选有利子集。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>准确率与召回分别描述标出结果的可靠程度和目标覆盖程度。任务目标、类别基数和阈值会影响读数，应在真实业务分布和关键切片上共同检验。 不说明分母与英文指标名，会产生“准确率”的术语歧义。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#eval">模型评测与数据 · 裁判更喜欢长答案吗</a> · <a href="../../practice/interview.html#product">AI 产品经理 · 该不该上线自动客服</a></p><details><summary>怎么判断 1 个百分点提升可信？</summary><p>需要看样本量、配对结果和不确定区间。固定同一批问题可减少任务差异，再用适合指标的统计方法评估，避免反复挑选有利子集。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>准确率与召回分别描述标出结果的可靠程度和目标覆盖程度。任务目标、类别基数和阈值会影响读数，应在真实业务分布和关键切片上共同检验。 不说明分母与英文指标名，会产生“准确率”的术语歧义。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html">评测与在线实验</a>（<a href="../../algorithm/05-evaluation/deep-dives/evaluation-online-experiments.md">Markdown</a>）<p>先定义什么算完成，再判断评分是否可信，最后用随机实验验证真实收益。一次改动要能回答“谁受益、效应多大、代价是什么”。</p></li><li><a href="../../practice/design-debug/deep-dives/technical-decisions-collaboration.html">资深岗位的判断与协作</a>（<a href="../../practice/design-debug/deep-dives/technical-decisions-collaboration.md">Markdown</a>）<p>把质量、时延、成本和实验可信度纳入同一项技术决策。为跨团队协作定义交付物、验收指标和停止条件。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../practice/design-debug/design-quality-regression.html">诊断题 · 模型升级的切片回归</a></li><li><a href="../../algorithm/05-evaluation/online-cuped.html">A/B 实验与 CUPED · 指标更精确，为什么显著性消失了？</a></li><li><a href="../../algorithm/07-search-recommendation/ranking-auc-gauc.html">精排 AUC、UAUC 与请求内 GAUC</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://scikit-learn.org/stable/modules/model_evaluation.html#precision-recall-f-measure-metrics" target="_blank" rel="noopener noreferrer">Scikit-learn · Precision and Recall</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

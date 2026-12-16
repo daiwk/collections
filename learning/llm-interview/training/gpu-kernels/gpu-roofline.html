@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。">
   <title>Roofline 与算术强度 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>Roofline 与算术强度</h1><p class="lead">Roofline 用每字节计算量判断任务先受显存带宽还是计算能力约束。</p>
       <p class="prerequisites">先了解这些会更顺手　知道 GPU 有计算单元和显存 · 会做速率乘时间的换算</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>显卡标着更高的算力，为什么程序仍然没有变快？</h2><p>可以把 GPU 想成厨房。厨师决定每秒能切多少菜，传菜口决定食材每秒能送进多少。菜还没送到，再多厨师也只能等。一个算子每搬入一字节数据能完成多少次计算，叫算术强度。把它与显存带宽相乘，就得到由供料速度限定的计算速率。Roofline 把这条限制和计算单元的上限画在一起，帮助我们决定先减少搬运，还是提高计算效率。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>对一个固定 1 TFLOP 的假想 kernel，换算计算和 HBM 传输的理想时间，观察转折点。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">HBM 算术强度</label><output for="control-0" data-unit="FLOPs/B" aria-hidden="true">64 FLOPs/B</output></div>
             <input id="control-0" name="intensity" type="range" min="1" max="1024" step="1" value="64">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>Roofline 的字节数与所选存储层级一致。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>长向量上的 RMSNorm 可能卡在哪里？</summary><p>每个元素只做少量算术，数据还要从显存读入并写回。先测 DRAM 吞吐和流量，再检查归约、启动与融合机会。</p></details><details><summary>理论 TFLOPS 翻倍，训练速度会怎样？</summary><p>分别估算主 kernel 的算术强度，再看通信、数据等待和可能重叠的阶段。只对受计算上界限制的部分预期收益。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#kernel">GPU 算子与编译 · 优化是否真的生效</a></p><details><summary>长向量上的 RMSNorm 可能卡在哪里？</summary><p>每个元素只做少量算术，数据还要从显存读入并写回。先测 DRAM 吞吐和流量，再检查归约、启动与融合机会。</p></details><details><summary>理论 TFLOPS 翻倍，训练速度会怎样？</summary><p>分别估算主 kernel 的算术强度，再看通信、数据等待和可能重叠的阶段。只对受计算上界限制的部分预期收益。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="gpu-kernel-fusion.html">Kernel Fusion 与中间张量</a></li><li><a href="../training-systems/training-compute-mfu.html">训练 FLOPs、MFU 与工期</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA Nsight Compute Profiling Guide</a></li><li><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html" target="_blank" rel="noopener noreferrer">NVIDIA CUDA C++ Best Practices Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="gpu-warp-occupancy.html">Warp、SM 与 Occupancy</a></div></nav>

@@ -4,9 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。">
-  <title>TTFT、ITL、TPOT 与端到端时间 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <meta name="description" content="从单请求的 TTFT、ITL、TPOT 出发，用开环压测计算每秒真正达标的请求数。">
+  <title>流式指标与 SLO Goodput 压测 · 大模型交互学习</title>
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,28 +150,28 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
     <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#serving">推理与 Serving Infra</a><span>/</span><a href="../../index.html#serving-serving-operations">性能测量、可观测性与上线</a></nav>
     <header class="lesson-heading">
-      <p class="eyebrow">入门 · 约 10 分钟</p>
-      <h1>TTFT、ITL、TPOT 与端到端时间</h1><p class="lead">用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。</p>
-      <p class="prerequisites">先了解这些会更顺手　知道流式响应分多次到达 · 理解平均值可能掩盖长停顿</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <p class="eyebrow">入门 · 约 20 分钟</p>
+      <h1>流式指标与 SLO Goodput 压测</h1><p class="lead">从单请求的 TTFT、ITL、TPOT 出发，用开环压测计算每秒真正达标的请求数。</p>
+      <p class="prerequisites">先了解这些会更顺手　知道流式响应分多次到达 · 理解平均值可能掩盖长停顿 · 理解吞吐是单位时间完成量 · 知道用户对延迟有目标</p>
+      <nav aria-label="本页导航"><a href="#first">上篇</a><a href="#lab">实验一</a><a href="#second">下篇</a><a href="#second-lab">实验二</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
-    <section id="intuition" class="reading-block intro-block">
+<h2 class="reading-block" id="first">上篇 · TTFT、ITL、TPOT 与端到端时间</h2>    <section id="intuition" class="reading-block intro-block">
       <h2>“回复很慢”指开始等太久，还是写到一半卡住？</h2><p>流式体验至少有三种时间。TTFT 是发出请求到收到第一个有效 token 的等待，ITL 是相邻输出 token 的到达间隔，TPOT 是一条请求首尾之间的平均每 token 时间。首 token 很快却中间停顿，用户仍会觉得卡。测量还应区分模型内部生成时刻与客户端收到的时刻，因为网络和缓冲可能把几个 token 合在一个 chunk。</p>
       <div class="everyday-example"><p>请求从 0 毫秒开始，token 在 100、110、120、320 毫秒到达。TTFT 为 100 毫秒，三个 ITL 为 10、10、200 毫秒，TPOT 为 220÷3≈73.3 毫秒。均值没有直接展示最后一次 200 毫秒停顿。</p></div>
       <p class="takeaway">用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>从客户端请求时刻 0 开始，输入第一个 token 到达时间。从第 2 个输出开始，在中间某个间隔叠加额外停顿，之后恢复相同节奏。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">第一个 token 到达</label><output for="control-0" data-unit="ms" aria-hidden="true">180 ms</output></div>
             <input id="control-0" name="first" type="range" min="20" max="1000" step="10" value="180">
@@ -215,8 +215,48 @@ body.diagram-expanded { overflow: hidden; }
           </div><button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
       <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>增加中段卡顿，比较 TTFT、TPOT 和最大 ITL 分别如何变化。</li><li>固定一处卡顿并增加输出 token 数，比较平均值对异常的敏感度。</li></ul></details>
     </section>
-    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>统一时钟与端点</h3><p>先统一端点，再比较时间数字。 客户端 TTFT 从发出请求到收到第一个有效输出 token。E2E 要说明截止于最后 token 或协议完成事件。本页用最后 token。引擎内部指标的起点可以不同。</p></section><section><h3>逐间隔和请求均值</h3><p>平均间隔与单次长停顿要分别观察。 ITL 在本页指每对相邻输出 token 的到达间隔。TPOT 指按请求取第一个到最后一个 token 的时间，再除以 n−1。单 token 请求没有这个均值。</p></section><section><h3>采集口径</h3><p>传输 chunk 和模型 token 是不同事件。 流式框架可能将多个 token 合在一个 chunk。可以分别记录 chunk 间隔与引擎真实 token 时刻，并区分客户端网络、缓冲和 GPU step。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>用 n 而非 n−1 计算首尾平均间隔，会系统性低估。</li><li>把心跳或空事件算首 token，会虚假改善 TTFT。</li></ul></aside></section>
-    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>总耗时短就一定体验好吗？</summary><p>长等待后瞬间吐完和立即开始稳定输出，完成时间可能相同，感受却不同。产品应根据任务关注首 token、长停顿和最后完成时间，并配合进度反馈。</p></details><details><summary>产品看哪个指标最合适？</summary><p>交互问答通常同时看 TTFT 和输出间隔，长报告还看总完成时间。为长短输出分别设目标，单 token 请求不要硬算 TPOT，失败和超时也需保留。</p></details><details><summary>客户端一次收到多个 token 怎么算？</summary><p>先如实记录 chunk 到达与内容 token 数。若要精确引擎 ITL，需要服务端 token 时间戳，不能把同一 chunk 的 token 人为均匀摊开当作真实到达。</p></details></section>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>统一时钟与端点</h3><p>先统一端点，再比较时间数字。 客户端 TTFT 从发出请求到收到第一个有效输出 token。E2E 要说明截止于最后 token 或协议完成事件。本页用最后 token。引擎内部指标的起点可以不同。</p></section><section><h3>逐间隔和请求均值</h3><p>平均间隔与单次长停顿要分别观察。 ITL 在本页指每对相邻输出 token 的到达间隔。TPOT 指按请求取第一个到最后一个 token 的时间，再除以 n−1。单 token 请求没有这个均值。</p></section><section><h3>采集口径</h3><p>传输 chunk 和模型 token 是不同事件。 流式框架可能将多个 token 合在一个 chunk。可以分别记录 chunk 间隔与引擎真实 token 时刻，并区分客户端网络、缓冲和 GPU step。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>用 n 而非 n−1 计算首尾平均间隔，会系统性低估。</li><li>把心跳或空事件算首 token，会虚假改善 TTFT。</li></ul></aside></section><h2 class="reading-block" id="second">下篇 · SLO Goodput 与开环压测</h2>    <section id="second-intuition" class="reading-block intro-block">
+      <h2>每秒完成更多请求，为什么用户投诉反而增加？</h2><p>餐厅每小时出了更多菜，如果大半都迟到，服务质量仍不好。Goodput 统计单位时间真正满足承诺的成功请求。推理里可以要求首 token 与平均输出间隔同时达标，再计算达标请求数。压测也要说明到达方式，固定并发客户端会在系统变慢时自动减少新请求，开环到达则能暴露持续负载下的排队问题。</p>
+      <div class="everyday-example"><p>10 秒内完成 1000 请求，总吞吐 100 req/s。若其中只有 600 请求同时成功且 TTFT、TPOT 达标，goodput 只有 60 req/s。另一个配置完成 800 条、达标 720 条，反而提供 72 req/s 的有效服务。</p></div>
+      <p class="takeaway">Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。</p>
+    </section>
+    <section id="second-visual" class="reading-block"><h2>看清结构与数据流</h2><figure class="mechanism-figure" data-schematic data-lesson-id="serving-goodput">
+      <figcaption><h3>只有完成且满足约定 SLO 的请求才进入 Goodput</h3><p id="second-schematic-caption">三份请求经过相同的质量与时间门槛，A/B 合格、C 超时。计算窗口固定为 10 秒，错误与超时请求仍要单独记录。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。</p></figcaption>
+      <div class="schematic-tools" hidden>
+        <button type="button" data-graph-prev>上个节点</button><span data-graph-position></span><button type="button" data-graph-next>下个节点</button>
+        <label>缩放 <input type="range" data-zoom min="60" max="160" step="10" value="100"><output data-zoom-output>100%</output></label>
+        <button type="button" data-fit>重置视图</button><button type="button" data-fullscreen>全屏看图</button>
+      </div>
+      <p class="schematic-help">点击图中张量或模块，查看维度和含义。窄屏可在图内横向滚动。</p>
+      <div class="schematic-scroll" tabindex="0" role="region" aria-label="可横向滚动的结构图"></div>
+      <div class="schematic-detail" aria-live="polite"><h4 data-node-title></h4><p data-node-detail></p></div>
+      <div class="diagram-key"><span class="key-data">实线为数据流</span><span class="key-gradient">虚线为梯度或控制流</span><span class="key-residual">旁路按连线标签读取</span></div>
+      <script type="application/json" data-graph>{"title": "只有完成且满足约定 SLO 的请求才进入 Goodput", "caption": "三份请求经过相同的质量与时间门槛，A/B 合格、C 超时。计算窗口固定为 10 秒，错误与超时请求仍要单独记录。图内实线表示本例的数据依赖，虚线表示控制或回传。点击任一张量、缓存或执行模块，可核对其输入、输出与形状。", "width": 1000, "height": 610, "nodes": [{"id": "load", "x": 25, "y": 250, "w": 210, "h": 76, "label": "开环到达流", "sub": "按外部节奏发请求", "kind": "tensor", "tone": "plain", "detail": "本图中的“开环到达流”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。按外部节奏发请求。它的结果或状态供请求 A、请求 B、请求 C继续消费。"}, {"id": "a", "x": 310, "y": 65, "w": 290, "h": 76, "label": "请求 A", "sub": "成功，TTFT 0.3s，TPOT 20ms", "kind": "tensor", "tone": "teal", "detail": "本图中的“请求 A”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。成功，TTFT 0.3s，TPOT 20ms。输入来自开环到达流。它的结果或状态供SLO + 成功门槛继续消费。"}, {"id": "b", "x": 310, "y": 250, "w": 290, "h": 76, "label": "请求 B", "sub": "成功，TTFT 0.4s，TPOT 25ms", "kind": "tensor", "tone": "teal", "detail": "本图中的“请求 B”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。成功，TTFT 0.4s，TPOT 25ms。输入来自开环到达流。它的结果或状态供SLO + 成功门槛继续消费。"}, {"id": "c", "x": 310, "y": 435, "w": 290, "h": 76, "label": "请求 C", "sub": "TTFT 2.0s 超出目标", "kind": "tensor", "tone": "red", "detail": "本图中的“请求 C”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。TTFT 2.0s 超出目标。输入来自开环到达流。它的结果或状态供SLO + 成功门槛继续消费。"}, {"id": "gate", "x": 690, "y": 250, "w": 280, "h": 115, "label": "SLO + 成功门槛", "sub": "TTFT≤1s，TPOT≤30ms", "kind": "decision", "tone": "amber", "detail": "本图中的“SLO + 成功门槛”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。TTFT≤1s，TPOT≤30ms。输入来自请求 A、请求 B、请求 C。它的结果或状态供合格请求 A、B、未达标 C继续消费。"}, {"id": "good", "x": 690, "y": 65, "w": 280, "h": 76, "label": "合格请求 A、B", "sub": "2 / 10s = 0.2 req/s", "kind": "output", "tone": "teal", "detail": "本图中的“合格请求 A、B”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。2 / 10s = 0.2 req/s。输入来自SLO + 成功门槛。"}, {"id": "bad", "x": 690, "y": 480, "w": 280, "h": 76, "label": "未达标 C", "sub": "记录超时 / 错误 / 资源成本", "kind": "output", "tone": "red", "detail": "本图中的“未达标 C”表示只有完成且满足约定 SLO 的请求才进入 Goodput中的实际数据对象或计算模块。记录超时 / 错误 / 资源成本。输入来自SLO + 成功门槛。"}], "edges": [{"to": "a", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "load"}, {"to": "b", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "load"}, {"to": "c", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "load"}, {"to": "gate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "a"}, {"to": "gate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "b"}, {"to": "gate", "label": "", "fromPort": "right", "toPort": "left", "kind": "data", "from": "c"}, {"to": "good", "label": "通过", "fromPort": "top", "toPort": "bottom", "kind": "data", "from": "gate"}, {"to": "bad", "label": "未通过", "fromPort": "bottom", "toPort": "top", "kind": "control", "from": "gate"}], "groups": [], "notes": []}</script>
+    </figure></section>
+    <section id="second-math" class="reading-block"><h2>把直觉写成公式</h2><section class="math-card">
+          <div class="math-scroll" tabindex="0" role="region" aria-label="可横向滚动的公式"><div class="latex" data-latex="G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}">G=\frac{\sum_i\mathbf1[\mathrm{ok}_i\land f_i\leq A\land p_i\leq B]}{T}</div></div>
+          <dl class="symbol-list"><div><dt><span class="latex-inline" data-latex="G" data-display="inline">G</span></dt><dd>达标成功请求每秒</dd></div><div><dt><span class="latex-inline" data-latex="\mathrm{ok}_i" data-display="inline">\mathrm{ok}_i</span></dt><dd>请求是否成功</dd></div><div><dt><span class="latex-inline" data-latex="f_i" data-display="inline">f_i</span></dt><dd>该请求 TTFT</dd></div><div><dt><span class="latex-inline" data-latex="p_i" data-display="inline">p_i</span></dt><dd>该请求 TPOT</dd></div><div><dt><span class="latex-inline" data-latex="A,\;B" data-display="inline">A,\;B</span></dt><dd>两项延迟目标阈值</dd></div><div><dt><span class="latex-inline" data-latex="T" data-display="inline">T</span></dt><dd>观测窗口秒数</dd></div><div><dt><span class="latex-inline" data-latex="\mathbf{1}[\cdot]" data-display="inline">\mathbf{1}[\cdot]</span></dt><dd>条件成立记 1，否则记 0</dd></div></dl><p>只把同时成功并满足两项阈值的请求计入，再除同一窗口时间。阈值、单 token 请求处理、超时与窗口归属应事先定义。Goodput 也可按 token 或其他业务单位定义，比较时必须使用相同口径。</p></section></section>
+    <section class="reading-block worked-example"><h2>跟着数字算一次</h2><ol><li>配置甲 10 秒完成 1000 请求，其中 600 达标，G=60 req/s。</li><li>配置乙完成 800 请求，其中 720 达标，G=72 req/s。</li><li>乙的总吞吐较低，却多交付 20% 的达标请求。</li></ol><p class="worked-conclusion">容量选择应沿负载扫描 goodput 曲线，同时保留成本与错误分布。</p></section>
+    <section id="second-lab" class="lab-panel" aria-labelledby="second-lab-heading">
+      <div class="lab-heading"><h2 id="second-lab-heading">现在，自己动手试试</h2><p>固定 12 次请求。用可调的到达率合成 TTFT 和 TPOT，再计入一次高负载下的失败。假设固定采集窗 12/到达率秒，结束时另做等待完成，所有请求均归到到达窗。</p></div>
+      <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
+      <div class="lab-grid"><form id="second-lab-controls" class="lab-controls" aria-label="实验参数">
+          <div class="lab-control">
+            <div><label for="second-control-0">模拟到达率</label><output for="second-control-0" data-unit="请求/s" aria-hidden="true">14 请求/s</output></div>
+            <input id="second-control-0" name="rps" type="range" min="1" max="30" step="1" value="14">
+          </div>
+          <div class="lab-control">
+            <div><label for="second-control-1">TTFT SLO</label><output for="second-control-1" data-unit="ms" aria-hidden="true">250 ms</output></div>
+            <input id="second-control-1" name="ttft" type="range" min="80" max="650" step="10" value="250">
+          </div>
+          <div class="lab-control">
+            <div><label for="second-control-2">TPOT SLO</label><output for="second-control-2" data-unit="ms" aria-hidden="true">45 ms</output></div>
+            <input id="second-control-2" name="tpot" type="range" min="10" max="125" step="5" value="45">
+          </div><button type="reset">恢复默认参数</button></form><div id="second-lab-results" class="lab-results" aria-label="实验结果"></div></div>
+      <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul><li>提高到达率，找出 goodput 开始下滑的位置。</li><li>把两条 SLO 分别放宽，找出当前限制更多请求的指标。</li></ul></details>
+    </section>
+    <section id="second-principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts"><section><h3>联合达标</h3><p>容量应该体现同一请求的完整体验。 吞吐统计处理的工作量。请求 goodput 可定义为单位时间内同时满足响应成功、TTFT 与 TPOT 等 SLO 的请求数。必须公布时间窗和超时处理。</p></section><section><h3>开环与闭环</h3><p>到达模型决定压测施加了什么压力。 开环独立产生到达，避免慢服务自动压低发送速率。闭环固定客户端并发，响应变慢时新请求也变慢，适合特定用户模型但可能掩盖排队。</p></section><section><h3>对齐用户体验</h3><p>保留所有失败和尾部，才能解释达标容量。 将输入长度、输出长度、负载、区域、流量优先级分桶，固定观测口径。单独观察通过率和各阶段尾延迟，避免平均值掩盖少数类。</p></section></div><aside class="pitfalls"><h3>使用时留意</h3><ul><li>只统计成功完成者，会隐藏超时与失败成本。</li><li>分别达标的比例不等于联合达标比例。</li></ul></aside></section>
+    <section id="faq" class="reading-block"><h2>常见问题</h2><details><summary>总耗时短就一定体验好吗？</summary><p>长等待后瞬间吐完和立即开始稳定输出，完成时间可能相同，感受却不同。产品应根据任务关注首 token、长停顿和最后完成时间，并配合进度反馈。</p></details><details><summary>产品看哪个指标最合适？</summary><p>交互问答通常同时看 TTFT 和输出间隔，长报告还看总完成时间。为长短输出分别设目标，单 token 请求不要硬算 TPOT，失败和超时也需保留。</p></details><details><summary>客户端一次收到多个 token 怎么算？</summary><p>先如实记录 chunk 到达与内容 token 数。若要精确引擎 ITL，需要服务端 token 时间戳，不能把同一 chunk 的 token 人为均匀摊开当作真实到达。</p></details><details><summary>goodput 和成功率有什么区别？</summary><p>成功率是比例，goodput 是单位时间达标数量。一个配置达标率很高却只接很少请求，可能无法满足业务量，所以两者应同时观察。</p></details><details><summary>产品怎么设阈值？</summary><p>把用户任务的可接受等待转成明确端点与阈值，按交互、批处理和租户分层。先定门槛再调系统，避免事后挑有利阈值展示性能。</p></details><details><summary>闭环压测为什么可能隐藏过载？</summary><p>固定并发下，请求变慢会让客户端更晚发下一条，自动降低到达率。开环保持独立到达，更容易显示队列持续增长，但也需合理处理超时与客户端资源。</p></details></section>
     <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>
       <fieldset class="quiz-question" data-answer="1">
         <legend>TPOT 中为何通常除以 n−1？</legend>
@@ -229,12 +269,24 @@ body.diagram-expanded { overflow: hidden; }
         <div class="quiz-options"><label><input type="radio" name="quiz-2" value="0"> 一定相同</label><label><input type="radio" name="quiz-2" value="1"> 如果输出 token 总数一样就一定相同</label><label><input type="radio" name="quiz-2" value="2"> 可能不同，均值会掩盖局部卡顿</label></div>
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>例如 20/20/20 ms 与 5/5/50 ms 平均一样，体验不同。</p>
+      </fieldset>
+      <fieldset class="quiz-question" data-answer="1">
+        <legend>一批请求有 95% 过 TTFT、95% 过 TPOT，能保证联合达标率为 95% 吗？</legend>
+        <div class="quiz-options"><label><input type="radio" name="quiz-3" value="0"> 能</label><label><input type="radio" name="quiz-3" value="1"> 不能，缺失部分可能是不同请求</label><label><input type="radio" name="quiz-3" value="2"> 只能保证 50% 达标</label></div>
+        <p class="feedback" role="status"></p>
+        <p class="explanation" hidden>联合率取交集。在相同分母下，两个 95% 的交集范围为 90% 到 95%。</p>
+      </fieldset>
+      <fieldset class="quiz-question" data-answer="1">
+        <legend>容量压测为何要将 timeout 计入分母？</legend>
+        <div class="quiz-options"><label><input type="radio" name="quiz-4" value="0"> 这会增加生成速率</label><label><input type="radio" name="quiz-4" value="1"> 剔除超时会高估达标率</label><label><input type="radio" name="quiz-4" value="2"> 端到端延迟会自动变成 0</label></div>
+        <p class="feedback" role="status"></p>
+        <p class="explanation" hidden>容量压力下超时属于用户未成功请求。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何比较两个工具报告的 ITL？</summary><p>先核对是单个 gap、chunk 间隔按 token 平均还是逐请求 TPOT。再确认聚合维度、起点、超时和无输出请求的处理。</p></details><details><summary>为什么 p99(TTFT)+p99(Decode) 通常不等于 p99(E2E)？</summary><p>两段 p99 可能来自不同请求，它们的相关性也未知。要逐个请求求和再聚合端到端分位。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#serving">推理 Infra · 从 KV 字节到可承诺容量</a></p><details><summary>如何比较两个工具报告的 ITL？</summary><p>先核对是单个 gap、chunk 间隔按 token 平均还是逐请求 TPOT。再确认聚合维度、起点、超时和无输出请求的处理。</p></details><details><summary>为什么 p99(TTFT)+p99(Decode) 通常不等于 p99(E2E)？</summary><p>两段 p99 可能来自不同请求，它们的相关性也未知。要逐个请求求和再聚合端到端分位。</p></details><details><summary>怎么设计可重复的压测？</summary><p>固定到达过程、随机种子、长度分布、机器与模型，说明是否热缓存、是否含网关和客户端。重复测量并记录性能曲线。</p></details><details><summary>压测 reported throughput 变高而 goodput 变低，优先排查什么？</summary><p>看过载区队列和失败、按长度分桶的 TTFT/ITL、活跃 KV 水位与步时，查新增吞吐是否来自超预算的大批处理。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../serving-scheduler/deep-dives/serving-cost.html">推理服务与成本</a>（<a href="../serving-scheduler/deep-dives/serving-cost.md">Markdown</a>）<p>把单机优化放回线上链路，解释不同负载下谁在排队、谁占显存、哪些请求真正达到了体验目标。</p></li></ul></section>
-    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-goodput.html">SLO Goodput 与开环压测</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
-    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></div><div><span>下一篇</span><a href="serving-goodput.html">SLO Goodput 与开环压测</a></div></nav>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li></ul></section>
+    <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></div><div><span>下一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 let now = p.first;
@@ -249,6 +301,23 @@ for (let i=2;i<=p.count;i++) {
 }
 return {metrics:[['客户端 TTFT',p.first+' ms'],['逐请求 TPOT',p.count>1?fmt((now-p.first)/(p.count-1))+' ms':'—'],['最大 ITL',intervals.length?Math.max(...intervals)+' ms':'—'],['末 token E2E',now+' ms']],
   table:{headers:['输出位置','到达时刻 ms','距上一个 token ms'],rows}};
+  };</script>
+  <script>window.runSecondExperiment = function (p, fmt) {
+const first=[110,170,95,210,130,110,290,150,122,195,145,260];
+const decode=[27,14,35,36,31,20,29,25,40,19,38,31];
+const load=Math.max(p.rps-8,0);
+const records=first.map((x,i)=>{
+  const ttft=x+load*(5+(i%3)*3);
+  const tpot=decode[i]+load*(1+(i%4)*0.6);
+  const failed=p.rps>=21&&i===8;
+  return {ttft,tpot,failed,firstOk:!failed&&ttft<=p.ttft,nextOk:!failed&&tpot<=p.tpot};
+});
+const firstOk=records.filter(r=>r.firstOk).length;
+const nextOk=records.filter(r=>r.nextOk).length;
+const joint=records.filter(r=>r.firstOk&&r.nextOk).length;
+return {metrics:[['通过 TTFT',firstOk+' / 12'],['通过 TPOT',nextOk+' / 12'],['联合达标',joint+' / 12'],['Goodput',fmt(joint*p.rps/12)+' 请求/s']],
+  table:{headers:['请求','TTFT ms','TPOT ms','联合结果'],rows:records.map((r,i)=>[i+1,r.failed?'—':fmt(r.ttft,0),r.failed?'—':fmt(r.tpot,1),r.failed?'失败':r.firstOk&&r.nextOk?'达标':'超出 SLO'])},
+  note:'合成延迟用于演示指标差异，真实容量需对同一 workload 逐级增加开环负载并重复测量。'};
   };</script>
 </body>
 </html>

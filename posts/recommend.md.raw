@@ -435,7 +435,7 @@ XXX
 ==>对于负样本采样率（保留百分之m的负样本）是m，正样本采样率（保留百分之n的正样本）是n
 
 XXX
-e^{-logit'}=\frac{1}{e^{logit'}}=1/odds=实际负样本数/实际正样本数=m/n * 负样本数/正样本数=m/n * e^{-logit}
+e^{-logit'}=\frac{1}{e^{logit'}}=1/odds=\frac{\text{实际负样本数}}{\text{实际正样本数}}=\frac{m}{n}\cdot\frac{\text{负样本数}}{\text{正样本数}}=m/n * e^{-logit}
 XXX
 
 然后对于经典的召回采样纠偏([Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations](https://storage.googleapis.com/gweb-research2023-media/pubtools/5716.pdf))来讲，就是$$logit' = logit - log(p)$$，就有如下公式，和上面是类似的

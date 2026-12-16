@@ -20,18 +20,22 @@ build_dir=$(mktemp -d "$repo_dir/.pdf-build.XXXXXX")
 trap 'rm -rf -- "$build_dir"' EXIT
 
 "$python_bin" gen_dot_sub.py
-"$python_bin" gen_learning.py
+"$python_bin" gen_learning.py --interview-pdf-input "$build_dir/learning.md"
+pandoc "$build_dir/learning.md" --pdf-engine=xelatex -V CJKmainfont='Heiti SC' \
+    -V mainfont='Times New Roman' -V geometry:margin=0.8in -V papersize=a4 \
+    -V fontsize=12pt -V linestretch=1.2 -V linkcolor=teal --highlight-style=tango -o "$build_dir/learning.pdf"
 
 change_format() {
     local raw_name=$1
     local out_name=$2
     local index=$3
+    shift 3
     local final_out_name="${index}.${out_name}"
     "$python_bin" ./posts/change_format_pdf.py < "./posts/$raw_name.md.raw" > "$build_dir/${final_out_name}-pdf.md"
     "$python_bin" ./posts/change_format_md.py < "./posts/$raw_name.md.raw" > "./posts/${final_out_name}.md"
     (
         cd "$build_dir"
-        pandoc -N -s --toc --toc-depth=5 --pdf-engine=xelatex --columns=30 --standalone --html-q-tags -V CJKmainfont='Heiti SC' -V mainfont='Times New Roman' -V geometry:margin=1in --metadata linkcolor=blue -f markdown+markdown_in_html_blocks+smart+raw_html-implicit_figures --highlight-style tango "./${final_out_name}-pdf.md" -o "./${out_name}.pdf"
+        pandoc -N -s --toc --toc-depth=5 --pdf-engine=xelatex --columns=30 --standalone --html-q-tags -V CJKmainfont='Heiti SC' -V mainfont='Times New Roman' -V geometry:margin=1in --metadata linkcolor=blue -f markdown+markdown_in_html_blocks+smart+raw_html-implicit_figures --highlight-style tango "$@" "./${final_out_name}-pdf.md" -o "./${out_name}.pdf"
     )
 }
 
@@ -53,7 +57,12 @@ change_format llm_math llm_math 6
 change_format int-ml int-ml 8
 change_format full collections 9
 change_format bitter_lesson bitter_lesson 00
-change_format ai_videos ai_videos 01
+# Preserve Unicode symbols and wrap long fenced prompts in the video notes.
+cat > "$build_dir/ai_videos.tex" <<'TEX'
+\usepackage{fvextra}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small,breaksymbolleft={}}
+TEX
+change_format ai_videos ai_videos 01 -V monofont=Menlo -H ai_videos.tex
 mkdir -p "$pdf_output_dir"
 mv "$build_dir"/*.pdf "$pdf_output_dir/"
 printf 'PDFs generated in %s\n' "$pdf_output_dir"

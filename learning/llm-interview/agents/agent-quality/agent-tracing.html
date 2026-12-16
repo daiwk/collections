@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把模型、工具与等待分开，观察串行链路的延迟组成。">
   <title>调用轨迹 · 时间到底花在哪里 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>调用轨迹 · 时间到底花在哪里</h1><p class="lead">把模型、工具与等待分开，观察串行链路的延迟组成。</p>
       <p class="prerequisites">先了解这些会更顺手　知道多个步骤共同决定任务耗时</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>用户等了二十秒，为什么只看模型响应时间找不到原因？</h2><p>点外卖要经历接单、制作、配送和等电梯，总时长来自多个环节。Agent 也会在模型思考、检索、执行工具、排队和重试之间往返。调用轨迹把这些事件关联到同一任务，保留父子关系与时间。先找决定完成时刻的关键路径，再优化瓶颈，才能减少用户真正感到的等待。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定三次模型、两次工具调用且完全串行。调整单次时延与额外等待。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">单次模型</label><output for="control-0" data-unit="秒" aria-hidden="true">2 秒</output></div>
             <input id="control-0" name="model" type="range" min="0.5" max="5" step="0.5" value="2">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>模型 6 秒、工具 2 秒和等待 10 秒相加，总共 18 秒。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>并行轨迹怎样定位关键路径？</summary><p>利用父子依赖、开始结束时间计算节点最早完成时刻，找决定最终结束的链。将结果与用户侧墙钟对齐，区分排队、重试与未被记录的等待。</p></details><details><summary>为什么不能把子调用耗时都相加？</summary><p>并行调用可能在同一时间段执行，简单相加会重复计算。应按依赖图和开始结束时刻找关键路径，最后与用户侧墙钟时间对齐。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#incident">技术负责人 · 故障复盘与跨团队决策</a> · <a href="../../practice/interview.html#agent">Agent 应用 · 跨系统写入与断点恢复</a></p><details><summary>并行轨迹怎样定位关键路径？</summary><p>利用父子依赖、开始结束时间计算节点最早完成时刻，找决定最终结束的链。将结果与用户侧墙钟对齐，区分排队、重试与未被记录的等待。</p></details><details><summary>为什么不能把子调用耗时都相加？</summary><p>并行调用可能在同一时间段执行，简单相加会重复计算。应按依赖图和开始结束时刻找关键路径，最后与用户侧墙钟时间对齐。</p></details></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://opentelemetry.io/docs/concepts/signals/traces/" target="_blank" rel="noopener noreferrer">OpenTelemetry Trace 概念</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="agent-evaluation.html">Agent 评测 · 偶尔成功与稳定成功</a></div><div><span>下一篇</span><a href="agent-reflection.html">反思与验证 · 从失败反馈里改下一次</a></div></nav>

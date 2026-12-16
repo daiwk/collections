@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。">
   <title>Continuous Batching 与迭代级调度 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>Continuous Batching 与迭代级调度</h1><p class="lead">连续批处理在每轮生成后重新安排请求，用结束请求的空位服务等待者。</p>
       <p class="prerequisites">先了解这些会更顺手　知道多个请求可以一起运行 · 理解不同请求输出长度不同</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>一桌人有人已经吃完，为什么新客还要等最慢的人离桌？</h2><p>固定批处理先凑一组请求，一起开始，等这组全部结束再开下一组。短请求完成后空出来的位置可能一直闲着。连续批处理把每一轮生成当作重新排座位的机会，移走结束的请求，再补入等待者。这样能把长短请求混合得更紧凑，但每轮能容纳多少请求，还受 token 预算、KV 空间和单步延迟目标限制。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>请求 A、B 同时到达，各有一长一短。C 到 F 按间隔到达。每轮耗时固定，只模拟 Decode，一槽同一时刻容纳一条请求。开始轮从 0 计，完成轮为边界时刻。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">请求 A 输出长度</label><output for="control-0" data-unit="token" aria-hidden="true">12 token</output></div>
             <input id="control-0" name="long" type="range" min="4" max="24" step="1" value="12">
@@ -226,7 +226,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>动态增删请求时，独立的块表可以回收并重用 KV 槽。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>固定批长请求拖住另一个已结束请求，是客户端一定拿不到结果吗？</summary><p>实现可以立即发完短请求的最后输出。关键是引擎能否在长请求结束前用腾出的 GPU 槽处理新请求。</p></details><details><summary>配置 max_num_seqs 后吞吐仍受限，下一步查什么？</summary><p>查看单轮 token budget、KV 可用块、prefill chunk、batch shape 分布、schedule 与 GPU trace，再区分 slot 上限与真实资源约束。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#serving">推理 Infra · 从 KV 字节到可承诺容量</a> · <a href="../../practice/interview.html#batch">手写动态批处理 · 保序与超限请求</a></p><details><summary>固定批长请求拖住另一个已结束请求，是客户端一定拿不到结果吗？</summary><p>实现可以立即发完短请求的最后输出。关键是引擎能否在长请求结束前用腾出的 GPU 槽处理新请求。</p></details><details><summary>配置 max_num_seqs 后吞吐仍受限，下一步查什么？</summary><p>查看单轮 token budget、KV 可用块、prefill chunk、batch shape 分布、schedule 与 GPU trace，再区分 slot 上限与真实资源约束。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/serving-cost.html">推理服务与成本</a>（<a href="deep-dives/serving-cost.md">Markdown</a>）<p>把单机优化放回线上链路，解释不同负载下谁在排队、谁占显存、哪些请求真正达到了体验目标。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-chunked-prefill.html">Chunked Prefill 与 Decode 干扰</a></li><li><a href="serving-admission-control.html">流量准入、Deadline 与公平性</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi22/presentation/yu" target="_blank" rel="noopener noreferrer">Orca 论文</a></li><li><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener noreferrer">PagedAttention 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

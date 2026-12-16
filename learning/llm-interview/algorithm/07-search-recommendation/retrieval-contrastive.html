@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="一次矩阵乘法让批内商品彼此竞争。用同一组余弦分数，算清温度、屏蔽假负例和多正例监督分别怎样改变梯度。">
   <title>双塔召回与 InfoNCE · 哪些商品被当成了负例 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 16 分钟</p>
       <h1>双塔召回与 InfoNCE · 哪些商品被当成了负例</h1><p class="lead">一次矩阵乘法让批内商品彼此竞争。用同一组余弦分数，算清温度、屏蔽假负例和多正例监督分别怎样改变梯度。</p>
       <p class="prerequisites">先了解这些会更顺手　向量点积与 L2 归一化 · Softmax 与交叉熵 · 知道梯度下降沿负梯度方向更新</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>两款耳机都符合要求，模型为什么要把其中一款推远？</h2><p>用户搜索“可折叠降噪耳机”，买了 A。另一位用户买了也符合要求的 B。把两条记录放进同一个训练批次时，若只认各自买过的那一款，第一条查询就会把 B 当成竞争对手。即使训练数据里没人说过 B 不相关，降低 B 的分数也能减小这条样本的损失。</p>
@@ -200,7 +200,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>固定耳机查询和四个候选，只观察第一行损失。调节 B 的相似度与温度，切换标签处理。图中的正梯度表示单独对该分数做梯度下降会压低它，负梯度则会提高它。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">怎样处理同样相关的 B</label></div>
             <select id="control-0" name="mode"><option value="negative" selected>只认成交的 A</option><option value="mask">屏蔽 B，暂不判断</option><option value="positive">已确认 A、B 同等相关</option></select>
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>B 的分数梯度为 (0.60 − 0.50)/τ，大于零。均分目标会约束每一列。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>全库召回下降，如何区分编码问题和近似索引问题？</summary><p>固定商品快照、过滤规则和新版查询向量。先用精确点积看标注正例的 Recall@K，再计算近似检索结果与精确 Top-K 的重合率。若精确结果也差，回查训练样本、向量归一化与标签。若只有近似结果差，核对索引版本及搜索参数。</p></details><details><summary>如何验证批内假负例是退化原因？</summary><p>先在高分竞争项里抽样复核商品 ID 和业务相关性，再用相同初始化和批次顺序，分别尝试去重、屏蔽和多正例监督。固定索引与评测时间窗，按查询歧义、商品热度拆分效果，并检查真正难负例的排序是否变差。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#ranking">搜索推荐与广告 · CTR 升了，成交为何下降</a> · <a href="../../practice/interview.html#rag">RAG 与搜索工程 · 召回、引用和权限</a> · <a href="../../practice/interview.html#coldstart">推荐系统设计 · 新商品零点击怎么排</a> · <a href="../../practice/interview.html#auc">手写 AUC · 并列分数怎么算</a></p><details><summary>全库召回下降，如何区分编码问题和近似索引问题？</summary><p>固定商品快照、过滤规则和新版查询向量。先用精确点积看标注正例的 Recall@K，再计算近似检索结果与精确 Top-K 的重合率。若精确结果也差，回查训练样本、向量归一化与标签。若只有近似结果差，核对索引版本及搜索参数。</p></details><details><summary>如何验证批内假负例是退化原因？</summary><p>先在高分竞争项里抽样复核商品 ID 和业务相关性，再用相同初始化和批次顺序，分别尝试去重、屏蔽和多正例监督。固定索引与评测时间窗，按查询歧义、商品热度拆分效果，并检查真正难负例的排序是否变差。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../05-evaluation/deep-dives/vector-retrieval-reranking.html">向量检索与重排</a>（<a href="../05-evaluation/deep-dives/vector-retrieval-reranking.md">Markdown</a>）<p>把“没搜到”拆成三次判断。表示能否区分相关性，索引能否找回近邻，排序能否把答案送进有限的窗口？</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../foundations/first-steps/foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a></li><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="../05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></li><li><a href="semantic-id-rq.html">TIGER 与语义 ID · 从残差量化到合法前缀解码</a></li><li><a href="../../practice/coding/implement-sharded-topk.html">手写分片 Top-K 合并</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1807.03748" target="_blank" rel="noopener noreferrer">CPC · InfoNCE 的单正例目标（§2.3）</a></li><li><a href="https://arxiv.org/abs/2004.04906" target="_blank" rel="noopener noreferrer">Dense Passage Retrieval · 双塔与批内负例（§3.2）</a></li><li><a href="https://arxiv.org/abs/2004.11362" target="_blank" rel="noopener noreferrer">Supervised Contrastive Learning · 多正例目标（式 2）</a></li><li><a href="https://arxiv.org/abs/2610.15035" target="_blank" rel="noopener noreferrer">Li 等，2026-10 · MMEB 多模态嵌入训练策略对照（预印本）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

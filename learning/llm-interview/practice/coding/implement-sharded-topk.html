@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。">
   <title>手写分片 Top-K 合并 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,26 +150,26 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../interview.html">社招实战</a></nav>
     </div>
   </header>
 
   <main id="main" class="shell lesson-main">
-    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">面试实战</a><span>/</span><a href="../../index.html#practice-coding">手写代码</a></nav>
+    <nav class="breadcrumb" aria-label="当前路径"><a href="../../index.html">全部知识点</a><span>/</span><a href="../../index.html#practice">手写与系统设计</a><span>/</span><a href="../../index.html#practice-coding">手写代码</a></nav>
     <header class="lesson-heading">
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>手写分片 Top-K 合并</h1><p class="lead">把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。</p>
       <p class="prerequisites">先了解这些会更顺手　理解分数降序与前 K · 知道多个列表可以合并</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>三个赛区各报两名选手，能保证选出全场前六名吗？</h2><p>如果最强的六名都在同一个赛区，每区只报两名会漏掉其中四名。分片检索也一样，各片先返回本地候选，合并端才能从这些候选中选全局前 K。为了在最坏情况下保证精确前 K，每片需要能返回本地前 K。候选都已排序时，可以用堆只维护各片当前最好的一项，每弹出一项只补对应分片的下一项。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>三个分片各有九条已排序分数。调节全局 K 与每片上传上限，将合并结果和全量参考榜单逐名比较。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">全局 K</label><output for="control-0" data-unit="" aria-hidden="true">5</output></div>
             <input id="control-0" name="k" type="range" min="1" max="9" step="1" value="5">
@@ -222,7 +222,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>其他分片的当前头元素仍在堆中。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>并列分数和重复文档怎样处理？</summary><p>用全局稳定 ID 构造统一排序键。去重需要在最终计数前执行，候选不足时继续拉取或过采样。测试要包含相同分数、空片和跨片重复项。</p></details><details><summary>候选量很大时如何避免传全量？</summary><p>返回统一排序后的本地 Top-K，或者通过阈值和游标渐进拉取。参数先保证召回目标，再调带宽和尾延迟。</p></details><details><summary>参考实现 · Python</summary><pre><code>import heapq
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../interview.html#rag">RAG 与搜索工程 · 召回、引用和权限</a></p><details><summary>并列分数和重复文档怎样处理？</summary><p>用全局稳定 ID 构造统一排序键。去重需要在最终计数前执行，候选不足时继续拉取或过采样。测试要包含相同分数、空片和跨片重复项。</p></details><details><summary>候选量很大时如何避免传全量？</summary><p>返回统一排序后的本地 Top-K，或者通过阈值和游标渐进拉取。参数先保证召回目标，再调带宽和尾延迟。</p></details><details><summary>参考实现 · Python</summary><pre><code>import heapq
 from itertools import islice
 
 def top_k(shards, k):

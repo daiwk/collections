@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。">
   <title>权重量化、激活量化与 Kernel 支持 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>权重量化、激活量化与 Kernel 支持</h1><p class="lead">权重量化压缩参数并引入可控误差，容量和速度都需计入元数据与内核支持。</p>
       <p class="prerequisites">先了解这些会更顺手　理解更少位数能表示更少离散数值 · 知道模型由权重和运行时激活组成</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>把模型从 16 位改成 4 位，显存能直接降到四分之一吗？</h2><p>量化像把连续刻度改成较少的刻度点，用更短的编号保存数值，再借助 scale 还原近似值。W4A16 通常表示权重 4 位、激活 16 位，但还要存缩放参数，有些格式还有零点。量化能减少权重容量与读取流量，速度却依赖 GPU 上是否有高效适配的内核。数值压缩也会带来误差，需要用目标任务验证。</p>
@@ -196,7 +196,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>估算所有权重都按同一格式打包的空间，忽略混合精度、组末对齐与临时反量化缓冲。模型参数量按十亿计，存储结果以 GiB 显示。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">参数规模</label><output for="control-0" data-unit="B" aria-hidden="true">13 B</output></div>
             <input id="control-0" name="model" type="range" min="1" max="100" step="1" value="13">
@@ -230,7 +230,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>每组一个 scale，组越小，需存 scale 的组越多。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么 W4 weight-only 在大 batch 上有时加速有限？</summary><p>大 batch 权重复用更好，瓶颈可能转到矩阵乘或 KV。反量化、packing 布局、融合与低比特 Tensor Core 路径也决定真实耗时。</p></details><details><summary>灰度验证关注哪些输出？</summary><p>用领域任务、长输入、稀有 token、结构化输出与多语言等分片比较质量，记录同请求对照、近似 logits 漂移和端到端延迟。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#lora">领域微调 · LoRA 该挂在哪些层</a></p><details><summary>为什么 W4 weight-only 在大 batch 上有时加速有限？</summary><p>大 batch 权重复用更好，瓶颈可能转到矩阵乘或 KV。反量化、packing 布局、融合与低比特 Tensor Core 路径也决定真实耗时。</p></details><details><summary>灰度验证关注哪些输出？</summary><p>用领域任务、长输入、稀有 token、结构化输出与多语言等分片比较质量，记录同请求对照、近似 logits 漂移和端到端延迟。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../serving-execution/deep-dives/inference-cache-deployment.html">推理、缓存与部署</a>（<a href="../serving-execution/deep-dives/inference-cache-deployment.md">Markdown</a>）<p>估算并发上限，定位首字与逐字时延，验证共享前缀、压缩与采样优化是否保持预期语义。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-kv-quantization.html">KV Cache 量化与长上下文</a></li><li><a href="../serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener noreferrer">AWQ 论文</a></li><li><a href="https://arxiv.org/abs/2211.10438" target="_blank" rel="noopener noreferrer">SmoothQuant 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

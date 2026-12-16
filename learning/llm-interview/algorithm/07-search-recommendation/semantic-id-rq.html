@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把商品向量编成一串离散地址，追踪同码冲突、非法地址和束搜索剪枝。固定搜索预算，看看把宽度挪到第一步能找回哪些商品。">
   <title>TIGER 与语义 ID · 从残差量化到合法前缀解码 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 21 分钟</p>
       <h1>TIGER 与语义 ID · 从残差量化到合法前缀解码</h1><p class="lead">把商品向量编成一串离散地址，追踪同码冲突、非法地址和束搜索剪枝。固定搜索预算，看看把宽度挪到第一步能找回哪些商品。</p>
       <p class="prerequisites">先了解这些会更顺手　向量距离与最近邻 · 自回归条件概率 · 理解 Top-K 与截断</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>模型每一步都选概率最大的码，怎么还会漏掉得分最高的商品？</h2><p>把商品放到多层目录。第一层的 0 号目录有 60% 的概率，但分散到很多子目录。1 号目录只有 40%，其中大半却指向同一款商品。第一步只留 0，后面把它的所有分支翻遍，仍然看不到 1 下面那一款。</p>
@@ -200,7 +200,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>下面会实际量化四个潜值、生成完整地址，再按给定的条件概率做三步搜索。最后只留一个结果。切换过滤时机可观察空结果，拖动 B 可改变目录中的冲突。这里固定生成概率，不模拟改码后的再训练。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">前两步保留的路径数</label></div>
             <select id="control-0" name="width"><option value="12" selected>1 → 2，后面加宽</option><option value="21">2 → 1，先保首位</option><option value="11">1 → 1，贪心</option><option value="23">2 → 3，扩大预算</option></select>
@@ -246,7 +246,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>A 收到 90 + 1 次交互，B 收到 8 + 1 次。两边的商品数仍然相同。这个例子只演示计数口径，实际改码还要核对重构误差。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>全目录太贵，怎样判断首步是否真是瓶颈？</summary><p>分层抽少量用户，离线按前缀共享计算并穷举合法叶子，保留精确 Top-K。用服务端相同的计分和并列规则回放，记录每条参考路径首次消失的位置。若只能使用更宽的 beam 作近似参考，应明确报告该限制。</p></details><details><summary>固定搜索预算后，怎样验证新宽度安排可以部署？</summary><p>在验证集选择宽度，在留出的时间段按真实候选规模复测。先比较同一模型精确排名的恢复率，再比较真实标签 Recall、候选多样性和下游排序收益。最后在目标硬件和并发下实测延迟，首步并行度变化可能抵消后续节省。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#ranking">搜索推荐与广告 · CTR 升了，成交为何下降</a> · <a href="../../practice/interview.html#coldstart">推荐系统设计 · 新商品零点击怎么排</a></p><details><summary>全目录太贵，怎样判断首步是否真是瓶颈？</summary><p>分层抽少量用户，离线按前缀共享计算并穷举合法叶子，保留精确 Top-K。用服务端相同的计分和并列规则回放，记录每条参考路径首次消失的位置。若只能使用更宽的 beam 作近似参考，应明确报告该限制。</p></details><details><summary>固定搜索预算后，怎样验证新宽度安排可以部署？</summary><p>在验证集选择宽度，在留出的时间段按真实候选规模复测。先比较同一模型精确排名的恢复率，再比较真实标签 Recall、候选多样性和下游排序收益。最后在目标硬件和并发下实测延迟，首步并行度变化可能抵消后续节省。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../05-evaluation/deep-dives/generative-recommendation.html">搜索推荐与生成式推荐</a>（<a href="../05-evaluation/deep-dives/generative-recommendation.md">Markdown</a>）<p>从生成查询、类目和语义 ID 到直接生成整页列表。重点比较候选可达性、用户反馈偏差、训练目标和线上代价。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="retrieval-contrastive.html">双塔召回与 InfoNCE · 哪些商品被当成了负例</a></li><li><a href="../../foundations/first-steps/foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a></li><li><a href="../06-decoding/decoding-sampling.html">Temperature、Top-k 与 Top-p</a></li><li><a href="../../practice/coding/implement-sharded-topk.html">手写分片 Top-K 合并</a></li><li><a href="../06-decoding/constrained-beam-search.html">Beam Search 与前缀树 · 屏蔽非法词后要重新归一化吗？</a></li><li><a href="redmall.html">RedMall · 生成式召回怎样用好曝光未点击</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2305.05065" target="_blank" rel="noopener noreferrer">TIGER · Recommender Systems with Generative Retrieval（§3、§4.5）</a></li><li><a href="https://arxiv.org/abs/2010.00904" target="_blank" rel="noopener noreferrer">GENRE · Autoregressive Entity Retrieval（§3.1，前缀约束）</a></li><li><a href="https://arxiv.org/abs/2611.01072" target="_blank" rel="noopener noreferrer">Yao 与 Zhu，2026-10 · Where Beam Search Loses Top-Ranked Items（表 1，预印本）</a></li><li><a href="https://arxiv.org/html/2612.08742v1" target="_blank" rel="noopener noreferrer">Pan 等 · PAT 语义码的热度偏差与正则化，§3–4（2026 年 12 月）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>

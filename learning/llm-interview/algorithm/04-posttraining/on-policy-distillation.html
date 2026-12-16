@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="把轨迹来源和 KL 方向拆开，复现学生漏掉关键 token 后的覆盖问题，再用 APD 的门控对照采样概率与梯度。">
   <title>在策略蒸馏 · 让教师看见学生走过的前缀 · 大模型交互学习</title>
-  <link rel="stylesheet" href="../../_assets/learning.css?v=46bb6de451e9880c">
+  <link rel="stylesheet" href="../../_assets/learning.css?v=27266d46cca35674">
 <link rel="stylesheet" href="../../_assets/katex/katex.min.css?v=e189fd0238811989">
 <style id="diagram-critical-styles">
 /* Critical component styles are embedded in every lesson for consistent rendering. */
@@ -150,16 +150,16 @@ body.diagram-expanded { overflow: hidden; }
 </style>
   <script defer src="../../_assets/katex/katex.min.js?v=6b909443e6c8f6e5"></script>
   <script defer src="../../_assets/lesson.js?v=d1317a7055abc3d9"></script>
-  <script defer src="../../_assets/schematic.js?v=6979a80b0e2759f3"></script>
+  <script defer src="../../_assets/schematic.js?v=b76f1ed7aefcb2dc"></script>
   <script defer src="../../_assets/state-matrix.js?v=52f153728d9a430e"></script>
-  <script defer src="../../_assets/lab.js?v=3378eb89f695e908"></script>
+  <script defer src="../../_assets/lab.js?v=5079a1a059853523"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="shell site-header-inner">
       <a class="site-title" href="../../index.html">大模型交互学习</a>
-      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a></nav>
+      <nav aria-label="全站导航"><a href="../../index.html">专题目录</a><a href="../../index.html#paths">学习路线</a><a href="../../practice/interview.html">社招实战</a></nav>
     </div>
   </header>
 
@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 18 分钟</p>
       <h1>在策略蒸馏 · 让教师看见学生走过的前缀</h1><p class="lead">把轨迹来源和 KL 方向拆开，复现学生漏掉关键 token 后的覆盖问题，再用 APD 的门控对照采样概率与梯度。</p>
       <p class="prerequisites">先了解这些会更顺手　知识蒸馏与 KL 散度 · 自回归序列与条件概率 · Softmax 梯度</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#quiz">自测</a><a href="#interview">面试追问</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>学生第一步已经答偏，教师写好的标准答案还能教它下一步吗？</h2><p>学习商品编码时，教师总是从“镜头”开始，学生却经常先写“机身”。只在标准路径上训练，学生很少见到自己写错第一步后的局面。在策略蒸馏让学生先生成，再让教师读同一段历史，告诉它在此刻更应该怎样续写。</p>
@@ -200,7 +200,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="lab" class="lab-panel" aria-labelledby="lab-heading">
       <div class="lab-heading"><h2 id="lab-heading">现在，自己动手试试</h2><p>假设只有一条正确编码路径，沿途各步的条件概率相同。表中前两行固定为学生采样，仅改变损失。再对照门控采样和教师采样，区分到达机会与局部梯度。</p></div>
       <noscript><p>启用 JavaScript 后可以操作本页实验和自测。</p></noscript>
-      <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">
+      <div class="lab-grid"><form id="lab-controls" class="lab-controls" aria-label="实验参数">
           <div class="lab-control">
             <div><label for="control-0">学生写对下一位的概率</label><output for="control-0" data-unit="%" aria-hidden="true">20 %</output></div>
             <input id="control-0" name="student" type="range" min="1" max="99" step="1" value="20">
@@ -234,7 +234,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="feedback" role="status"></p>
         <p class="explanation" hidden>交叉对照能区分没有访问关键前缀与已经访问但局部监督太弱。</p>
       </fieldset></section>
-    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样做一次可解释的在策略蒸馏消融？</summary><p>固定初始学生、教师、任务切片和训练预算。交叉比较固定轨迹与学生轨迹、正向与反向 KL。记录每个位置的到达率、目标概率、独立任务效果及训练耗时，再单独加入门控。</p></details><details><summary>训练 KL 在降，生成正确率却不动，先检查什么？</summary><p>先按共享前缀长度分桶，检查模型能否到达关键步骤。再固定一批前缀，测教师在关键 token 上的正确性与局部梯度，排除训练分布变化造成的表面改善。</p></details></section>
+    <section id="interview" class="reading-block"><h2>工程与面试追问</h2><p class="everyday-example">社招模拟题　<a href="../../practice/interview.html#align">后训练与 RL · 奖励涨了，正确率没涨</a></p><details><summary>怎样做一次可解释的在策略蒸馏消融？</summary><p>固定初始学生、教师、任务切片和训练预算。交叉比较固定轨迹与学生轨迹、正向与反向 KL。记录每个位置的到达率、目标概率、独立任务效果及训练耗时，再单独加入门控。</p></details><details><summary>训练 KL 在降，生成正确率却不动，先检查什么？</summary><p>先按共享前缀长度分桶，检查模型能否到达关键步骤。再固定一批前缀，测教师在关键 token 上的正确性与局部梯度，排除训练分布变化造成的表面改善。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/sft-lora.html">指令微调与 LoRA</a>（<a href="deep-dives/sft-lora.md">Markdown</a>）<p>先问示范从哪里来、模型该预测哪些词，再决定更新哪些参数。能在白板上标出标签、算出参数量、排查训练后退化。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="distillation.html">知识蒸馏与温度</a></li><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../06-decoding/decoding-sampling.html">Temperature、Top-k 与 Top-p</a></li><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="grpo.html">GRPO 与可验证奖励</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/html/2306.13649v3#S3.SS1" target="_blank" rel="noopener noreferrer">GKD · On-Policy Distillation of Language Models，第 3.1 节及算法 1</a></li><li><a href="https://arxiv.org/html/2611.00852v1" target="_blank" rel="noopener noreferrer">APD · Adaptive-Policy Distillation，式 (4)–(7) 与表 1–3，2026 年 10 月预印本</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
