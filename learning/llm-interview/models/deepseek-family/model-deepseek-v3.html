@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 15 分钟</p>
       <h1>DeepSeek-V3 · 多 token 预测怎样增加学习信号</h1><p class="lead">2024-12资料案例。一个位置只教下一词，会错过更远的训练信号吗？ MTP 增加未来位置的监督，辅助权重控制其在总目标中的作用。</p>
       <p class="prerequisites">先了解这些会更顺手　已理解基本注意力的查询、键与值 · 能理解按 token 计数与显存单位</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>一个位置只教下一词，会错过更远的训练信号吗？</h2><p>普通下一词训练在每个位置预测紧接着的一块文字。多 token 预测 MTP 额外要求模型考虑更远的后续 token，就像读一句话时同时练习接下一词和再下一词。DeepSeek-V3 报告在 MoE 与 MLA 基础上采用 MTP 等设计。本页聚焦训练目标的多步监督，未来 token 的训练标签可用，不代表推理时能不经验证直接输出所有预测。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>推理必须遵守可用前缀与相应解码验证规则。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样统计不同预测距离的损失？</summary><p>每个距离的有效标签数量不同，文档边界和 padding 都需要正确掩码。先明确各头内部如何平均，再按权重合并，避免让长序列或较多标签无意改变目标。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>MTP 增加未来位置的监督，辅助权重控制其在总目标中的作用。本页为损失计数示意，真实结构、归一化和推理用法以模型报告及实现为准。 不同预测距离未正确处理文档末尾，会监督越界或无效目标。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.html">MoE 路由与专家并行</a>（<a href="../../algorithm/02-architectures/deep-dives/moe-routing-expert-parallel.md">Markdown</a>）<p>沿一个 token 从路由、分发、专家计算到结果聚合，区分模型容量、实际计算与通信。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener noreferrer">DeepSeek-V3 技术报告</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="model-deepseek-v2.html">DeepSeek-V2 · 同时压缩历史与稀疏计算</a></div><div><span>下一篇</span><a href="model-deepseek-r1.html">DeepSeek-R1 · 可验证奖励与推理数据</a></div></nav>

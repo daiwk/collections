@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>Prefill、Decode 与推理 Roofline</h1><p class="lead">Prefill 负责读入提示并建立历史，Decode 逐步生成，批处理和长历史会改变各自瓶颈。</p>
       <p class="prerequisites">先了解这些会更顺手　知道模型按 token 逐步输出 · 理解读取历史信息也要时间</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>为什么回复前先等一会儿，之后又是一个字一个字出现？</h2><p>聊天模型先把你的整段输入读一遍，建立各层需要的历史状态，这个阶段叫 Prefill。得到第一个输出以后，它再把刚生成的 token 作为下一步输入，每轮往后写一点，这叫 Decode。可以把前者想成先读题，后者想成边写答案边决定下一句。两阶段的数据规模不同，前者一次处理很多输入位置，后者常为每个请求只推进一个位置，因此瓶颈也不同。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>批内 token 共享权重，KV 通常随各自历史增加。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么 Prefill 常比一次 Decode 慢，但更容易利用 Tensor Core？</summary><p>Prefill 一次处理大量 token，矩阵乘 M 维增大，权重被更多 token 重用。同一步工作量也更大。</p></details><details><summary>想验证 Decode 是带宽受限，如何设计实验？</summary><p>固定模型和上下文，扫 batch 并做 GPU profile，记录 HBM 吞吐、计算利用率与 step latency，再固定 batch 扫上下文，分辨权重和 KV 流量。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/inference-cache-deployment.html">推理、缓存与部署</a>（<a href="deep-dives/inference-cache-deployment.md">Markdown</a>）<p>估算并发上限，定位首字与逐字时延，验证共享前缀、压缩与采样优化是否保持预期语义。</p></li><li><a href="../serving-scheduler/deep-dives/serving-cost.html">推理服务与成本</a>（<a href="../serving-scheduler/deep-dives/serving-cost.md">Markdown</a>）<p>把单机优化放回线上链路，解释不同负载下谁在排队、谁占显存、哪些请求真正达到了体验目标。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/agrawal" target="_blank" rel="noopener noreferrer">Sarathi-Serve 论文</a></li><li><a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">FlashAttention 论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="serving-kv-cache.html">KV Cache 容量与 MHA、GQA、MQA</a></div></nav>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一份输入，两条参数路径，一个监督掩码" viewBox="0 0 748 326"><style>svg{background:#f6f9ff;font:600 16px system-ui,sans-serif}.block rect{fill:#fff;stroke:#9eb4d7;stroke-width:1.4px}
+.block text{fill:#203963}
+.block .tensor{fill:#50678d;font-size:13px;font-weight:450;letter-spacing:0}
+.block.lit rect{fill:#2258d5;stroke:#164abe}
+.block.lit text{fill:white}
+.block.lit .tensor{fill:#e0ecff}</style><defs><marker id="greynormal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8095b4"/></marker><marker id="bluenormal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#245ae0"/></marker></defs><path d="M171 94 L180 94 Q187 94 187 87 L187 79 Q187 72 194 72 L203 72" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M171 126 L180 126 Q187 126 187 133 L187 141 Q187 148 194 148 L203 148" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M357 164 L389 164" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M466 132 L466 88" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M357 56 L389 56" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M543 56 L575 56" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M652 88 L652 132" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M171 272 L645 272 Q652 272 652 265 L652 196" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><g transform="translate(94 110)" class="block" data-frame="0">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">提示 + 回答</text>
+  <text text-anchor="middle" class="tensor" y="17">对话模板</text>
+  </g><g transform="translate(280 56)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">冻结线性层</text>
+  <text text-anchor="middle" class="tensor" y="17">W₀ x</text>
+  </g><g transform="translate(280 164)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">低秩 A</text>
+  <text text-anchor="middle" class="tensor" y="17">D → r</text>
+  </g><g transform="translate(466 164)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">低秩 B</text>
+  <text text-anchor="middle" class="tensor" y="17">r → D′</text>
+  </g><g transform="translate(466 56)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">相加</text>
+  <text text-anchor="middle" class="tensor" y="17">W₀ x + α BAx / r</text>
+  </g><g transform="translate(652 56)" class="block " data-frame="2">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">输出 logits</text>
+  <text text-anchor="middle" class="tensor" y="17">逐位置词表分数</text>
+  </g><g transform="translate(652 164)" class="block " data-frame="2">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">移位交叉熵</text>
+  <text text-anchor="middle" class="tensor" y="17">仅保留回答标签</text>
+  </g><g transform="translate(94 272)" class="block" data-frame="0">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">标签与 mask</text>
+  <text text-anchor="middle" class="tensor" y="17">忽略提示与填充</text>
+  </g></svg>

@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>自回归交叉熵与困惑度</h1><p class="lead">模型说错一个词，要扣多少分？ 困惑度将平均对数损失转回指数尺度。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>模型说错一个词，要扣多少分？</h2><p>把语言模型看成一个会给下一块文字分配概率的预测器。真答案的概率越低，就说明这次预测越意外。交叉熵把这种意外程度变成一笔损失，训练时不断降低平均损失。困惑度则把对数刻度换成更直观的尺度，可以理解为模型平均面对多少个同样可能的选择，但比较时必须使用相同的分词与数据口径。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>softmax 分子分母都乘同一个缩放因子，最终抵消。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>一个 50k 词表的均匀模型 PPL 是多少？</summary><p>每个目标概率是 1/50000，NLL 是 ln 50000，所以 PPL 正好 50000。 困惑度将平均对数损失转回指数尺度。它适合相同数据与分词口径下的语言预测比较，具体问答质量还应在任务上测试。</p></details><details><summary>怎样比较两个 tokenizer 下语言模型的熵？</summary><p>固定同一批原始文本和边界，汇总 log-likelihood 后用原始字节数归一化得到 bits/byte，并记录处理上下文和控制标记的口径。 困惑度将平均对数损失转回指数尺度。它适合相同数据与分词口径下的语言预测比较，具体问答质量还应在任务上测试。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/transformer-attention.html">Transformer 与手写注意力</a>（<a href="deep-dives/transformer-attention.md">Markdown</a>）<p>从一个 token 的前向计算走到交叉熵梯度，能写、能测，也能解释每个维度。</p></li><li><a href="../03-pretraining/deep-dives/pretraining-data-scaling.html">预训练数据与 Scaling Laws</a>（<a href="../03-pretraining/deep-dives/pretraining-data-scaling.md">Markdown</a>）<p>从原始语料到有效训练 token，在固定预算下设计可解释的对照实验。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="causal-attention.html">因果注意力与 QKV</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html" target="_blank" rel="noopener noreferrer">PyTorch CrossEntropyLoss</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="tokenizer-bpe.html">Tokenizer 与 BPE</a></div><div><span>下一篇</span><a href="causal-attention.html">因果注意力与 QKV</a></div></nav>

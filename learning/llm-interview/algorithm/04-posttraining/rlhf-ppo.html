@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>RLHF、奖励模型与 PPO</h1><p class="lead">给模型一位打分老师，怎样防止它只钻评分空子？ PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>给模型一位打分老师，怎样防止它只钻评分空子？</h2><p>监督学习像照着范文练习，强化学习则让模型自己写，再看结果获得奖励。RLHF 常先让人比较回答并训练奖励模型，然后用奖励指导策略更新。PPO 会限制新策略相对采样时策略的变化幅度，参考策略的 KL 约束还可控制偏离。评分器能够被误导，所以奖励提高之后仍要检查真实任务表现。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>min 选 (1+ε)A 这一较小值。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>奖励上涨而真实效果下跌，怎么排查？</summary><p>从盲审与规则测试看质量，再切分输出长度、样式和任务。核对模型是否利用奖励漏洞、出现分布外高分或参考 KL 快速漂移。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></details><details><summary>PPO clip 能保证更新后的全局 KL 上界吗？</summary><p>它限制已采样项在特定方向的代理收益。全局策略变化需要用观测 KL、步长、目标 KL 或额外约束管理。 PPO 的裁剪目标限制某些方向的单批更新激励，参考 KL 又提供不同的约束。二者无法替代奖励验证，实际还要核对 token 掩码、价值估计和 rollout 版本。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/reward-modeling-verifiers.html">奖励建模与验证器</a>（<a href="deep-dives/reward-modeling-verifiers.md">Markdown</a>）<p>人能比较、程序能验、过程能定位，三种反馈的成本和盲点不同。先证明打分可信，再用它选答案或更新策略。</p></li><li><a href="deep-dives/policy-gradient-ppo.html">策略梯度与 PPO</a>（<a href="deep-dives/policy-gradient-ppo.md">Markdown</a>）<p>把文本生成看成逐词决策，推导奖励怎样影响每一个动作。重点分清旧策略、参考策略、价值估计和裁剪各自解决的问题。</p></li><li><a href="deep-dives/dpo-offline-preference.html">DPO 与离线偏好</a>（<a href="deep-dives/dpo-offline-preference.md">Markdown</a>）<p>从正则化最优策略推到偏好对损失，再判断手里的点击日志能否充当偏好数据。DPO 与在线 PPO 是两条可选路径。</p></li><li><a href="deep-dives/grpo-reasoning-rl.html">GRPO 与推理强化学习</a>（<a href="deep-dives/grpo-reasoning-rl.md">Markdown</a>）<p>同一题采多条回答，用组内差异估计优势。沿着零方差、长度偏差、探索不足和训练不稳四个问题，比较不同方法的修改位置。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="dpo.html">DPO 与偏好对</a></li><li><a href="grpo.html">GRPO 与可验证奖励</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener noreferrer">PPO</a></li><li><a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT 与 RLHF</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="dpo.html">DPO 与偏好对</a></div><div><span>下一篇</span><a href="grpo.html">GRPO 与可验证奖励</a></div></nav>

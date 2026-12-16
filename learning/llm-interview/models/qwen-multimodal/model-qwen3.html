@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 15 分钟</p>
       <h1>Qwen3 · 把思考预算当作产品参数</h1><p class="lead">2025-05资料案例。每个问题都值得花同样长的时间思考吗？ 预算可以作为质量、时间与费用之间的控制变量。</p>
       <p class="prerequisites">先了解这些会更顺手　已理解基本注意力的查询、键与值 · 能理解按 token 计数与显存单位</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>每个问题都值得花同样长的时间思考吗？</h2><p>问“今天星期几”和证明一道复杂几何题，需要的工作量不同。Qwen3 报告在统一体系中支持思考与非思考模式，并讨论推理预算控制。本页用假设任务曲线说明，更多生成预算可能帮助部分难题，但也增加时间和费用。产品需要按任务难度、价值与延迟目标决定，模型名称本身并不能替代预算评测。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>实际质量曲线必须在具体版本和业务上测量。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样避免把截断当作正常结束？</summary><p>记录 finish reason、预算耗尽状态和最终回答结构。需要完整工具参数或严格格式时，应在应用层验证输出，避免把缺失尾部的结果直接使用。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>预算可以作为质量、时间与费用之间的控制变量。示例曲线完全由教学假设指定，实际质量关系、模式切换与总延迟必须在对应模型和业务上测量。 只测平均延迟，遗漏长推理输出的尾部等待。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html">GRPO 与推理强化学习</a>（<a href="../../algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.md">Markdown</a>）<p>同一题采多条回答，用组内差异估计优势。沿着零方差、长度偏差、探索不足和训练不稳四个问题，比较不同方法的修改位置。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener noreferrer">Qwen3 技术报告</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../deepseek-family/model-deepseek-v41.html">DeepSeek-V4.1-Flash · 按阶段与缓存类型算成本</a></div><div><span>下一篇</span><a href="model-qwen3-next.html">Qwen3-Next · 固定状态与精确回看的混合</a></div></nav>

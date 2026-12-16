@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 15 分钟</p>
       <h1>DeepSeek-V3.2 · 先索引，再稀疏读取</h1><p class="lead">2025-12资料案例。百万字材料里，必须逐字做同样重的匹配吗？ 稀疏读取把重计算集中到选中位置，索引成本也必须计入。</p>
       <p class="prerequisites">先了解这些会更顺手　已理解基本注意力的查询、键与值 · 能理解按 token 计数与显存单位</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>百万字材料里，必须逐字做同样重的匹配吗？</h2><p>查阅大部头资料时，可以先通过轻量索引找到相关页，再细读少量内容。DeepSeek-V3.2 的 DSA 将类似思路带入注意力，让索引模块帮助选择需要精细计算的历史位置。选得少可减少昂贵的读取，但索引本身要付成本，选错还会丢失重要信息。因此它是需要训练和内核配合的结构设计。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>保留比例只描述某一环节，完整服务还有其他成本。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>索引器弱一点就一定更快吗？</summary><p>更弱的索引可能少花计算，也可能需要保留更多位置才能达到质量要求。应共同优化索引准确性、候选数、数据移动与内核效率。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>稀疏读取把重计算集中到选中位置，索引成本也必须计入。这个抽象成本比值不代表 DSA 的实测加速，质量与硬件效率应以具体模型运行验证。 用稀疏候选比例直接宣布端到端加速比例。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/01-transformer/deep-dives/rope-long-context.html">RoPE 与长上下文</a>（<a href="../../algorithm/01-transformer/deep-dives/rope-long-context.md">Markdown</a>）<p>区分位置外推、注意力读写、稀疏选择和长文理解，能定位扩窗后的退化。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener noreferrer">DeepSeek-V3.2 技术报告</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="model-deepseek-r1.html">DeepSeek-R1 · 可验证奖励与推理数据</a></div><div><span>下一篇</span><a href="model-deepseek-v4.html">DeepSeek-V4 · 混合压缩注意力的资源账</a></div></nav>

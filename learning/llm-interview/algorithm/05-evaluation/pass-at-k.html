@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>Pass@k、Best-of-N 与推理采样</h1><p class="lead">试十次总有一次成功，和一次就能答对差多少？ Pass@k 表示候选集合里出现成功答案的机会。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>试十次总有一次成功，和一次就能答对差多少？</h2><p>编程考试允许交十份程序，只要其中一份通过就算成功，会比一次作答宽松。Pass@k 衡量一组候选中至少一条成功的概率，它需要外部判定成功，也不自动解决怎样挑出正确答案。常用估计量根据总采样数与成功数，计算随机取 k 条时全部失败的比例，再用 1 减去它。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>oracle 覆盖率代表候选集中有正确解的潜力，需要单独度量实际选择结果。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>pass@k 怎样用于推理预算决策？</summary><p>同时测不同 k 下的 pass@k、验证器后准确率、生成 token 成本和超时。用同一题集和采样设置形成收益曲线。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></details><details><summary>pass@k 省略输出截断失败会怎样？</summary><p>若从 n 移除截断或超时结果，会改变采样口径并可能高估成功率。部署预算对照应明确将相关失败计入。 Pass@k 表示候选集合里出现成功答案的机会。独立概率公式用于理想直觉，实际估计和题目间汇总应遵循抽样定义，并另行评估选择器能否挑中正确答案。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../training/training-systems/deep-dives/rl-training-evaluation.html">训练系统与评测诊断</a>（<a href="../../training/training-systems/deep-dives/rl-training-evaluation.md">Markdown</a>）<p>把采样、打分、更新和独立评测串起来，分清学习是否有效、系统是否更快、测量是否可信。能给出下一步排查顺序和停止条件。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../04-posttraining/grpo.html">GRPO 与可验证奖励</a></li><li><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../06-decoding/test-time-best-of-n.html">推理时计算与 Best-of-N 验证</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener noreferrer">Evaluating Large Language Models Trained on Code</a></li><li><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../04-posttraining/distillation.html">知识蒸馏与温度</a></div><div><span>下一篇</span><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></div></nav>

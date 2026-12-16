@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 15 分钟</p>
       <h1>DeepSeek-R1 · 可验证奖励与推理数据</h1><p class="lead">2025-01资料案例。能自动判对错的题目，怎样帮助模型学推理？ 可验证反馈让模型从自生成候选中获得学习信号。</p>
       <p class="prerequisites">先了解这些会更顺手　已理解基本注意力的查询、键与值 · 能理解按 token 计数与显存单位</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>能自动判对错的题目，怎样帮助模型学推理？</h2><p>数学题的最终答案与代码测试结果，有时可以用程序核验。这样能对模型自己生成的解法给出反馈，让训练从固定范文扩展到尝试和比较。DeepSeek-R1 报告展示强化学习与多阶段数据流程在推理模型中的作用。本页关心有效奖励信号从哪里来，以及为什么采样和验证都要算进预算。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>匹配器和测试覆盖可能有漏洞，需要确认奖励与真实目标一致。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>组内全对或全错为什么值得统计？</summary><p>在结果奖励的相对比较中，这类组没有优劣差异。其比例能帮助判断题目难度、采样效率与信号稀疏性，但过滤策略也会改变训练分布。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>可验证反馈让模型从自生成候选中获得学习信号。混合组概率公式依赖独立同分布假设，真实题目难度、相关错误与验证漏洞会改变有效样本量。 独立组概率只是教学模型，真实候选常共享错误假设。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html">GRPO 与推理强化学习</a>（<a href="../../algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.md">Markdown</a>）<p>同一题采多条回答，用组内差异估计优势。沿着零方差、长度偏差、探索不足和训练不稳四个问题，比较不同方法的修改位置。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">DeepSeek-R1 报告</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="model-deepseek-v3.html">DeepSeek-V3 · 多 token 预测怎样增加学习信号</a></div><div><span>下一篇</span><a href="model-deepseek-v32.html">DeepSeek-V3.2 · 先索引，再稀疏读取</a></div></nav>

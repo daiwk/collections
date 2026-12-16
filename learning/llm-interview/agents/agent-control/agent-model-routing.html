@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>模型路由 · 简单任务先走便宜路径</h1><p class="lead">观察升级比例、漏判和错误损失，理解分层模型的整体成本。</p>
       <p class="prerequisites">先了解这些会更顺手　理解不同任务难度与调用费用</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>让小模型先做一遍，什么时候能真正省钱？</h2><p>一间医院把普通问题交给全科医生，复杂情况再转专科。模型路由也可以先处理简单任务，将难题升级给更强模型。关键是识别哪些结果需要升级。若小模型把自己做错的答案当作简单任务直接交付，省下调用费的同时会增加返工。要把路由判定、最终正确率和总成本一起评估。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>第一阶段 10 元，第二阶段 40 元，共 50 元。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何持续估计未升级任务的错误？</summary><p>保留随机抽检或对照流量，让独立验收检查未升级结果。按任务类型与路由分数分层报告，检测阈值附近和新分布中的误接收上升。</p></details><details><summary>如何选择升级阈值？</summary><p>在带验收结果的验证集上扫描阈值，绘制质量、费用和延迟曲线。按业务容忍度选点，在线监控阈值附近与难任务群的变化。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../practice/design-debug/deep-dives/technical-decisions-collaboration.html">资深岗位的判断与协作</a>（<a href="../../practice/design-debug/deep-dives/technical-decisions-collaboration.md">Markdown</a>）<p>把质量、时延、成本和实验可信度纳入同一项技术决策。为跨团队协作定义交付物、验收指标和停止条件。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2305.05176" target="_blank" rel="noopener noreferrer">FrugalGPT（2023）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../agent-collaboration/agent-a2a.html">A2A · 委托另一个 Agent 并跟踪任务</a></div><div><span>下一篇</span><a href="agent-budget-stop.html">预算与停止 · 下一轮还值得做吗</a></div></nav>

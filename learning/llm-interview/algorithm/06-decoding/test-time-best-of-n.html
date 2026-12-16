@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>推理时计算与 Best-of-N 验证</h1><p class="lead">多想几份答案，怎样把额外计算变成正确率？ 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>多想几份答案，怎样把额外计算变成正确率？</h2><p>考试前写出多种解法确实可能找到一条好路线，前提是能认出哪条正确。Best-of-N 生成多份回答，再交给测试器或评分器选择。候选质量、错误相关性和验证器误判共同决定收益。如果大家都沿着同一个错误假设作答，多采样帮助很小，评分器偏好错误还可能让选择变差。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>正相关使多次失败更可能集中发生，按总体边际通过率做独立组合会过于乐观。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样判断该继续增加候选还是优化 verifier？</summary><p>同预算对比实际准确率和 oracle 覆盖率。如果候选层在增长但选择曲线平坦，优先评估验证器分桶中的误判与校准。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></details><details><summary>什么时候分配给逐步修订更划算？</summary><p>在题目可获得可靠的中间反馈、适度修订能纠正常见误解时评估。与独立采样用相同总 token 或 FLOPs，并对照延迟和反馈噪声。 增加候选只能提高可供选择的机会，实际收益还取决于验证器与错误相关性。独立公式只是教学上界，真实系统应同时报告候选覆盖、选择准确率和总成本。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../04-posttraining/deep-dives/reward-modeling-verifiers.html">奖励建模与验证器</a>（<a href="../04-posttraining/deep-dives/reward-modeling-verifiers.md">Markdown</a>）<p>人能比较、程序能验、过程能定位，三种反馈的成本和盲点不同。先证明打分可信，再用它选答案或更新策略。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="decoding-sampling.html">Temperature、Top-k 与 Top-p</a></li><li><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></li><li><a href="../04-posttraining/grpo.html">GRPO 与可验证奖励</a></li><li><a href="../../agents/agent-control/agent-budget-stop.html">预算与停止 · 下一轮还值得做吗</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2110.14168" target="_blank" rel="noopener noreferrer">Training Verifiers to Solve Math Word Problems</a></li><li><a href="https://arxiv.org/abs/2408.03314" target="_blank" rel="noopener noreferrer">Scaling LLM Test-Time Compute Optimally</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="decoding-sampling.html">Temperature、Top-k 与 Top-p</a></div></nav>

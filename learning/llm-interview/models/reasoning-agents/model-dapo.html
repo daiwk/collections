@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 15 分钟</p>
       <h1>DAPO · 长回答在强化学习里怎样计权</h1><p class="lead">2025-03资料案例。一份长解答和一份短解答，训练时该有多大权重？ 平均分母决定不同长度回答的权重。</p>
       <p class="prerequisites">先了解这些会更顺手　已理解基本注意力的查询、键与值 · 能理解按 token 计数与显存单位</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>一份长解答和一份短解答，训练时该有多大权重？</h2><p>批改两篇长度不同的作文，可以让每篇占一半，也可以让每个词占同等份额。两种平均方式会给长作文不同影响。DAPO 报告讨论长链条强化学习中的裁剪上界、动态采样、token 级策略损失和超长奖励处理。本页隔离 token 与回答级平均的差异，让读者先看清分母怎样改变训练权重。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>全局平均必须正确对齐总有效分母和梯度归约规则。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>分布式实现怎样保证全局 token 平均？</summary><p>需要全局汇总有效 token 分母，并与梯度归约规则对齐。每卡先局部平均再等权相加，在不同 rank 长度差异大时可能偏离全局平均目标。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>平均分母决定不同长度回答的权重。示例只展示目标贡献的聚合，完整 DAPO 还包含裁剪、采样和奖励设计，应联合检查真实训练动态与独立任务结果。 未反映数据过滤和截断策略变化，就将训练改进归因给单一参数。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.html">GRPO 与推理强化学习</a>（<a href="../../algorithm/04-posttraining/deep-dives/grpo-reasoning-rl.md">Markdown</a>）<p>同一题采多条回答，用组内差异估计优势。沿着零方差、长度偏差、探索不足和训练不稳四个问题，比较不同方法的修改位置。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2503.14476" target="_blank" rel="noopener noreferrer">DAPO 原论文</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="model-kimi-k25.html">Kimi K2.5 · 多模态任务与并行子代理</a></div><div><span>下一篇</span><a href="../architecture-alternatives/model-mamba2.html">Mamba-2 · 把历史变成可更新的状态</a></div></nav>

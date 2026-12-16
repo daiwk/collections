@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 12 分钟</p>
       <h1>ZeRO 与 FSDP：模型状态分片</h1><p class="lead">ZeRO 和 FSDP 通过分摊训练状态节省常驻显存，并以参数收集与梯度归约连接计算。</p>
       <p class="prerequisites">先了解这些会更顺手　知道训练还要保存梯度和优化器状态 · 理解复制与切片的区别</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>四张卡为什么每张都要保存完整的训练账本？</h2><p>训练除了模型权重，还要保存梯度、优化器的历史统计，有时还有高精度主权重。每张卡都复制这些账本，很快就放不下。ZeRO 逐步把账本分给不同设备，FSDP 也通过模型状态分片节省显存。用到某一层时临时把需要的参数凑齐，算完再释放完整副本。它把长期驻留的压力转化为临时峰值与更多通信。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>峰值是同一时间点的存活分配之和，包含静态状态外的对象。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>调小每个 FSDP 单元通常改变什么？</summary><p>降低一次参数展开峰值，并允许更细粒度预取。消息数量会上升，单个消息更小，可能削弱带宽并增加调度负担。</p></details><details><summary>什么时候在节点内分片、跨节点复制？</summary><p>节点内链路较快，模型能在单节点组内分片装下时，可考虑混合分片。测量节点内参数聚合和跨副本梯度同步对关键路径的影响。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/distributed-training-memory.html">分布式训练与显存预算</a>（<a href="deep-dives/distributed-training-memory.md">Markdown</a>）<p>拿到卡数、拓扑、序列长度和优化器配置，估出容量下界，再解释真实吞吐差距。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../training-systems/training-memory-budget.html">训练显存预算与 OOM</a></li><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1910.02054" target="_blank" rel="noopener noreferrer">ZeRO 原论文</a></li><li><a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html" target="_blank" rel="noopener noreferrer">PyTorch FSDP2 fully_shard</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="pipeline-parallel-schedule.html">Pipeline Parallel 与 1F1B</a></div><div><span>下一篇</span><a href="sequence-parallel-activations.html">Sequence Parallel 与激活布局</a></div></nav>

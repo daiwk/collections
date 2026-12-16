@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PPO 的四个角色与一次更新" viewBox="0 0 748 429"><style>svg{background:#f6f9ff;font:600 16px system-ui,sans-serif}.block rect{fill:#fff;stroke:#9eb4d7;stroke-width:1.4px}
+.block text{fill:#203963}
+.block .tensor{fill:#50678d;font-size:13px;font-weight:450;letter-spacing:0}
+.block.lit rect{fill:#2258d5;stroke:#164abe}
+.block.lit text{fill:white}
+.block.lit .tensor{fill:#e0ecff}</style><defs><marker id="greynormal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8095b4"/></marker><marker id="bluenormal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#245ae0"/></marker></defs><path d="M171 164 L203 164" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M357 148 L366 148 Q373 148 373 141 L373 79 Q373 72 380 72 L389 72" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M357 164 L389 164" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M357 180 L366 180 Q373 180 373 187 L373 249 Q373 256 380 256 L389 256" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M543 72 L552 72 Q559 72 559 79 L559 141 Q559 148 566 148 L575 148" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M543 164 L575 164" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M543 256 L552 256 Q559 256 559 249 L559 187 Q559 180 566 180 L575 180" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M652 196 L652 343" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M94 196 L94 368 Q94 375 101 375 L203 375" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><path d="M357 375 L575 375" stroke="#8095b4" stroke-width="2" fill="none" marker-end="url(#greynormal)"/><g transform="translate(94 164)" class="block" data-frame="0">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">旧策略快照</text>
+  <text text-anchor="middle" class="tensor" y="17">采样与旧 log π</text>
+  </g><g transform="translate(280 164)" class="block" data-frame="0">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">轨迹 x, y</text>
+  <text text-anchor="middle" class="tensor" y="17">动作与前缀</text>
+  </g><g transform="translate(466 56)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">奖励模型</text>
+  <text text-anchor="middle" class="tensor" y="17">末端任务得分</text>
+  </g><g transform="translate(466 164)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">参考策略</text>
+  <text text-anchor="middle" class="tensor" y="17">偏离惩罚</text>
+  </g><g transform="translate(466 272)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">价值网络</text>
+  <text text-anchor="middle" class="tensor" y="17">每步 V(s)</text>
+  </g><g transform="translate(652 164)" class="block " data-frame="1">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">GAE 与回报</text>
+  <text text-anchor="middle" class="tensor" y="17">优势 A、目标值</text>
+  </g><g transform="translate(652 375)" class="block " data-frame="2">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">当前策略更新</text>
+  <text text-anchor="middle" class="tensor" y="17">比值裁剪</text>
+  </g><g transform="translate(280 375)" class="block" data-frame="0">
+  <rect x="-76" y="-31" width="152" height="62" rx="8" />
+  <text text-anchor="middle" y="-4">旧动作概率</text>
+  <text text-anchor="middle" class="tensor" y="17">本轮保持固定</text>
+  </g></svg>

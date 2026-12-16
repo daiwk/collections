@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>手写分片 Top-K 合并</h1><p class="lead">把三份已排序榜单合成总榜，观察每片上传数量为何影响全局召回。</p>
       <p class="prerequisites">先了解这些会更顺手　理解分数降序与前 K · 知道多个列表可以合并</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>三个赛区各报两名选手，能保证选出全场前六名吗？</h2><p>如果最强的六名都在同一个赛区，每区只报两名会漏掉其中四名。分片检索也一样，各片先返回本地候选，合并端才能从这些候选中选全局前 K。为了在最坏情况下保证精确前 K，每片需要能返回本地前 K。候选都已排序时，可以用堆只维护各片当前最好的一项，每弹出一项只补对应分片的下一项。</p>
@@ -231,6 +231,7 @@ def top_k(shards, k):
     # Each shard is sorted by (-score, global_doc_id).
     order_key = lambda candidate: (-candidate[0], candidate[1])
     return list(islice(heapq.merge(*shards, key=order_key), k))</code></pre></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html">向量检索与重排</a>（<a href="../../algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.md">Markdown</a>）<p>把“没搜到”拆成三次判断。表示能否区分相关性，索引能否找回近邻，排序能否把答案送进有限的窗口？</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/05-evaluation/retrieval-rag.html">检索增强与 RRF 排名融合</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.python.org/3/library/heapq.html" target="_blank" rel="noopener noreferrer">Python · heapq</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="implement-lru.html">手写 LRU 缓存</a></div><div><span>下一篇</span><a href="../design-debug/design-streaming-admission.html">系统设计题 · 多租户流式推理</a></div></nav>

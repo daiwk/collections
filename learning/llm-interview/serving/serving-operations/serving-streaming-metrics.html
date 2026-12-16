@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>TTFT、ITL、TPOT 与端到端时间</h1><p class="lead">用 TTFT、逐次 ITL 和请求级 TPOT 分别描述起步、卡顿与平均输出速度。</p>
       <p class="prerequisites">先了解这些会更顺手　知道流式响应分多次到达 · 理解平均值可能掩盖长停顿</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>“回复很慢”指开始等太久，还是写到一半卡住？</h2><p>流式体验至少有三种时间。TTFT 是发出请求到收到第一个有效 token 的等待，ITL 是相邻输出 token 的到达间隔，TPOT 是一条请求首尾之间的平均每 token 时间。首 token 很快却中间停顿，用户仍会觉得卡。测量还应区分模型内部生成时刻与客户端收到的时刻，因为网络和缓冲可能把几个 token 合在一个 chunk。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>例如 20/20/20 ms 与 5/5/50 ms 平均一样，体验不同。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何比较两个工具报告的 ITL？</summary><p>先核对是单个 gap、chunk 间隔按 token 平均还是逐请求 TPOT。再确认聚合维度、起点、超时和无输出请求的处理。</p></details><details><summary>为什么 p99(TTFT)+p99(Decode) 通常不等于 p99(E2E)？</summary><p>两段 p99 可能来自不同请求，它们的相关性也未知。要逐个请求求和再聚合端到端分位。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../serving-scheduler/deep-dives/serving-cost.html">推理服务与成本</a>（<a href="../serving-scheduler/deep-dives/serving-cost.md">Markdown</a>）<p>把单机优化放回线上链路，解释不同负载下谁在排队、谁占显存、哪些请求真正达到了体验目标。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-goodput.html">SLO Goodput 与开环压测</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://developer.nvidia.com/blog/llm-benchmarking-fundamental-concepts/" target="_blank" rel="noopener noreferrer">NVIDIA 推理基准术语</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../serving-architecture/serving-autoscaling.html">推理自动扩容与冷启动预算</a></div><div><span>下一篇</span><a href="serving-goodput.html">SLO Goodput 与开环压测</a></div></nav>

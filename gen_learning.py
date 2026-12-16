@@ -6,6 +6,8 @@ python3 gen_learning.py. The generated HTML uses local assets in _assets.
 Schematic geometry lives in _source/diagrams.json. route_schematics.py
 compiles orthogonal connections that avoid node interiors.
 The first entry of each math.symbols pair is inline LaTeX, followed by its meaning.
+Imported in-depth lectures are registered in _source/deep-dives.json; their
+HTML, Markdown and figures live alongside the matching knowledge sections.
 """
 
 import html
@@ -107,7 +109,54 @@ def load_tracks():
         missing = set(route) - all_lessons.keys()
         if missing:
             raise ValueError(f"{route_name}: unknown route entries {sorted(missing)}")
+    load_deep_dives(all_lessons)
     return tracks, all_lessons
+
+
+def load_deep_dives(lessons):
+    """Validate imported resources and attach them to the matching lessons."""
+    source = INTERVIEW / "_source" / "deep-dives.json"
+    if not source.exists():
+        return
+    seen_ids, seen_paths = set(), set()
+    for resource in json.loads(source.read_text(encoding="utf-8")):
+        key = resource["id"]
+        if not is_slug(key) or key in seen_ids:
+            raise ValueError(f"{source}: invalid or duplicate resource {key}")
+        seen_ids.add(key)
+        if not resource["title"] or not resource["summary"] or not resource["lessons"]:
+            raise ValueError(f"{source}: incomplete resource {key}")
+        for field, suffix in (("path", ".html"), ("markdown", ".md")):
+            relative = Path(resource[field])
+            target = INTERVIEW / relative
+            if (relative.is_absolute() or ".." in relative.parts
+                    or relative.suffix != suffix or not target.is_file()
+                    or not target.resolve().is_relative_to(INTERVIEW.resolve())
+                    or target in seen_paths):
+                raise ValueError(f"{source}: invalid {field} for {key}")
+            seen_paths.add(target)
+            resource[field] = target
+        if len(set(resource["lessons"])) != len(resource["lessons"]):
+            raise ValueError(f"{source}: duplicate lesson reference for {key}")
+        primary = lessons.get(resource["lessons"][0])
+        if primary is None or resource["path"].parent != primary["path"].parent / "deep-dives":
+            raise ValueError(f"{source}: resource {key} must live in its primary lesson section")
+        for lesson_id in resource["lessons"]:
+            if lesson_id not in lessons:
+                raise ValueError(f"{source}: unknown lesson {lesson_id} for {key}")
+            lessons[lesson_id].setdefault("resources", []).append(resource)
+
+
+def deep_dives(lessons):
+    return {resource["id"]: resource for lesson in lessons.values()
+            for resource in lesson.get("resources", [])}
+
+
+def resource_links(page, resources):
+    return " · ".join(
+        f'<a href="{relative_url(page, resource["path"])}">{e(resource["title"])}</a>'
+        f'（<a href="{relative_url(page, resource["markdown"])}">Markdown</a>）'
+        for resource in resources)
 
 
 def validate_lesson(lesson):
@@ -212,8 +261,10 @@ def render_landing(tracks, lessons):
         for section in track["sections"]:
             rows = []
             for lesson in section["lessons"]:
+                resources = lesson.get("resources", [])
+                supplement = f'<p>深入讲义：{resource_links(page, resources)}</p>' if resources else ""
                 rows.append(f'''<li class="lesson-row" data-priority="{lesson["priority"]}" data-level="{e(lesson["level"])}">
-                  <div>{lesson_link(page, lesson)}<p>{e(lesson["summary"])}</p></div>
+                  <div>{lesson_link(page, lesson)}<p>{e(lesson["summary"])}</p>{supplement}</div>
                   <span class="reading-meta">{e(lesson["level"])} · {lesson["duration"]} 分钟</span>
                 </li>''')
             anchor = track["id"] + "-" + section["id"]
@@ -228,6 +279,9 @@ def render_landing(tracks, lessons):
         links = "".join(f"<li>{lesson_link(page, lessons[key])}</li>" for key in ids)
         routes.append(f'<div><h3>{e(title)}</h3><ol>{links}</ol></div>')
     choices = "".join(f'<option value="{track["id"]}">{e(track["title"])}</option>' for track in tracks)
+    resources = deep_dives(lessons)
+    supplement_nav = (f'<p class="lead">另有 {len(resources)} 篇深入讲义，已按相关知识点归类。'
+                      f'<a href="{relative_url(page, INTERVIEW / "deep-dives.html")}">查看讲义目录</a></p>') if resources else ""
     legacy = "".join(f'<li><a href="{relative_url(page, LEARNING / name)}">{e(title)}</a></li>' for title, name in LEGACY.values())
     body = f'''
   <main id="main" class="shell catalog-main">
@@ -235,6 +289,7 @@ def render_landing(tracks, lessons):
       <p class="eyebrow">从直觉到公式，从原理到应用</p>
       <h1>把大模型<br>一点点看明白</h1>
       <p class="lead">从一句话怎样变成 token 讲起，一路看到模型训练、推理服务和 Agent。每篇都可以看图、动手算、提问题。</p>
+      {supplement_nav}
       <nav class="track-nav" aria-label="知识方向">{"".join(track_nav)}</nav>
     </header>
     <section id="paths" class="routes">
@@ -407,6 +462,13 @@ def render_lesson(track, section, lesson, previous, following, lessons):
         else:
             related_links.append(f'<li>{lesson_link(page, lessons[entry])}</li>')
     related = f'<section class="reading-block"><h2>接着看</h2><ul>{"".join(related_links)}</ul></section>' if related_links else ""
+    resources = lesson.get("resources", [])
+    supplement_items = "".join(
+        f'<li>{resource_links(page, [resource])}<p>{e(resource["summary"])}</p></li>'
+        for resource in resources)
+    supplements = (f'<section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2>'
+                   f'<ul>{supplement_items}</ul></section>\n    ') if resources else ""
+    supplement_nav = '<a href="#deep-dives">深入讲义</a>' if resources else ""
     prev = f'<div><span>上一篇</span>{lesson_link(page, previous)}</div>' if previous else "<div></div>"
     nxt = f'<div><span>下一篇</span>{lesson_link(page, following)}</div>' if following else ""
     code = re.sub(r"</script", lambda match: "<\\/" + match[0][2:], lab["code"], flags=re.IGNORECASE)
@@ -421,7 +483,7 @@ def render_lesson(track, section, lesson, previous, following, lessons):
       <p class="eyebrow">{e(lesson["level"])} · 约 {lesson["duration"]} 分钟</p>
       <h1>{e(lesson["title"])}</h1><p class="lead">{e(lesson["summary"])}</p>
       <p class="prerequisites">先了解这些会更顺手　{prerequisites}</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a>{supplement_nav}</nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>{e(intuition["question"])}</h2><p>{e(intuition["answer"])}</p>
@@ -441,7 +503,7 @@ def render_lesson(track, section, lesson, previous, following, lessons):
     <section id="faq" class="reading-block"><h2>常见问题</h2>{question_details(lesson["faq"])}</section>
     <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>{render_quiz(lesson["quiz"])}</section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2>{question_details(lesson["interview"])}{implementation}</section>
-    {related}
+    {supplements}{related}
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul>{sources}</ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题">{prev}{nxt}</nav>
   </main>
@@ -493,6 +555,7 @@ def generate_learning_md():
     ]
     if tracks:
         live = pages_url(landing)
+        resources = deep_dives(lessons)
         lines.extend([
             "## 大模型交互学习",
             "",
@@ -501,15 +564,29 @@ def generate_learning_md():
             f"[打开专题目录与学习路线]({live})",
             "",
         ])
+        if resources:
+            lines.extend([
+                f"另有 {len(resources)} 篇深入讲义，按下方对应知识点提供交互版与 Markdown。",
+                "",
+                f"[深入讲义目录]({pages_url(INTERVIEW / 'deep-dives.html')}) · "
+                f"[Markdown 目录]({REPO_BLOB_BASE}/learning/llm-interview/deep-dives.md)",
+                "",
+            ])
         for track in tracks:
             lines.extend([f'### {md_text(track["title"])}', "", md_text(track["description"]), ""])
             for section in track["sections"]:
                 lines.extend([f'#### {md_text(section["title"])}', ""])
                 for lesson in section["lessons"]:
                     lines.append(f'* `{lesson["priority"]}` [{md_text(lesson["title"])}]({pages_url(lesson["path"])})')
+                    for resource in lesson.get("resources", []):
+                        markdown = REPO_BLOB_BASE + "/" + url_path(resource["markdown"].relative_to(REPO))
+                        lines.append(f'  * 深入讲义：[{md_text(resource["title"])}]({pages_url(resource["path"])}) · [Markdown]({markdown})')
                 lines.append("")
 
     generated = {landing, *(lesson["path"] for lesson in lessons.values())} if tracks else set()
+    if tracks and deep_dives(lessons):
+        generated.add(INTERVIEW / "deep-dives.html")
+        generated.update(resource["path"] for resource in deep_dives(lessons).values())
     other_pages = []
     for page in sorted(set(LEARNING.rglob("*.html")) - generated):
         if previous_output(page):

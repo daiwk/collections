@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">深入 · 约 12 分钟</p>
       <h1>Pipeline Parallel 与 1F1B</h1><p class="lead">流水线并行用多个微批填满层间流水，调度同时影响气泡和激活占用。</p>
       <p class="prerequisites">先了解这些会更顺手　知道模型有先后依赖的多层 · 理解前向预测和反向求梯度</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>把模型分到四张卡，为什么仍有卡闲着？</h2><p>工厂流水线里，第一站加工完，产品才能进入第二站。只生产一件时，后面的工人先等，前面的工人做完又等。流水线并行把模型的层分给不同设备，再把一个训练批拆成许多微批，让不同站同时处理不同产品。开始填满和最后排空的空闲叫气泡。1F1B 让前向和反向交替，主要帮助减少同时保留的激活。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>已经完成的前向更早进入反向，其保存的状态可更早释放。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么多加 microbatch 有时无法再提速？</summary><p>在全局 batch 固定时，每次 microbatch 的样本数可能变小，GEMM 效率下降，P2P 与启动次数增加。也要满足全局 batch 和训练语义。</p></details><details><summary>Layer 数每 stage 都相同，为什么还是不平衡？</summary><p>Embedding、LM head、输入输出传输和 MoE 路由可让各 stage FLOPs 与显存明显不同。按耗时、显存和链路测量结果再切分。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/distributed-training-memory.html">分布式训练与显存预算</a>（<a href="deep-dives/distributed-training-memory.md">Markdown</a>）<p>拿到卡数、拓扑、序列长度和优化器配置，估出容量下界，再解释真实吞吐差距。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../training-systems/activation-recompute.html">Activation Checkpointing 与重计算</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1811.06965" target="_blank" rel="noopener noreferrer">GPipe 原论文</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="tensor-parallel-linear.html">Tensor Parallel：列切与行切</a></div><div><span>下一篇</span><a href="fsdp-zero-sharding.html">ZeRO 与 FSDP：模型状态分片</a></div></nav>

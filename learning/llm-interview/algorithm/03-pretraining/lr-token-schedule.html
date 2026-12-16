@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>学习率调度与有效 Token 计数</h1><p class="lead">训练进度应该看第几步，还是已经读了多少内容？ 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>训练进度应该看第几步，还是已经读了多少内容？</h2><p>学习率像修改笔记时的笔触。刚开始先慢慢加大，熟悉后保持较快，最后逐渐精修，是常见调度直觉。训练一步装多少 token 会随 batch、长度和卡数变化，所以“第几步”不总能说明已经看过多少数据。用有效 token 作为进度轴，可以更清楚地比较不同配置的训练阶段。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>保持计数口径，用累计 token 续算。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>恢复训练为何要保存调度器与数据状态？</summary><p>需要在同一进度以相同的学习率、样本切分和随机状态继续。回到错误的数据位置会改变有效 token、分域重复和实验可复现性。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></details><details><summary>全局 token 与 loss 平均分母什么时候不一样？</summary><p>用于 FLOPs 或吞吐的 token 可能包括 prompt、padding 或占用的 slot。loss 只累计有效监督目标，观测时应分别记录。 调度应绑定清楚的进度单位，并明确统计输入位置还是有效监督 token。公式中的 batch 计数是假设定长满载，实际训练应由真实掩码和数据日志校准。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/optimization-stability.html">训练优化与稳定性</a>（<a href="deep-dives/optimization-stability.md">Markdown</a>）<p>从 AdamW 更新式出发，解释异常梯度、精度选择和 Kimi K2 的 QK-Clip。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="adamw.html">AdamW、动量与梯度裁剪</a></li><li><a href="sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2404.10630" target="_blank" rel="noopener noreferrer">采用 warmup 与 cosine 的 HLAT 技术报告</a></li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html" target="_blank" rel="noopener noreferrer">PyTorch CosineAnnealingLR</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="adamw.html">AdamW、动量与梯度裁剪</a></div><div><span>下一篇</span><a href="sequence-packing.html">Sequence Packing 与文档边界</a></div></nav>

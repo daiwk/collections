@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>工具设计 · 让模型选对并填对参数</h1><p class="lead">从两个相似搜索工具出发，理解工具名、参数、说明和结果格式。</p>
       <p class="prerequisites">先了解这些会更顺手　知道函数接受输入并返回结果</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>工具明明能用，为什么模型还是总选错？</h2><p>想象商场里两扇门都写着“查询”。一扇查询商品库存，另一扇查询订单，顾客很容易走错。模型面对工具列表也有类似困难。工具需要说明适用场景、必填参数和返回内容。再强的模型也会受含糊描述影响。把用户语言中的目标映射到清晰的工具契约，可以减少选择错误和参数错误，也方便工程师复现问题。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>完整链路为 0.9×0.95×0.99，约 84.6%。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何诊断工具改名后任务表现下降？</summary><p>固定任务集与模型配置，比较工具选择、参数有效性和执行结果。检查名称与既有描述是否冲突，再对错误案例做定向修正与相关回归。</p></details><details><summary>结构校验能解决所有参数错误吗？</summary><p>它能抓住类型、必填和枚举问题。一个格式正确但属于其他用户的订单 ID，仍需权限和业务校验。结构约束、身份绑定与执行反馈共同起作用。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/agent-tools-reliability.html">Agent 工具与可靠性</a>（<a href="deep-dives/agent-tools-reliability.md">Markdown</a>）<p>从“猜你想看”走到“替你完成任务”。以购物助手为例，区分可学习的策略、可验证的动作和必须由系统维护的状态。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.anthropic.com/research/writing-tools-for-agents" target="_blank" rel="noopener noreferrer">Anthropic 工具设计（2025-09）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../agent-basics/agent-planning-dag.html">任务规划 · 找到能并行的工作</a></div><div><span>下一篇</span><a href="agent-structured-output.html">结构化输出 · 把文本变成可检查的数据</a></div></nav>

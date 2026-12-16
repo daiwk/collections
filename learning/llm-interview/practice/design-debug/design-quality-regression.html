@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>诊断题 · 模型升级的切片回归</h1><p class="lead">用两类用户的成绩理解整体提升为何可能掩盖关键人群退化。</p>
       <p class="prerequisites">先了解这些会更顺手　理解百分比与加权平均 · 知道评测应使用可比样本</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>总准确率上升了，为什么一部分用户仍明显变差？</h2><p>学校平均分提高，不代表每个班都进步。大模型升级也可能让常见任务更好，却让长文本、小语种或关键业务下降。整体分数由各类任务成绩和流量权重共同决定。评估升级时应固定对照条件，按重要切片报告变化，并在上线前定义关键人群允许的退化范围。总分、切片和不确定性需要一起看。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>门槛已经对业务风险作了明确约定，应保留复盘及更改决策的证据。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样区分模型退化与服务差异？</summary><p>固定样本，对模型版本和运行栈做交叉对照。核对 tokenizer、模板、截断、精度和解码设置，保存样本级结果，用可重现差异定位责任环节。</p></details><details><summary>怎么拆分服务差异和模型差异？</summary><p>做模型版本和运行栈的两因子对照。同样本比较模板、token 数、截断、拒答和随机种子，先复现再定位变更。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/05-evaluation/deep-dives/evaluation-online-experiments.html">评测与在线实验</a>（<a href="../../algorithm/05-evaluation/deep-dives/evaluation-online-experiments.md">Markdown</a>）<p>先定义什么算完成，再判断评分是否可信，最后用随机实验验证真实收益。一次改动要能回答“谁受益、效应多大、代价是什么”。</p></li><li><a href="deep-dives/technical-decisions-collaboration.html">资深岗位的判断与协作</a>（<a href="deep-dives/technical-decisions-collaboration.md">Markdown</a>）<p>把质量、时延、成本和实验可信度纳入同一项技术决策。为跨团队协作定义交付物、验收指标和停止条件。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/05-evaluation/judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></li><li><a href="../../foundations/product-decisions/foundation-evaluation.html">准确率、召回率与切片 · 怎样判断真的有进步</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://crfm.stanford.edu/helm/" target="_blank" rel="noopener noreferrer">Stanford CRFM · Holistic Evaluation of Language Models</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-training-budget.html">系统设计题 · 训练预算与交付</a></div><div><span>下一篇</span><a href="diagnose-gpu-step.html">诊断题 · GPU 慢了还是等得更久</a></div></nav>

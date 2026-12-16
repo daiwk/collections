@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>Agent 循环 · 从回答到完成任务</h1><p class="lead">用查库存、执行动作和检查结果理解 Agent 的最小闭环。</p>
       <p class="prerequisites">先了解这些会更顺手　能区分计划做一件事和确认已经完成</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>为什么一个会回答问题的模型，还需要 Agent 循环？</h2><p>假设你请同事帮忙安排会议，他需要先查大家的日历，找到共同空档，再创建日程，最后确认日程真的存在。模型也需要这样的往返过程。Agent 可以理解成带有目标、工具和状态记录的工作循环。每轮根据已有信息选择下一步行动，把工具返回的真实结果放进下一轮，直到满足完成条件或遇到需要处理的阻碍。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>每一步都要成功，概率为 0.95 的十次方，约 59.9%。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样设计可以恢复的停止条件？</summary><p>把成功、明确失败、等待外部条件和预算结束设成可区分状态。每次状态转换保存产物与工具标识，恢复时先核验真实状态，再继续尚未完成的动作。</p></details><details><summary>工程上怎样防止无限循环？</summary><p>记录动作和状态摘要，设置总调用数、墙钟时长和重复动作阈值。检测连续几轮没有新事实时，让策略改用另一条路径或返回清楚的阻碍。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../agent-tools/deep-dives/agent-tools-reliability.html">Agent 工具与可靠性</a>（<a href="../agent-tools/deep-dives/agent-tools-reliability.md">Markdown</a>）<p>从“猜你想看”走到“替你完成任务”。以购物助手为例，区分可学习的策略、可验证的动作和必须由系统维护的状态。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="agent-workflow.html">工作流与自主 Agent · 哪些分支值得交给模型</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk" target="_blank" rel="noopener noreferrer">Claude Agent SDK 工作循环（2025-09）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="agent-react.html">ReAct · 查到新信息后改变行动</a></div></nav>

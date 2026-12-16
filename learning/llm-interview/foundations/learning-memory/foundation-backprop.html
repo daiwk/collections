@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>反向传播 · 谁该为这次错误负责</h1><p class="lead">多个计算环节连在一起，怎样知道每个参数改多少？ 反向传播用链式法则沿计算图累积梯度。</p>
       <p class="prerequisites">先了解这些会更顺手　能进行加减乘除 · 知道表格的一行可以表示一条数据</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>多个计算环节连在一起，怎样知道每个参数改多少？</h2><p>流水线最终产品出了误差，需要知道每个环节对结果的影响。链式法则把“结果对中间量的敏感度”与“中间量对参数的敏感度”相乘，得到总影响。反向传播沿计算图从损失向输入回传这些信息，一次前向保存必要中间量，再复用它们计算许多参数的梯度。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>链式法则对所有影响路径求和，自动微分据此累积梯度。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样确认自己写的梯度正确？</summary><p>小规模情况下可用有限差分，将参数轻微加减后观察损失变化，与解析梯度比较。选择合适扰动和浮点容差，避免数值误差遮盖真实问题。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>反向传播用链式法则沿计算图累积梯度。梯度大小同时取决于输出误差和局部敏感度，保存中间量与重算之间存在显存和计算的取舍。 不必要地切断计算图，会让部分参数无法收到梯度。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/04-posttraining/deep-dives/policy-gradient-ppo.html">策略梯度与 PPO</a>（<a href="../../algorithm/04-posttraining/deep-dives/policy-gradient-ppo.md">Markdown</a>）<p>把文本生成看成逐词决策，推导奖励怎样影响每一个动作。重点分清旧策略、参考策略、价值估计和裁剪各自解决的问题。</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html" target="_blank" rel="noopener noreferrer">PyTorch · Automatic Differentiation</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="foundation-gradient.html">梯度下降 · 沿着误差减少的方向改参数</a></div><div><span>下一篇</span><a href="foundation-training-inference.html">训练与推理 · 学习和使用怎样区分</a></div></nav>

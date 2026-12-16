@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>MoE 路由与专家容量</h1><p class="lead">每个词都要请所有专家一起处理吗？ MoE 让参数容量与每 token 激活计算部分解耦。</p>
       <p class="prerequisites">先了解这些会更顺手　理解概率与平均值 · 知道训练通过损失更新模型参数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>每个词都要请所有专家一起处理吗？</h2><p>医院里有许多科室，但每位患者只去相关科室。混合专家 MoE 让模型保留多组前馈网络，再由路由器为每个 token 选择少量专家处理。总参数可以很多，而一次 token 只激活其中一部分。调度也随之复杂，热门专家可能排队，跨设备发送 token 还会产生通信成本。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>热点专家容易决定该层耗时，先核对真实分发和通信/计算时间。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>dropless 会带来哪些额外代价？</summary><p>它避免容量导致的 token 丢弃，但不均匀分发仍带来长尾和更复杂的 grouped GEMM、调度或工作区需求。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></details><details><summary>增加 top-k 的质量和成本如何解释？</summary><p>每 token 被更多专家处理，表达能力可能提高，同时增加专家计算、token dispatch/归并及负载压力。需观察测得收益与系统代价。 MoE 让参数容量与每 token 激活计算部分解耦。专家流量偏斜、跨卡通信和溢出策略会影响质量与吞吐，具体容量机制因实现而异。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/moe-routing-expert-parallel.html">MoE 路由与专家并行</a>（<a href="deep-dives/moe-routing-expert-parallel.md">Markdown</a>）<p>沿一个 token 从路由、分发、专家计算到结果聚合，区分模型容量、实际计算与通信。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/swiglu-ffn.html">SwiGLU 与 FFN 宽度</a></li><li><a href="scaling-law.html">Scaling Law 与计算预算</a></li><li><a href="../../training/distributed-training/expert-parallel-routing.html">Expert Parallel 与 AllToAll</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener noreferrer">Switch Transformers</a></li><li><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">DeepSeek-V2 的稀疏专家与路由</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="scaling-law.html">Scaling Law 与计算预算</a></div><div><span>下一篇</span><a href="linear-attention.html">线性注意力与状态递推</a></div></nav>

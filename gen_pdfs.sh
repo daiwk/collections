@@ -1,20 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
 
-mkdir ./pdfs
+repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+cd "$repo_dir"
+python_bin=${PYTHON:-python3}
+pdf_output_dir=${PDF_OUTPUT_DIR:-"$HOME/Downloads/同步空间/daiwk_llm_pdfs"}
 
-python3 gen_dot_sub.py
+if [[ ${SKIP_GIT:-0} != 1 ]] && [[ -n $(git diff --cached --name-only) ]]; then
+    printf '%s\n' 'The Git index already contains changes; commit or unstage them before running this script.' >&2
+    exit 1
+fi
 
+command -v "$python_bin" >/dev/null
+command -v pandoc >/dev/null
+command -v xelatex >/dev/null
 
-function change_format()
-{
-    raw_name=$1
-    out_name=$2
-    index=$3
-    final_out_name=${index}.${out_name}
-    cat ./posts/$raw_name.md.raw | python3 ./posts/change_format_pdf.py > ./pdfs/${final_out_name}-pdf.md
-    cat ./posts/$raw_name.md.raw | python3 ./posts/change_format_md.py > ./posts/${final_out_name}.md
-    cd pdfs
-    pandoc -N -s --toc --toc-depth=5 --pdf-engine=xelatex --columns=30 --standalone --html-q-tags -V CJKmainfont='Heiti SC' -V mainfont='Times New Roman' -V geometry:margin=1in --metadata linkcolor=blue -f markdown+markdown_in_html_blocks+smart+raw_html-implicit_figures --highlight-style tango ./${final_out_name}-pdf.md -o ./${out_name}.pdf
-    cd -
+# Keep ../assets references valid while isolating intermediate files.
+build_dir=$(mktemp -d "$repo_dir/.pdf-build.XXXXXX")
+trap 'rm -rf -- "$build_dir"' EXIT
+
+"$python_bin" gen_dot_sub.py
+"$python_bin" gen_learning.py
+
+change_format() {
+    local raw_name=$1
+    local out_name=$2
+    local index=$3
+    local final_out_name="${index}.${out_name}"
+    "$python_bin" ./posts/change_format_pdf.py < "./posts/$raw_name.md.raw" > "$build_dir/${final_out_name}-pdf.md"
+    "$python_bin" ./posts/change_format_md.py < "./posts/$raw_name.md.raw" > "./posts/${final_out_name}.md"
+    (
+        cd "$build_dir"
+        pandoc -N -s --toc --toc-depth=5 --pdf-engine=xelatex --columns=30 --standalone --html-q-tags -V CJKmainfont='Heiti SC' -V mainfont='Times New Roman' -V geometry:margin=1in --metadata linkcolor=blue -f markdown+markdown_in_html_blocks+smart+raw_html-implicit_figures --highlight-style tango "./${final_out_name}-pdf.md" -o "./${out_name}.pdf"
+    )
 }
 
 change_format pre_llm pre_llm 1.1
@@ -36,25 +54,15 @@ change_format int-ml int-ml 8
 change_format full collections 9
 change_format bitter_lesson bitter_lesson 00
 change_format ai_videos ai_videos 01
+mkdir -p "$pdf_output_dir"
+mv "$build_dir"/*.pdf "$pdf_output_dir/"
+printf 'PDFs generated in %s\n' "$pdf_output_dir"
 
+if [[ ${SKIP_GIT:-0} == 1 ]]; then
+    exit 0
+fi
 
-rm -rf pdfs/*.md
-
-rm -rf ../daiwk_llm_pdfs/*
-mv ./pdfs/* ~/Downloads/同步空间/daiwk_llm_pdfs/
-rm -rf ./pdfs
-
-python3 gen_learning.py
-
-git add ./learning
-
-git add ./assets
-git add posts
-git add gen_pdfs.sh
-git add gen_dot_sub.py
-git add publish
-git add deep-research-assets
-git add notes 
-git commit -m 'x'
+git add -- learning assets posts gen_pdfs.sh gen_dot_sub.py gen_learning.py publish deep-research-assets notes
+git commit -m "${COMMIT_MESSAGE:-x}"
 git push
 

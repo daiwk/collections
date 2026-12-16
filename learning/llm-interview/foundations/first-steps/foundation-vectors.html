@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>向量与矩阵 · 把文字放进数字表格</h1><p class="lead">模型怎样用一串数字表达一个词？ 矩阵乘法把输入按不同权重混合为输出。</p>
       <p class="prerequisites">先了解这些会更顺手　能进行加减乘除 · 知道表格的一行可以表示一条数据</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>模型怎样用一串数字表达一个词？</h2><p>表格的一行能记录商品的价格、重量和类别，也可以用一串学习得到的数字表达一个 token。这样的数字串叫向量，许多向量排在一起就是矩阵。矩阵乘法用一组权重混合输入特征，产生新的表示。模型里的维度通常没有人工指定的“情绪值”或“知识值”，含义来自训练中各部分共同使用这些坐标。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>矩阵元素总数为行数乘列数，共 12 个。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>矩阵乘法的计算量怎样估算？</summary><p>一个 m×k 乘 k×n 的普通矩阵乘约有 mkn 次乘加。若把乘法和加法各计一个 FLOP，常粗算为 2mkn，必须说明计数约定。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>矩阵乘法把输入按不同权重混合为输出。行列与维度必须先统一约定，真实模型的特征含义来自训练，不能把每个坐标直接命名成人类概念。 把隐藏坐标直接解释为人工定义属性，容易过度解读模型。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html">向量检索与重排</a>（<a href="../../algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.md">Markdown</a>）<p>把“没搜到”拆成三次判断。表示能否区分相关性，索引能否找回近邻，排序能否把答案送进有限的窗口？</p></li></ul></section>
     
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://d2l.ai/chapter_preliminaries/linear-algebra.html" target="_blank" rel="noopener noreferrer">Dive into Deep Learning · Linear Algebra</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="foundation-next-token.html">大模型在做什么 · 逐 token 续写</a></div><div><span>下一篇</span><a href="foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a></div></nav>

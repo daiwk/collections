@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 12 分钟</p>
       <h1>线性注意力与状态递推</h1><p class="lead">历史越来越长，能只维护一张固定笔记吗？ 可分解的相似度允许先累计状态，再按查询读取。</p>
       <p class="prerequisites">先了解这些会更顺手　理解向量是一串数字、矩阵可组合特征 · 知道模型根据上下文生成下一 token</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>历史越来越长，能只维护一张固定笔记吗？</h2><p>标准注意力像每次提问都重新翻阅全部历史。线性注意力尝试把历史先写进一个固定大小的状态矩阵，新问题只读取这张笔记。关键在于选择可分解的相似度形式，让矩阵乘法可以换一种顺序计算。笔记大小由特征维度决定，历史再长也不会逐 token 保存所有细节，信息干扰也由此产生。</p>
@@ -239,6 +239,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>数学递推的计算图可以用不同执行策略实现。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么不能直接把 softmax(QKᵀ)V 写成 Q(KᵀV)？</summary><p>softmax 是作用于分数的行级非线性归一化。线性注意力先选择可分解核并显式保留归一化分母，才能重排。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></details><details><summary>固定状态的优势与局限是什么？</summary><p>解码内存不随前缀长度增大，历史压缩到同一组状态时可能出现信息干扰。长程检索、拷贝和近期切换需要用对应任务评测。 可分解的相似度允许先累计状态，再按查询读取。它对应所选核函数的注意力，归一化和状态容量需要明确，不能直接宣称与任意 softmax 注意力完全等价。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../01-transformer/deep-dives/transformer-attention.html">Transformer 与手写注意力</a>（<a href="../01-transformer/deep-dives/transformer-attention.md">Markdown</a>）<p>从一个 token 的前向计算走到交叉熵梯度，能写、能测，也能解释每个维度。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../../linear-attention-interactive.html">线性注意力 · 商品历史实验</a></li><li><a href="../../../Linear%20Attention%E4%BA%A4%E4%BA%92%E8%AE%B2%E8%A7%A3.html">Linear Attention · 成本与状态实验</a></li><li><a href="gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2006.16236" target="_blank" rel="noopener noreferrer">Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="moe-routing.html">MoE 路由与专家容量</a></div><div><span>下一篇</span><a href="gated-delta-net.html">DeltaNet 与 Gated DeltaNet</a></div></nav>

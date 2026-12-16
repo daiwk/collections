@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>训练 FLOPs、MFU 与工期</h1><p class="lead">先用训练 FLOPs 做数量级预算，再用实测 MFU 和可用率校准工期。</p>
       <p class="prerequisites">先了解这些会更顺手　知道参数量和训练 token 数 · 理解峰值速率与实际速率不同</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>有了模型大小和训练数据量，能先估一个训练工期吗？</h2><p>出发前可以先用里程除以速度估旅行时间，再补上停留与拥堵。Dense 模型训练也常用参数量和 token 数估算主要矩阵计算量，一次前向约 2N，反向约 4N 次浮点运算。MFU 表示实际完成的有用模型计算占硬件峰值的比例。它帮助把理论算力折算成现实吞吐，但口径必须说明是否包含重算、停机和无效 padding。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>6×7×10⁹×10¹²=4.2×10²²。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>长序列上 6N 估算还能用吗？</summary><p>作为起点可以，把与序列长度有关的 QKᵀ 和 PV 算力加回。根据 mask 和实际 kernel 明确计算的有效位置。</p></details><details><summary>从 64 卡扩到 128 卡怎样报告扩展效率？</summary><p>固定模型、吞吐口径及训练语义，报告吞吐提升除以卡数提升。解释全局 batch、microbatch 和并行布局是否变化，并比较 MFU 与暴露通信。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/rl-training-evaluation.html">训练系统与评测诊断</a>（<a href="deep-dives/rl-training-evaluation.md">Markdown</a>）<p>把采样、打分、更新和独立评测串起来，分清学习是否有效、系统是否更快、测量是否可信。能给出下一步排查顺序和停止条件。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../gpu-kernels/gpu-roofline.html">Roofline 与算术强度</a></li><li><a href="../gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li><li><a href="../distributed-training/training-rank-topology.html">并行网格、Rank 映射与互联</a></li><li><a href="../../practice/design-debug/design-training-budget.html">系统设计题 · 训练预算与交付</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/html/2204.02311" target="_blank" rel="noopener noreferrer">PaLM 原论文的 MFU 与 HFU 定义</a></li><li><a href="https://arxiv.org/abs/2104.04473" target="_blank" rel="noopener noreferrer">Megatron-LM 的并行组合与 1F1B 调度</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="training-mixed-precision.html">混合精度、Loss Scale 与溢出</a></div><div><span>下一篇</span><a href="training-input-pipeline.html">数据管线、Padding 与 Packing</a></div></nav>

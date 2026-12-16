@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>SLO Goodput 与开环压测</h1><p class="lead">Goodput 将成功与延迟承诺合并计量，帮助比较真正可用的服务容量。</p>
       <p class="prerequisites">先了解这些会更顺手　理解吞吐是单位时间完成量 · 知道用户对延迟有目标</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>每秒完成更多请求，为什么用户投诉反而增加？</h2><p>餐厅每小时出了更多菜，如果大半都迟到，服务质量仍不好。Goodput 统计单位时间真正满足承诺的成功请求。推理里可以要求首 token 与平均输出间隔同时达标，再计算达标请求数。压测也要说明到达方式，固定并发客户端会在系统变慢时自动减少新请求，开环到达则能暴露持续负载下的排队问题。</p>
@@ -227,6 +227,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>容量压力下超时属于用户未成功请求。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎么设计可重复的压测？</summary><p>固定到达过程、随机种子、长度分布、机器与模型，说明是否热缓存、是否含网关和客户端。重复测量并记录性能曲线。</p></details><details><summary>压测 reported throughput 变高而 goodput 变低，优先排查什么？</summary><p>看过载区队列和失败、按长度分桶的 TTFT/ITL、活跃 KV 水位与步时，查新增吞吐是否来自超预算的大批处理。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../serving-scheduler/deep-dives/serving-cost.html">推理服务与成本</a>（<a href="../serving-scheduler/deep-dives/serving-cost.md">Markdown</a>）<p>把单机优化放回线上链路，解释不同负载下谁在排队、谁占显存、哪些请求真正达到了体验目标。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="../serving-architecture/serving-capacity.html">容量规划 · RPS、token/s 与 KV 并发</a></li><li><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin" target="_blank" rel="noopener noreferrer">DistServe 论文</a></li><li><a href="https://developer.nvidia.com/blog/benchmarking-llm-inference-at-scale-with-aiperf/" target="_blank" rel="noopener noreferrer">NVIDIA AIPerf 指标说明</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></div><div><span>下一篇</span><a href="serving-trace-diagnosis.html">推理 Trace 与尾延迟定位</a></div></nav>

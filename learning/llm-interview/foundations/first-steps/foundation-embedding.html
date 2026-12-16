@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 10 分钟</p>
       <h1>Embedding · 相似内容怎样靠得更近</h1><p class="lead">搜索“轻便电脑”，怎样找到“超薄笔记本”？ 余弦相似度衡量向量方向的接近程度。</p>
       <p class="prerequisites">先了解这些会更顺手　能进行加减乘除 · 知道表格的一行可以表示一条数据</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>搜索“轻便电脑”，怎样找到“超薄笔记本”？</h2><p>地图上相邻的地点往往比较接近，语义向量也希望把相关内容放在相近方向。Embedding 模型将文本变成向量，再用余弦相似度等指标比较。坐标是训练学到的，能否正确表达同义、否定和专业术语取决于训练目标与数据。它适合快速找候选，细微关系仍可能需要更精细的重排或验证。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>几何相似度与任务正确概率不同，阈值应由实际样本校准。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>归一化向量后内积与余弦有何关系？</summary><p>两向量都除以自身长度后，长度为 1，内积就等于原向量余弦。必须保证索引与查询采用一致处理，并处理零向量和精度误差。</p></details><details><summary>怎样向同事说明本页方法的边界？</summary><p>余弦相似度衡量向量方向的接近程度。它依赖 embedding 模型的训练语义，分数无法直接当作事实正确率或检索结果一定有用的概率。 语义相近文档中的否定、条件与时效可能决定答案完全相反。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.html">向量检索与重排</a>（<a href="../../algorithm/05-evaluation/deep-dives/vector-retrieval-reranking.md">Markdown</a>）<p>把“没搜到”拆成三次判断。表示能否区分相关性，索引能否找回近邻，排序能否把答案送进有限的窗口？</p></li><li><a href="../../algorithm/05-evaluation/deep-dives/generative-recommendation.html">搜索推荐与生成式推荐</a>（<a href="../../algorithm/05-evaluation/deep-dives/generative-recommendation.md">Markdown</a>）<p>从生成查询、类目和语义 ID 到直接生成整页列表。重点比较候选可达性、用户反馈偏差、训练目标和线上代价。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../algorithm/01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener noreferrer">Sentence-BERT</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="foundation-vectors.html">向量与矩阵 · 把文字放进数字表格</a></div><div><span>下一篇</span><a href="foundation-softmax.html">概率与 Softmax · 给候选分配一块蛋糕</a></div></nav>

@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 10 分钟</p>
       <h1>Speculative Decoding 与接受率</h1><p class="lead">推测解码用便宜草稿换取一次验证交付更多 token，正确性依赖接受与补采样规则。</p>
       <p class="prerequisites">先了解这些会更顺手　知道模型每轮预测下一个 token · 知道采样分布描述选择概率</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>小模型先写草稿，大模型一起检查，能比大模型逐字写更快吗？</h2><p>大模型一次只为每条请求推进一个 token，硬件可能没有充分利用。推测解码让便宜的 draft 模型先提出几个 token，target 模型一次验证多个位置。只有从左到右连续通过的草稿能留下，第一处不通过之后的草稿要丢弃。采用正确接受与补采样规则时，可保持目标采样分布。收益来自多交付 token，代价是写草稿和验证整轮的开销。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>4 个全部接受，再用 target 在下一位置的分布采 1 个。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么 n-gram 草案可能很快？</summary><p>复述或复制型输入有较长的相同 token 串，候选可通过查找生成，避免再跑一个模型。开放生成任务可能接受率很低。</p></details><details><summary>怎样定位投机上线后 P99 变差？</summary><p>按流量分片查看连续接受长度、验证轮耗时、草稿和目标共存的显存压力、每轮发出的 token 数及客户端观测 ITL。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../serving-execution/deep-dives/inference-cache-deployment.html">推理、缓存与部署</a>（<a href="../serving-execution/deep-dives/inference-cache-deployment.md">Markdown</a>）<p>估算并发上限，定位首字与逐字时延，验证共享前缀、压缩与采样优化是否保持预期语义。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../serving-execution/serving-prefill-decode.html">Prefill、Decode 与推理 Roofline</a></li><li><a href="../serving-operations/serving-streaming-metrics.html">TTFT、ITL、TPOT 与端到端时间</a></li><li><a href="../../algorithm/06-decoding/decoding-sampling.html">Temperature、Top-k 与 Top-p</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2211.17192" target="_blank" rel="noopener noreferrer">Fast Inference from Transformers via Speculative Decoding</a></li><li><a href="https://arxiv.org/abs/2302.01318" target="_blank" rel="noopener noreferrer">Speculative Sampling</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="serving-kv-quantization.html">KV Cache 量化与长上下文</a></div><div><span>下一篇</span><a href="serving-parallel-inference.html">推理里的 TP、DP 和通信成本</a></div></nav>

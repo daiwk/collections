@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">进阶 · 约 14 分钟</p>
       <h1>诊断题 · GPU 慢了还是等得更久</h1><p class="lead">把一次训练迭代拆成取数、计算、等慢卡和通信，沿统一时间轴定位瓶颈。</p>
       <p class="prerequisites">先了解这些会更顺手　理解一次训练迭代的基本过程 · 知道多张卡需要交换结果</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>GPU 等得更久，是计算变慢还是有人迟到了？</h2><p>四个人合搬一张桌子，最快的人也要等最慢的人准备好。分布式训练中，一张卡记录到长时间通信，可能其实在等其他卡进入同一个操作。排查时先把取数据、计算、等待和实际通信放到同一时间轴，再比较不同进程的进入时刻。这样能区分数据慢、计算慢、负载不均和通信本身慢，减少凭利用率盲目调参。</p>
@@ -231,6 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>并行重叠可减少时间并集，关键路径才决定结束时间。 可以结合上方具体数值复算，再回到真实输入检查对应假设与边界。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>长 collective 怎样区分网络慢与晚到？</summary><p>对齐所有 rank 的进入时刻。先看进入时间差，再看最后一位进入后的实际通信持续时间。若只有晚到扩大，排查最慢 rank 的取数、计算和同步。</p></details><details><summary>如何区分 GPU kernel 回归和输入 shape 漂移？</summary><p>对齐 batch token、长度分布和 kernel shape，先在固定输入查重现，再分解实际请求或训练数据的分布变化。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../../algorithm/03-pretraining/deep-dives/optimization-stability.html">训练优化与稳定性</a>（<a href="../../algorithm/03-pretraining/deep-dives/optimization-stability.md">Markdown</a>）<p>从 AdamW 更新式出发，解释异常梯度、精度选择和 Kimi K2 的 QK-Clip。</p></li><li><a href="../../training/training-systems/deep-dives/rl-training-evaluation.html">训练系统与评测诊断</a>（<a href="../../training/training-systems/deep-dives/rl-training-evaluation.md">Markdown</a>）<p>把采样、打分、更新和独立评测串起来，分清学习是否有效、系统是否更快、测量是否可信。能给出下一步排查顺序和停止条件。</p></li><li><a href="../../serving/serving-operations/deep-dives/inference-compilation-debugging.html">在线推理与编译排障</a>（<a href="../../serving/serving-operations/deep-dives/inference-compilation-debugging.md">Markdown</a>）<p>把一次请求按共享前缀和独立候选拆开。先证等价，再谈时延、容量和是否值得实时调用。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../../training/gpu-kernels/gpu-profile-timeline.html">GPU Profiling 与关键路径</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://docs.nvidia.com/nsight-systems/UserGuide/" target="_blank" rel="noopener noreferrer">NVIDIA · Nsight Systems User Guide</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="design-quality-regression.html">诊断题 · 模型升级的切片回归</a></div></nav>

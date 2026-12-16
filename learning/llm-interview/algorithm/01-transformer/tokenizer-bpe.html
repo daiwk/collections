@@ -169,7 +169,7 @@ body.diagram-expanded { overflow: hidden; }
       <p class="eyebrow">入门 · 约 12 分钟</p>
       <h1>Tokenizer 与 BPE</h1><p class="lead">为什么同一句话会被数成不同数量的 token？ BPE 每轮减少的是当前语料中的 token 数。</p>
       <p class="prerequisites">先了解这些会更顺手　知道 token 是分词后的输入单位 · 能按规则统计长度与次数</p>
-      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a></nav>
+      <nav aria-label="本页导航"><a href="#intuition">先看例子</a><a href="#visual">看示意图</a><a href="#math">读懂公式</a><a href="#lab">动手试试</a><a href="#faq">常见问题</a><a href="#deep-dives">深入讲义</a></nav>
     </header>
     <section id="intuition" class="reading-block intro-block">
       <h2>为什么同一句话会被数成不同数量的 token？</h2><p>可以把分词器想成一盒能拼字的积木。常见片段有整块积木，罕见词就拆成几小块。BPE 会先数哪些相邻小块经常一起出现，再把最常见的一对合成新块。模型看到的是积木的编号，词表保存编号与片段的对应关系。因此换一套积木，就会改变句子的长度和输入编号，模型也要跟着适配。</p>
@@ -223,6 +223,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>压缩率直接改变序列长度，质量要结合训练与任务测量。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>用上新 tokenizer 能否直接复用旧权重？</summary><p>先看词表与 ID 是否原样兼容。新增 token 通常要加 embedding/LM head 行并继续训练，全面替换切分会改变输入分布与词表语义。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></details><details><summary>中文、代码、数学的 tokenizer 怎么评估？</summary><p>同时看分域 tokens/byte、最长样本分位数、特殊 token 隔离、可逆性，以及可比预算下的实际困惑度与任务指标。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。</p></details></section>
+    <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="../03-pretraining/deep-dives/pretraining-data-scaling.html">预训练数据与 Scaling Laws</a>（<a href="../03-pretraining/deep-dives/pretraining-data-scaling.md">Markdown</a>）<p>从原始语料到有效训练 token，在固定预算下设计可解释的对照实验。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../../foundations/first-steps/foundation-embedding.html">Embedding · 相似内容怎样靠得更近</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">Subword Units 与 BPE</a></li><li><a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener noreferrer">OpenAI tiktoken</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div></div><div><span>下一篇</span><a href="cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></div></nav>
