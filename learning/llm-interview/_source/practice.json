@@ -1052,7 +1052,9 @@
           ],
           "related": [
             "judge-evaluation",
-            "foundation-evaluation"
+            "foundation-evaluation",
+            "online-cuped",
+            "ranking-auc-gauc"
           ],
           "level": "进阶",
           "duration": 14,

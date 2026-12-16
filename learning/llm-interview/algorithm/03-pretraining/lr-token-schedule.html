@@ -234,7 +234,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/optimization-stability.html">训练优化与稳定性</a>（<a href="deep-dives/optimization-stability.md">Markdown</a>）<p>从 AdamW 更新式出发，解释异常梯度、精度选择和 Kimi K2 的 QK-Clip。</p></li></ul></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="adamw.html">AdamW、动量与梯度裁剪</a></li><li><a href="sequence-packing.html">Sequence Packing 与文档边界</a></li><li><a href="../04-posttraining/sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2404.10630" target="_blank" rel="noopener noreferrer">采用 warmup 与 cosine 的 HLAT 技术报告</a></li><li><a href="https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html" target="_blank" rel="noopener noreferrer">PyTorch CosineAnnealingLR</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="adamw.html">AdamW、动量与梯度裁剪</a></div><div><span>下一篇</span><a href="sequence-packing.html">Sequence Packing 与文档边界</a></div></nav>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="muon-optimizer.html">Muon · 数据切换后，旧动量还影响几步？</a></div><div><span>下一篇</span><a href="sequence-packing.html">Sequence Packing 与文档边界</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const stepTokens=Number(p.dp)*p.accum*4*2048*p.valid/100;

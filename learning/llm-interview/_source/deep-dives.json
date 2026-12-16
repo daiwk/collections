@@ -24,7 +24,8 @@
       "rope-position",
       "training-flashattention-io",
       "context-parallel-ring",
-      "model-deepseek-v32"
+      "model-deepseek-v32",
+      "training-flashattention4"
     ]
   },
   {
@@ -51,7 +52,8 @@
       "adamw",
       "lr-token-schedule",
       "training-mixed-precision",
-      "diagnose-gpu-step"
+      "diagnose-gpu-step",
+      "muon-optimizer"
     ]
   },
   {
@@ -93,7 +95,8 @@
       "gqa-mqa",
       "multi-head-latent-attention",
       "serving-weight-quantization",
-      "serving-speculative-decoding"
+      "serving-speculative-decoding",
+      "serving-core-app"
     ]
   },
   {
@@ -106,7 +109,8 @@
       "sft-loss-mask",
       "lora",
       "distillation",
-      "sequence-packing"
+      "sequence-packing",
+      "on-policy-distillation"
     ]
   },
   {
@@ -119,7 +123,8 @@
       "rlhf-ppo",
       "dpo",
       "test-time-best-of-n",
-      "judge-evaluation"
+      "judge-evaluation",
+      "reward-model-verifier"
     ]
   },
   {
@@ -157,7 +162,8 @@
       "rlhf-ppo",
       "model-deepseek-r1",
       "model-dapo",
-      "model-qwen3"
+      "model-qwen3",
+      "gspo"
     ]
   },
   {
@@ -184,7 +190,9 @@
       "retrieval-rag",
       "foundation-vectors",
       "foundation-embedding",
-      "implement-sharded-topk"
+      "implement-sharded-topk",
+      "retrieval-contrastive",
+      "gram-rr"
     ]
   },
   {
@@ -211,7 +219,8 @@
       "agent-loop",
       "agent-idempotency",
       "agent-context-budget",
-      "agent-budget-stop"
+      "agent-budget-stop",
+      "agent-leto-utility"
     ]
   },
   {
@@ -224,7 +233,9 @@
       "judge-evaluation",
       "foundation-evaluation",
       "agent-evaluation",
-      "design-quality-regression"
+      "design-quality-regression",
+      "ranking-auc-gauc",
+      "online-cuped"
     ]
   },
   {
@@ -252,7 +263,12 @@
       "decoding-sampling",
       "dpo",
       "foundation-embedding",
-      "agent-product-value"
+      "agent-product-value",
+      "semantic-id-rq",
+      "constrained-beam-search",
+      "gram-rr",
+      "redmall",
+      "search-dual-history"
     ]
   },
   {

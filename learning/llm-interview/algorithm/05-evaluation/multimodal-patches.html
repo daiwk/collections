@@ -233,7 +233,7 @@ body.diagram-expanded { overflow: hidden; }
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>为什么实际图像 token 不等于固定的 patch 公式？</summary><p>模型可能做动态 resize、分块、多级编码、合并、重采样和控制 token 插入。真实计算用 processor 输出 shape 与最终 token 数核实。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></details><details><summary>怎样定位视觉能力下降是在编码侧还是 LLM？</summary><p>按小字、图表、定位和常识多切片，先核对视觉预处理，再固定 LLM 做分辨率/投影器消融，并对照视觉特征或 OCR 的独立测量。 视觉预算与分辨率、切块和后续压缩共同相关。这里给出简单规则，真实模型的动态分辨率、裁图和特殊标记需要按实现核算，并测试小字与空间细节。</p></details></section>
     <section class="reading-block"><h2>接着看</h2><ul><li><a href="../01-transformer/tokenizer-bpe.html">Tokenizer 与 BPE</a></li><li><a href="../01-transformer/causal-attention.html">因果注意力与 QKV</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener noreferrer">Vision Transformer</a></li><li><a href="https://arxiv.org/abs/2304.08485" target="_blank" rel="noopener noreferrer">LLaVA: Visual Instruction Tuning</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="judge-evaluation.html">LLM-as-a-Judge 与成对对照</a></div><div><span>下一篇</span><a href="retrieval-rag.html">检索增强与 RRF 排名融合</a></div></nav>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="online-cuped.html">A/B 实验与 CUPED · 指标更精确，为什么显著性消失了？</a></div><div><span>下一篇</span><a href="retrieval-rag.html">检索增强与 RRF 排名融合</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const px=Number(p.patch), m=Number(p.merge);

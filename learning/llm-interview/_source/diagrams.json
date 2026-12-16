@@ -29561,5 +29561,3095 @@
         "https://github.com/meta-llama/llama3/blob/main/llama/model.py"
       ]
     ]
+  },
+  "retrieval-contrastive": {
+    "title": "批内四个正例怎样产生十六个分数",
+    "caption": "每行对应一条查询，每列对应一款商品。沿第一行看，A 是日志正例，B 也相关。切换实验里的标签处理，观察 B 的梯度如何变号。",
+    "width": 1000,
+    "height": 582,
+    "groups": [
+      {
+        "x": 15,
+        "y": 14,
+        "w": 970,
+        "h": 273,
+        "label": "两塔独立编码 · 4 对样本，d 维单位向量"
+      },
+      {
+        "x": 15,
+        "y": 309,
+        "w": 970,
+        "h": 222,
+        "label": "只展开第 1 条查询 · 温度 0.10，默认只认 A"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "q",
+        "x": 40,
+        "y": 61,
+        "w": 206,
+        "h": 74,
+        "kind": "tensor",
+        "label": "四条查询",
+        "sub": "第 1 行找折叠降噪耳机",
+        "detail": "同批的四条搜索记录各有一款成交商品。训练时先对齐查询和对应的正例商品，再把它们分成两组。",
+        "tone": "plain"
+      },
+      {
+        "id": "qenc",
+        "x": 325,
+        "y": 61,
+        "w": 236,
+        "h": 74,
+        "kind": "op",
+        "label": "查询塔 + 归一化",
+        "sub": "Q ∈ ℝ⁴ˣᵈ",
+        "detail": "每条查询生成一个 d 维向量，按行除以各自的 L2 范数。这里假定每条向量的范数都大于零。",
+        "tone": "plain"
+      },
+      {
+        "id": "v",
+        "x": 40,
+        "y": 184,
+        "w": 206,
+        "h": 74,
+        "kind": "tensor",
+        "label": "四款成交商品",
+        "sub": "按 A、B、C、D 排列",
+        "detail": "A 与第一条查询配对，B 与第二条查询配对。只凭这种排列无法排除 B 也满足第一条查询。",
+        "tone": "plain"
+      },
+      {
+        "id": "venc",
+        "x": 325,
+        "y": 184,
+        "w": 236,
+        "h": 74,
+        "kind": "op",
+        "label": "商品塔 + 归一化",
+        "sub": "V ∈ ℝ⁴ˣᵈ",
+        "detail": "商品塔只读商品特征。线上可提前编码整库商品，模型切换时应核对查询塔与商品向量的版本是否配套。",
+        "tone": "plain"
+      },
+      {
+        "id": "sim",
+        "x": 678,
+        "y": 58,
+        "w": 275,
+        "h": 204,
+        "kind": "matrix",
+        "label": "交叉分数 S = QVᵀ",
+        "sub": "第 1 行与实验默认分数相同",
+        "detail": "每个数是归一化向量的点积。第 1 行的第 2 列为 0.75，这条分数是否被压低由本行监督决定。其他三行给出示意分数。",
+        "tone": "teal",
+        "values": [
+          [
+            0.8,
+            0.75,
+            0.7,
+            0.4
+          ],
+          [
+            0.71,
+            0.82,
+            0.62,
+            0.18
+          ],
+          [
+            0.5,
+            0.49,
+            0.9,
+            0.3
+          ],
+          [
+            0.31,
+            0.35,
+            0.27,
+            0.84
+          ]
+        ]
+      },
+      {
+        "id": "p",
+        "x": 679,
+        "y": 361,
+        "w": 273,
+        "h": 122,
+        "kind": "matrix",
+        "label": "第一行概率 p",
+        "sub": "整行除以 τ 再做 Softmax",
+        "detail": "B 的相似度仅比 A 低 0.05，温度为 0.1 时，其权重仍是 A 的约 61%。",
+        "tone": "plain",
+        "values": [
+          [
+            0.502,
+            0.304,
+            0.185,
+            0.009
+          ]
+        ]
+      },
+      {
+        "id": "y",
+        "x": 343,
+        "y": 361,
+        "w": 235,
+        "h": 122,
+        "kind": "matrix",
+        "label": "目标权重 y",
+        "sub": "成交监督落在 A",
+        "detail": "这一行把所有目标权重都给了 A。若确认 A 和 B 同等相关，可把第一、二列改为 0.5，再对比梯度。",
+        "tone": "amber",
+        "values": [
+          [
+            1,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "grad",
+        "x": 38,
+        "y": 361,
+        "w": 232,
+        "h": 122,
+        "kind": "matrix",
+        "label": "梯度 (p − y) / τ",
+        "sub": "单行损失对原始分数的偏导",
+        "detail": "B 的梯度为正，若独立更新这条分数就会压低 B。C 和 D 的标签一样，但分数较高的 C 收到更强的更新。",
+        "tone": "teal",
+        "values": [
+          [
+            -4.982,
+            3.044,
+            1.846,
+            0.092
+          ]
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "q",
+        "to": "qenc",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      },
+      {
+        "from": "v",
+        "to": "venc",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      },
+      {
+        "from": "qenc",
+        "to": "sim",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "toOffset": 0.19607843137254902
+      },
+      {
+        "from": "venc",
+        "to": "sim",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "toOffset": 0.7990196078431373
+      },
+      {
+        "from": "sim",
+        "to": "p",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "y",
+        "to": "grad",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right"
+      },
+      {
+        "from": "p",
+        "to": "grad",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "bottom",
+        "points": [
+          [
+            815.5,
+            507
+          ],
+          [
+            154,
+            507
+          ]
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "x": 34,
+        "y": 562,
+        "text": "负梯度对应提高该分数，正梯度对应压低。数值按未舍入的概率计算，表中只保留三位小数。"
+      }
+    ],
+    "sources": [
+      [
+        "Dense Passage Retrieval · 双塔与批内负例（§3.2）",
+        "https://arxiv.org/abs/2004.04906"
+      ],
+      [
+        "Supervised Contrastive Learning · 多正例目标（式 2）",
+        "https://arxiv.org/abs/2004.11362"
+      ]
+    ]
+  },
+  "semantic-id-rq": {
+    "title": "同码如何拆分，非法地址如何在生成途中被拦下",
+    "caption": "上半图给 D 建码，下半图按用户历史预测下一款商品。两条路径通过已分配的地址表连接。选中各节点可核对每一次查表和剪枝。",
+    "width": 1000,
+    "height": 674,
+    "groups": [
+      {
+        "x": 15,
+        "y": 12,
+        "w": 970,
+        "h": 329,
+        "label": "离线 · 一维潜变量示例，按层记录下标"
+      },
+      {
+        "x": 15,
+        "y": 365,
+        "w": 970,
+        "h": 252,
+        "label": "在线 · 先留两个首位，再保留一个二位前缀"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "encode",
+        "x": 40,
+        "y": 62,
+        "w": 235,
+        "h": 83,
+        "kind": "op",
+        "label": "商品 D 的潜向量",
+        "sub": "E(x) = 4.8，示例 d = 1",
+        "detail": "真实模型以商品内容嵌入为输入，先映射到潜空间。这里用一个数代替整个向量，便于观察下标和码字的区别。",
+        "tone": "plain"
+      },
+      {
+        "id": "first",
+        "x": 380,
+        "y": 62,
+        "w": 235,
+        "h": 83,
+        "kind": "matrix",
+        "label": "第一层码本（转置）",
+        "sub": "2 × 1，下标 1，选中 4",
+        "detail": "当前残差为 4.8。到 0 与 4 的距离分别为 4.8 和 0.8，故选第 1 号码字。矩阵按横向排列展示。",
+        "tone": "plain",
+        "values": [
+          [
+            0,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "second",
+        "x": 718,
+        "y": 62,
+        "w": 235,
+        "h": 83,
+        "kind": "matrix",
+        "label": "第二层码本（转置）",
+        "sub": "3 × 1，下标 2，选中 1",
+        "detail": "进入第二层前先减去 4。新的残差 0.8 距离 1 最近，记下下标 2。码本在图中转置为一行展示。",
+        "tone": "teal",
+        "values": [
+          [
+            -1,
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "id": "sid",
+        "x": 718,
+        "y": 220,
+        "w": 235,
+        "h": 86,
+        "kind": "tensor",
+        "label": "语义码 12",
+        "sub": "重构 4 + 1 = 5",
+        "detail": "下标串 12 记录了两次查表结果。重构值 5 与潜向量 4.8 相差 0.2。是否需要新的码字应在整个目录上评估。",
+        "tone": "plain"
+      },
+      {
+        "id": "suffix",
+        "x": 380,
+        "y": 220,
+        "w": 235,
+        "h": 86,
+        "kind": "op",
+        "label": "组内追加一位",
+        "sub": "D → 120，A、B → 000、001",
+        "detail": "完整目录中 D 独占 12 这个前缀，组内编号为 0。A、B 同占 00，分别追加 0 和 1。C 独占 01，得到 010。",
+        "tone": "amber"
+      },
+      {
+        "id": "trie",
+        "x": 40,
+        "y": 220,
+        "w": 235,
+        "h": 86,
+        "kind": "store",
+        "label": "合法前缀树",
+        "sub": "000、001、010、120",
+        "detail": "从根出发有 0、1 两条边。前缀 0 下面有 0 和 1，前缀 1 下面只有 2。每个叶子都能查到一件商品。",
+        "tone": "teal"
+      },
+      {
+        "id": "history",
+        "x": 718,
+        "y": 413,
+        "w": 235,
+        "h": 85,
+        "kind": "tensor",
+        "label": "用户历史 h",
+        "sub": "按时间顺序拼接完整 ID",
+        "detail": "冻结量化器后，将用户过往商品转成完整地址。生成器预测下一件商品，每一步都以上一步选中的前缀为条件。",
+        "tone": "plain"
+      },
+      {
+        "id": "root",
+        "x": 380,
+        "y": 413,
+        "w": 235,
+        "h": 85,
+        "kind": "op",
+        "label": "先保留首位 0 和 1",
+        "sub": "0 → 0.60，1 → 0.40",
+        "detail": "宽度为 2，两条根分支都保留。若只留 0，D 到这里就已被剪掉。",
+        "tone": "plain"
+      },
+      {
+        "id": "prune",
+        "x": 40,
+        "y": 413,
+        "w": 235,
+        "h": 85,
+        "kind": "op",
+        "label": "扩展合法子节点",
+        "sub": "00 → .18，01 → .15，12 → .32",
+        "detail": "0 后面接 2 的累计概率为 0.27，但目录里没有 02 开头的地址。先检查前缀，再按原累计概率截取，最终保留 12。",
+        "tone": "amber"
+      },
+      {
+        "id": "result",
+        "x": 40,
+        "y": 538,
+        "w": 575,
+        "h": 62,
+        "kind": "output",
+        "label": "输出 120，反查商品 D",
+        "sub": "路径概率 0.40 × 0.80 × 0.90 = 0.288",
+        "detail": "只有尾位 0 能延续 12。最终路径概率保留了原模型对该尾位的 0.9，无需把它重新归一化为 1。",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "encode",
+        "to": "first",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      },
+      {
+        "from": "first",
+        "to": "second",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "label": "r₁ = 0.8"
+      },
+      {
+        "from": "second",
+        "to": "sid",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "sid",
+        "to": "suffix",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right"
+      },
+      {
+        "from": "suffix",
+        "to": "trie",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right"
+      },
+      {
+        "from": "history",
+        "to": "root",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right"
+      },
+      {
+        "from": "root",
+        "to": "prune",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right"
+      },
+      {
+        "from": "trie",
+        "to": "prune",
+        "kind": "control",
+        "fromPort": "left",
+        "toPort": "left",
+        "points": [
+          [
+            24,
+            263
+          ],
+          [
+            24,
+            455.5
+          ]
+        ]
+      },
+      {
+        "from": "prune",
+        "to": "result",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "toOffset": 0.20434782608695654
+      }
+    ],
+    "notes": [
+      {
+        "x": 32,
+        "y": 650,
+        "text": "示例使用两层码本和一位消歧编号。TIGER 论文实验使用三层各 256 个 32 维码字，再加一位组内编号。"
+      }
+    ],
+    "sources": [
+      [
+        "TIGER · Recommender Systems with Generative Retrieval（§3、§4.5）",
+        "https://arxiv.org/abs/2305.05065"
+      ],
+      [
+        "GENRE · Autoregressive Entity Retrieval（§3.1，前缀约束）",
+        "https://arxiv.org/abs/2010.00904"
+      ],
+      [
+        "Yao 与 Zhu，2026-10 · Where Beam Search Loses Top-Ranked Items（表 1，预印本）",
+        "https://arxiv.org/abs/2611.01072"
+      ]
+    ]
+  },
+  "gram-rr": {
+    "title": "一个共享前缀，两条独立的向量检索路径",
+    "caption": "图中用两条意图分支演示线上路径。商品向量提前入库，召回结束保留分支身份，排序不用再次生成文本。",
+    "width": 1000,
+    "height": 600,
+    "nodes": [
+      {
+        "id": "ctx",
+        "x": 42,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "查询与历史",
+        "sub": "共用上下文 X",
+        "detail": "用线上能取得的历史查询、点击和当前查询编码，说明区留空。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "pref",
+        "x": 372,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "公共前缀",
+        "sub": "前缀表示与 KV 缓存",
+        "detail": "上下文只计算一次。前缀表示也会作为所有候选的全局特征。",
+        "kind": "store",
+        "tone": "amber"
+      },
+      {
+        "id": "select",
+        "x": 702,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "意图 token 选择",
+        "sub": "一次 Top-2",
+        "detail": "在类别词表上取概率最大的两个不同 token，两者互不依赖。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "paths",
+        "x": 702,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "并行意图投影",
+        "sub": "2 × 128",
+        "detail": "各追加一个 token 并复用前缀缓存。将两个分支单独编码，投影后做归一化检索。",
+        "kind": "tensor",
+        "tone": "teal"
+      },
+      {
+        "id": "index",
+        "x": 42,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "离线商品索引",
+        "sub": "商品数 × 128",
+        "detail": "商品标题、属性与交互统计进入商品编码器。向量经池化、线性映射后写入同一个索引。",
+        "kind": "store",
+        "tone": "amber"
+      },
+      {
+        "id": "match",
+        "x": 372,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "并行内积搜索",
+        "sub": "每路各取 3 件",
+        "detail": "归一化后的内积等于余弦相似度。保留商品 ID、来源分支以及各自命中的相似度。",
+        "kind": "op",
+        "tone": "plain"
+      },
+      {
+        "id": "merge",
+        "x": 372,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "去重并保留归属",
+        "sub": "C 匹配第二路",
+        "detail": "每件商品只留出现过的最大分数及其分支状态。例子里六个名额最终包含五件商品。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "rank",
+        "x": 42,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "拼接候选特征",
+        "sub": "前缀、意图、商品",
+        "detail": "把全局前缀表示、胜出分支的连续向量与商品向量沿特征维拼接。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "out",
+        "x": 702,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "多任务专家网络",
+        "sub": "点击率与曝光下单率",
+        "detail": "对点击和订单分别学习专家权重与预测塔。两个预测都使用曝光作为分母。",
+        "kind": "output",
+        "tone": "amber"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ctx",
+        "to": "pref",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "pref",
+        "to": "select",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "select",
+        "to": "paths",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "paths",
+        "to": "match",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "index",
+        "to": "match",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "match",
+        "to": "merge",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "merge",
+        "to": "rank",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "rank",
+        "to": "out",
+        "fromPort": "bottom",
+        "toPort": "bottom",
+        "kind": "data",
+        "points": [
+          [
+            170,
+            547
+          ],
+          [
+            830,
+            547
+          ]
+        ]
+      },
+      {
+        "from": "pref",
+        "to": "rank",
+        "fromPort": "bottom",
+        "toPort": "left",
+        "kind": "residual",
+        "points": [
+          [
+            500,
+            190
+          ],
+          [
+            8,
+            190
+          ],
+          [
+            8,
+            482
+          ]
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "x": 17,
+        "y": 19,
+        "w": 966,
+        "h": 160,
+        "label": "共享一次用户与查询编码"
+      },
+      {
+        "x": 17,
+        "y": 204,
+        "w": 966,
+        "h": 160,
+        "label": "每个方向都搜索整个商品库"
+      },
+      {
+        "x": 17,
+        "y": 389,
+        "w": 966,
+        "h": 160,
+        "label": "把获胜分支送入排序模型"
+      }
+    ],
+    "notes": [
+      {
+        "x": 35,
+        "y": 577,
+        "text": "青色旁路把共享的前缀表示直接送入候选特征。"
+      }
+    ],
+    "sources": [
+      [
+        "京东 GRAM-RR 原文 · §3 与表 4–6",
+        "https://arxiv.org/html/2612.12974v1"
+      ]
+    ]
+  },
+  "redmall": {
+    "title": "完整路径的正监督与一级前缀的负反馈",
+    "caption": "先沿两个训练分支比较监督粒度，再看后训练和线上召回。负例只影响第一层的目标概率，正例监督整条路径。",
+    "width": 1000,
+    "height": 600,
+    "nodes": [
+      {
+        "id": "shared",
+        "x": 42,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "同一用户的历史",
+        "sub": "先截去全部目标",
+        "detail": "共享条件 H 不包含保留的未来目标，编码器融合历史语义码及其各级表示。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "target",
+        "x": 372,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "多个正目标",
+        "sub": "五件商品分别解码",
+        "detail": "每件目标有独立的自回归路径，第一层先看共享上下文，后两层还可以看已知前缀。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "pos",
+        "x": 702,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "逐层正损失",
+        "sub": "每个目标三项",
+        "detail": "对所有目标与层的对数概率取负并相加，让每条观察到的路径都受到监督。",
+        "kind": "metric",
+        "tone": "teal"
+      },
+      {
+        "id": "negraw",
+        "x": 42,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "曝光未点击窗口",
+        "sub": "窗口大小为 5",
+        "detail": "频率取决于历史曝光策略。少量反复曝光的商品可能主导窗口。",
+        "kind": "store",
+        "tone": "amber"
+      },
+      {
+        "id": "neg",
+        "x": 372,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "选最高频一级码",
+        "sub": "负损失 −log(1−p)",
+        "detail": "只抑制第一层概率。若几件商品共享该前缀，它们都会受到影响。",
+        "kind": "op",
+        "tone": "amber"
+      },
+      {
+        "id": "ea",
+        "x": 702,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "合并正负损失",
+        "sub": "按样本总数归一化",
+        "detail": "正例监督完整三级码，负例惩罚最高频一级码。训练时还要选择负反馈权重。",
+        "kind": "metric",
+        "tone": "plain"
+      },
+      {
+        "id": "rl",
+        "x": 702,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "后训练",
+        "sub": "GRPO 与 LambdaRank",
+        "detail": "对同一请求采样的候选，计算组内相对奖励和按交换名次影响加权的成对损失。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "decode",
+        "x": 372,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "生成候选 SID",
+        "sub": "逐层选择语义码",
+        "detail": "线上自回归解码产生多个候选语义 ID。不同的 ID 可能关联不同数量的商品。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "cand",
+        "x": 42,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "展开为候选商品",
+        "sub": "每个 SID 至多 40 件",
+        "detail": "按论文部署策略进行同码内商品筛选，释放给更多不同语义方向的召回名额。",
+        "kind": "output",
+        "tone": "amber"
+      }
+    ],
+    "edges": [
+      {
+        "from": "shared",
+        "to": "target",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "target",
+        "to": "pos",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "pos",
+        "to": "ea",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "negraw",
+        "to": "neg",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "neg",
+        "to": "ea",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "ea",
+        "to": "rl",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "rl",
+        "to": "decode",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "decode",
+        "to": "cand",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      }
+    ],
+    "groups": [
+      {
+        "x": 17,
+        "y": 19,
+        "w": 966,
+        "h": 160,
+        "label": "同一上下文监督多条正路径"
+      },
+      {
+        "x": 17,
+        "y": 204,
+        "w": 966,
+        "h": 160,
+        "label": "从曝光中提取负反馈并合并训练目标"
+      },
+      {
+        "x": 17,
+        "y": 389,
+        "w": 966,
+        "h": 160,
+        "label": "后训练与线上召回"
+      }
+    ],
+    "notes": [
+      {
+        "x": 35,
+        "y": 577,
+        "text": "图中五个目标、未点击窗口大小及每码上限沿用论文设定。实验只计算一对正负样本。"
+      }
+    ],
+    "sources": [
+      [
+        "RedMall · §3.2–3.3、表 2 和表 3",
+        "https://arxiv.org/html/2611.08519v1"
+      ]
+    ]
+  },
+  "search-dual-history": {
+    "title": "从千级历史取证，在哪一层预测下一步？",
+    "caption": "上部先看事件如何入选，中部把候选信息加入历史表示，底部两条路径分别训练下一行为和最终排序。",
+    "width": 1000,
+    "height": 600,
+    "nodes": [
+      {
+        "id": "pool",
+        "x": 42,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "请求前的事件池",
+        "sub": "最近一年，千级事件",
+        "detail": "一次动作对应一条独立事件，包含商品、动作类型、时间戳和交互场景。只使用请求时刻之前的记录。",
+        "kind": "store",
+        "tone": "amber"
+      },
+      {
+        "id": "recent",
+        "x": 372,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "先取最近 100 条",
+        "sub": "保留连续时间片段",
+        "detail": "最近行为直接保留，并在执行两路长期检索之前从池中排除。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "dual",
+        "x": 702,
+        "y": 68,
+        "w": 256,
+        "h": 88,
+        "label": "剩余历史并行检索",
+        "sub": "候选 50 条 · 查询 50 条",
+        "detail": "候选路寻找与待打分 SKU 相似的行为。查询路寻找与当前搜索语义相关的行为，两条路独立选择。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "merge",
+        "x": 702,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "按事件去重",
+        "sub": "历史长度 n ≤ 200",
+        "detail": "将近期片段与两路结果取并集。若两路重复 20 条且各路名额用满，留下 180 个历史事件。",
+        "kind": "op",
+        "tone": "plain"
+      },
+      {
+        "id": "input",
+        "x": 372,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "候选早期融合",
+        "sub": "(n + 2) × 128",
+        "detail": "每个事件先融合候选和行为特征，再加入两个独立的查询与候选 token。输入宽度为 128。",
+        "kind": "tensor",
+        "tone": "amber"
+      },
+      {
+        "id": "hybrid",
+        "x": 42,
+        "y": 253,
+        "w": 256,
+        "h": 88,
+        "label": "第一层受限注意力",
+        "sub": "上下文不读历史",
+        "detail": "两枚上下文 token 只能互看与自看。历史位置可看上下文以及不晚于自己的历史，避免未来信息绕道。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "nal",
+        "x": 42,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "近期下一行为预测",
+        "sub": "辅助权重 0.05",
+        "detail": "只取连续近期位置做下一项预测，正例为实际下一商品，其他样本的下一商品提供批内负例。",
+        "kind": "metric",
+        "tone": "amber"
+      },
+      {
+        "id": "global",
+        "x": 372,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "第二层双向编码",
+        "sub": "(n + 2) × 128",
+        "detail": "所有有效位置现在可互相读取。辅助损失已经在上层分出，这一层的输出用于排序。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "rank",
+        "x": 702,
+        "y": 438,
+        "w": 256,
+        "h": 88,
+        "label": "池化和多任务排序",
+        "sub": "点击、转化等目标",
+        "detail": "结合查询、候选输出，序列投影、候选注意力池化与掩码最大池化，送入下游特征交叉和多任务头。",
+        "kind": "output",
+        "tone": "plain"
+      }
+    ],
+    "edges": [
+      {
+        "from": "pool",
+        "to": "recent",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "recent",
+        "to": "dual",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data",
+        "label": "余下事件"
+      },
+      {
+        "from": "dual",
+        "to": "merge",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "recent",
+        "to": "merge",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data",
+        "fromOffset": 0.9,
+        "toOffset": 0.15
+      },
+      {
+        "from": "merge",
+        "to": "input",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "input",
+        "to": "hybrid",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "hybrid",
+        "to": "nal",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data",
+        "fromOffset": 0.3,
+        "toOffset": 0.3
+      },
+      {
+        "from": "hybrid",
+        "to": "global",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data",
+        "fromOffset": 0.8,
+        "toOffset": 0.5
+      },
+      {
+        "from": "global",
+        "to": "rank",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      }
+    ],
+    "groups": [
+      {
+        "x": 17,
+        "y": 19,
+        "w": 966,
+        "h": 160,
+        "label": "① 分离近期行为与长期行为"
+      },
+      {
+        "x": 17,
+        "y": 204,
+        "w": 966,
+        "h": 160,
+        "label": "② 选入的每条历史都与候选交互"
+      },
+      {
+        "x": 17,
+        "y": 389,
+        "w": 966,
+        "h": 160,
+        "label": "③ 辅助预测与最终排序使用不同层的输出"
+      }
+    ],
+    "notes": [
+      {
+        "x": 35,
+        "y": 577,
+        "text": "蓝绿色节点标记两路检索和两层编码。辅助监督从第一层输出分出，不读取第二层结果。"
+      }
+    ],
+    "sources": [
+      [
+        "Wayfair · Query- and Candidate-Aware Long User Sequence Modeling for Sponsored Product Ranking in Search",
+        "https://arxiv.org/abs/2611.11675"
+      ]
+    ]
+  },
+  "ranking-auc-gauc": {
+    "title": "一张胜负表，三种配对范围",
+    "caption": "默认样本中每格代表一对。行依次为点击分 8、4、5，列依次为未点分 7、3、6、9。1 表示点击分更高。点选中间的节点，查看哪些格子被计入。",
+    "width": 1000,
+    "height": 482,
+    "nodes": [
+      {
+        "id": "pairs",
+        "x": 25,
+        "y": 145,
+        "w": 257,
+        "h": 181,
+        "label": "3 个点击 × 4 个未点",
+        "sub": "行是正样本，列是负样本",
+        "detail": "第 1、2 行属于甲，第 3 行属于乙。前两列属于甲，第 3 列属于乙，第 4 列属于丙。矩阵共 12 格，填入的 1 一共 5 个。",
+        "kind": "matrix",
+        "tone": "plain",
+        "values": [
+          [
+            1,
+            1,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "all",
+        "x": 391,
+        "y": 30,
+        "w": 232,
+        "h": 90,
+        "label": "全局，保留 12 格",
+        "sub": "每个正分对全部负分",
+        "detail": "第一行得 3 分，第二、三行各得 1 分。即使丙没有点击，最后一列也保留。",
+        "kind": "op",
+        "tone": "plain"
+      },
+      {
+        "id": "global",
+        "x": 723,
+        "y": 30,
+        "w": 250,
+        "h": 90,
+        "label": "全局 AUC",
+        "sub": "5 / 12 ≈ 0.417",
+        "detail": "甲的分数平移可改变跨用户胜负。给甲全部商品加 6 分后，全局变为 7/12。",
+        "kind": "metric",
+        "tone": "teal"
+      },
+      {
+        "id": "user",
+        "x": 391,
+        "y": 190,
+        "w": 232,
+        "h": 90,
+        "label": "同用户，保留 5 格",
+        "sub": "甲的 2 × 2 块和乙的 1 格",
+        "detail": "取左上角 2 × 2 子矩阵，加上第 3 行第 3 列。甲得 3/4，乙得 0/1。丙没有可比较的正样本。",
+        "kind": "op",
+        "tone": "plain"
+      },
+      {
+        "id": "user-auc",
+        "x": 723,
+        "y": 190,
+        "w": 250,
+        "h": 90,
+        "label": "用户内 AUC",
+        "sub": "等权 0.375 · 曝光加权 0.5",
+        "detail": "乙的 AUC 为零。按用户等权时乙占一半，按曝光数加权乙占三分之一，按配对数加权乙占五分之一。",
+        "kind": "metric",
+        "tone": "teal"
+      },
+      {
+        "id": "request",
+        "x": 391,
+        "y": 350,
+        "w": 232,
+        "h": 90,
+        "label": "同请求，保留 3 格",
+        "sub": "只读前三列的主对角线",
+        "detail": "第 1 行第 1 列和第 2 行第 2 列都是甲的请求。第 3 行第 3 列是乙的请求。三个结果依次为 1、1、0。",
+        "kind": "op",
+        "tone": "plain"
+      },
+      {
+        "id": "request-auc",
+        "x": 723,
+        "y": 350,
+        "w": 250,
+        "h": 90,
+        "label": "请求内 AUC",
+        "sub": "2 / 3 ≈ 0.667",
+        "detail": "每个有效请求恰有一对正负样本，因此本例三种组权重得到相同结果。真实列表长度和点击数不同时可能不同。",
+        "kind": "metric",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "pairs",
+        "to": "all",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.18,
+        "kind": "data"
+      },
+      {
+        "from": "pairs",
+        "to": "user",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "kind": "data"
+      },
+      {
+        "from": "pairs",
+        "to": "request",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.82,
+        "kind": "data"
+      },
+      {
+        "from": "all",
+        "to": "global",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "kind": "data"
+      },
+      {
+        "from": "user",
+        "to": "user-auc",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "kind": "data"
+      },
+      {
+        "from": "request",
+        "to": "request-auc",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "kind": "data"
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "DIN §6.3 式 (10) · 用户分组、曝光加权",
+        "https://arxiv.org/pdf/1706.06978#page=6"
+      ],
+      [
+        "NSGR（美团，2026）· 列表内 GAUC 与生成器评测",
+        "https://arxiv.org/html/2604.05314v1"
+      ]
+    ]
+  },
+  "reward-model-verifier": {
+    "title": "训练奖励头，再用独立标签检查第一名",
+    "caption": "上半部分用偏好比较拟合共享评分器。下半部分固定它，让候选覆盖率和排序选对率分别接受独立检查。",
+    "width": 1000,
+    "height": 504,
+    "nodes": [
+      {
+        "id": "pairs",
+        "x": 28,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "plain",
+        "label": "同题回答对",
+        "sub": "B × 2 × T",
+        "detail": "B 道题，每题有胜者和落选者。T 包含补齐位置，实际打分需识别有效结尾。"
+      },
+      {
+        "id": "rm",
+        "x": 366,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "param",
+        "tone": "teal",
+        "label": "共享奖励头",
+        "sub": "2B × d → 2B × 1",
+        "detail": "对每条回答取有效结尾表示，再映射到标量。两个分支复用参数。"
+      },
+      {
+        "id": "loss",
+        "x": 704,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "plain",
+        "label": "成对损失",
+        "sub": "B 个分差 → 平均损失",
+        "detail": "每题先算胜者减去落选者，再算负对数胜率。损失将梯度传回同一套参数。"
+      },
+      {
+        "id": "pool",
+        "x": 28,
+        "y": 208,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "plain",
+        "label": "新题候选池",
+        "sub": "每题 N 份回答",
+        "detail": "保存全部候选，使换评分器重排和独立验收使用同一份样本。"
+      },
+      {
+        "id": "score",
+        "x": 366,
+        "y": 208,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "plain",
+        "label": "用训练好的头打分",
+        "sub": "N 个标量",
+        "detail": "冻结参数。这里用结果级评分，也可以替换成经验证的步骤聚合分。"
+      },
+      {
+        "id": "pick",
+        "x": 704,
+        "y": 208,
+        "w": 268,
+        "h": 88,
+        "kind": "decision",
+        "tone": "amber",
+        "label": "取最高分",
+        "sub": "N → 1",
+        "detail": "只要出现一个被严重高估的错误答案，它就能排到真正的正确解前面。"
+      },
+      {
+        "id": "check",
+        "x": 28,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "plain",
+        "label": "独立验收标签",
+        "sub": "N 个 0 或 1",
+        "detail": "对同一批候选做人工或独立程序验证。评分器自己的输出不能充当独立真值。"
+      },
+      {
+        "id": "cover",
+        "x": 366,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "metric",
+        "tone": "teal",
+        "label": "至少一次正确",
+        "sub": "max(标签)",
+        "detail": "逐题计算候选是否含正确解，跨题平均得到覆盖率。"
+      },
+      {
+        "id": "top",
+        "x": 704,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "metric",
+        "tone": "teal",
+        "label": "第一名是否正确",
+        "sub": "标签[最高分位置]",
+        "detail": "按第一名的索引读取独立标签，再跨题平均。两种成功率的差距衡量选择损失。"
+      }
+    ],
+    "edges": [
+      {
+        "from": "pairs",
+        "to": "rm",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "rm",
+        "to": "loss",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "rm",
+        "to": "score",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data",
+        "label": "冻结参数"
+      },
+      {
+        "from": "pool",
+        "to": "score",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "score",
+        "to": "pick",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "pool",
+        "to": "check",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "check",
+        "to": "cover",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "pick",
+        "to": "top",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "check",
+        "to": "top",
+        "fromPort": "bottom",
+        "toPort": "bottom",
+        "kind": "data",
+        "points": [
+          [
+            162,
+            488
+          ],
+          [
+            838,
+            488
+          ]
+        ]
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "InstructGPT · 第 3.5 节的成对奖励损失，式 (1)",
+        "https://arxiv.org/pdf/2203.02155#page=8"
+      ],
+      [
+        "Let’s Verify Step by Step · 结果监督与过程监督",
+        "https://arxiv.org/abs/2305.20050"
+      ],
+      [
+        "Scaling Laws for Reward Model Overoptimization · 代理分数与独立评价",
+        "https://arxiv.org/abs/2210.10760"
+      ],
+      [
+        "Wrong the Same Way · 共享参数如何改变验证器误判的影响（2026 年 11 月预印本）",
+        "https://arxiv.org/abs/2611.13218"
+      ]
+    ]
+  },
+  "gspo": {
+    "title": "同一组 token 比率分两条路径计算",
+    "caption": "示例取 T=4、A=+1、ε=0.1。两条路径共用同一份旧策略轨迹和优势，仅改变比率聚合与裁剪的顺序。",
+    "width": 1000,
+    "height": 674,
+    "nodes": [
+      {
+        "id": "old",
+        "x": 28,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "store",
+        "tone": "plain",
+        "label": "旧策略 log 概率",
+        "sub": "已采样位置，共 T 项",
+        "detail": "保留采样时使用的旧策略概率，训练时不对它反向传播。"
+      },
+      {
+        "id": "new",
+        "x": 704,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "plain",
+        "label": "当前策略 log 概率",
+        "sub": "相同前缀，共 T 项",
+        "detail": "在旧回答上重算当前模型概率，对准生成的 token，保留到当前参数的梯度。"
+      },
+      {
+        "id": "d",
+        "x": 366,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "plain",
+        "label": "逐位置相减",
+        "sub": "Δₜ = log π新 − log π旧",
+        "detail": "两套 log 概率必须对应同一位置、同一个词和相同前文。"
+      },
+      {
+        "id": "ratios",
+        "x": 28,
+        "y": 208,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "amber",
+        "label": "逐位置取指数",
+        "sub": "[1.6, 0.8, 0.8, 0.8]",
+        "detail": "每个位置获得自己的条件概率比。"
+      },
+      {
+        "id": "geo",
+        "x": 704,
+        "y": 208,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "teal",
+        "label": "先平均再取指数",
+        "sub": "s ≈ 0.95137",
+        "detail": "沿有效位置求均值，先得到四个 log 比的平均，再取指数。"
+      },
+      {
+        "id": "adv",
+        "x": 366,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "plain",
+        "label": "共享组内优势",
+        "sub": "A = +1",
+        "detail": "同一道题的一组回答归一化后，取当前这条的优势，两个分支都不对优势求导。"
+      },
+      {
+        "id": "tok",
+        "x": 28,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "amber",
+        "label": "分别裁剪",
+        "sub": "[1.1, 0.8, 0.8, 0.8]",
+        "detail": "正优势下只有 1.6 超上界，其他三个位置保留原值。"
+      },
+      {
+        "id": "seq",
+        "x": 704,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "teal",
+        "label": "整条裁剪",
+        "sub": "0.9 < s < 1.1",
+        "detail": "整个回答的权重在区间内，每个位置都保留梯度。"
+      },
+      {
+        "id": "jt",
+        "x": 28,
+        "y": 548,
+        "w": 268,
+        "h": 88,
+        "kind": "output",
+        "tone": "amber",
+        "label": "逐词目标",
+        "sub": "平均得到 0.875",
+        "detail": "先裁剪再按长度平均，只有三个位置贡献梯度。"
+      },
+      {
+        "id": "js",
+        "x": 704,
+        "y": 548,
+        "w": 268,
+        "h": 88,
+        "kind": "output",
+        "tone": "teal",
+        "label": "GSPO 目标",
+        "sub": "整条得到 0.95137",
+        "detail": "该回答的各位置共享权重，非平坦分支中每个 log 概率的梯度系数约为 0.23784。"
+      }
+    ],
+    "edges": [
+      {
+        "from": "old",
+        "to": "d",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "new",
+        "to": "d",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "d",
+        "to": "ratios",
+        "fromPort": "bottom",
+        "toPort": "right",
+        "kind": "data",
+        "fromOffset": 0.3
+      },
+      {
+        "from": "d",
+        "to": "geo",
+        "fromPort": "bottom",
+        "toPort": "left",
+        "kind": "data",
+        "fromOffset": 0.7
+      },
+      {
+        "from": "ratios",
+        "to": "tok",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "geo",
+        "to": "seq",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "adv",
+        "to": "tok",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "adv",
+        "to": "seq",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "tok",
+        "to": "jt",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "seq",
+        "to": "js",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "Qwen 团队 · Group Sequence Policy Optimization，第 4 节式 (5)–(12)",
+        "https://arxiv.org/html/2507.18071v2#S4"
+      ],
+      [
+        "DeepSeekMath · 原始 GRPO 目标",
+        "https://arxiv.org/abs/2402.03300"
+      ],
+      [
+        "Variance-Aware Sequence Policy Optimization · 式 (3)–(6)，2026 年 12 月预印本",
+        "https://arxiv.org/html/2612.14253v1"
+      ]
+    ]
+  },
+  "on-policy-distillation": {
+    "title": "同一段回答前缀，两个分布，两个门控用途",
+    "caption": "从当前前缀开始。教师额外读文档，学生闭卷。门值一边决定新 token 从哪里采样，一边决定两种 KL 各占多少。",
+    "width": 1000,
+    "height": 674,
+    "nodes": [
+      {
+        "id": "prefix",
+        "x": 366,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "plain",
+        "label": "问题与回答前缀",
+        "sub": "x 与前 t−1 个词",
+        "detail": "两条输入共享问题和已生成的 token。教师还会看到文档，因此不要求它和学生的完整输入相同。"
+      },
+      {
+        "id": "student",
+        "x": 28,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "param",
+        "tone": "teal",
+        "label": "学生预测 P",
+        "sub": "词表 V 维 · 闭卷",
+        "detail": "学生对当前前缀做下一词预测。训练时保留学生这一侧的梯度。"
+      },
+      {
+        "id": "teacher",
+        "x": 704,
+        "y": 38,
+        "w": 268,
+        "h": 88,
+        "kind": "param",
+        "tone": "amber",
+        "label": "教师预测 Q",
+        "sub": "词表 V 维 · 读文档",
+        "detail": "把文档作为额外条件，给出同一回答前缀下的一整张词表分布。此步监督固定教师输出。"
+      },
+      {
+        "id": "compare",
+        "x": 366,
+        "y": 208,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "plain",
+        "label": "比较 P 与 Q",
+        "sub": "两种 KL 与两份分布",
+        "detail": "按同一词表位置对齐，在当前位置计算正向和反向 KL。将两份分布留给后续采样。"
+      },
+      {
+        "id": "gate",
+        "x": 366,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "decision",
+        "tone": "amber",
+        "label": "计算门值 g",
+        "sub": "正向 KL 越大，g 越大",
+        "detail": "用 1−exp(−正向 KL / τ) 求门值，反向传播时不通过门值求导。"
+      },
+      {
+        "id": "draw",
+        "x": 28,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "plain",
+        "label": "混合分布采样",
+        "sub": "M = (1−g)P + gQ",
+        "detail": "从混合后的分类分布采一个词，追加到前缀。纯学生采样对应固定 g=0。"
+      },
+      {
+        "id": "loss",
+        "x": 704,
+        "y": 378,
+        "w": 268,
+        "h": 88,
+        "kind": "op",
+        "tone": "plain",
+        "label": "混合散度",
+        "sub": "(1−g) 反向 + g 正向",
+        "detail": "使用同一个门值加权两个方向的 KL。门值固定，两个 KL 对学生求导。"
+      },
+      {
+        "id": "next",
+        "x": 28,
+        "y": 548,
+        "w": 268,
+        "h": 88,
+        "kind": "tensor",
+        "tone": "teal",
+        "label": "追加新 token",
+        "sub": "t → t+1",
+        "detail": "离散采样停止梯度。下一步对更新后的前缀再计算两个分布。"
+      },
+      {
+        "id": "grad",
+        "x": 704,
+        "y": 548,
+        "w": 268,
+        "h": 88,
+        "kind": "output",
+        "tone": "teal",
+        "label": "更新学生",
+        "sub": "按有效位置汇总梯度",
+        "detail": "在采集到的轨迹上计算梯度并更新学生。新的学生会改变后续生成的前缀分布。"
+      }
+    ],
+    "edges": [
+      {
+        "from": "prefix",
+        "to": "student",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "prefix",
+        "to": "teacher",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "student",
+        "to": "compare",
+        "fromPort": "bottom",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "teacher",
+        "to": "compare",
+        "fromPort": "bottom",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "compare",
+        "to": "gate",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "compare",
+        "to": "draw",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data",
+        "fromOffset": 0.2,
+        "toOffset": 0.75
+      },
+      {
+        "from": "compare",
+        "to": "loss",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data",
+        "fromOffset": 0.8,
+        "toOffset": 0.25
+      },
+      {
+        "from": "gate",
+        "to": "draw",
+        "fromPort": "left",
+        "toPort": "right",
+        "kind": "data"
+      },
+      {
+        "from": "gate",
+        "to": "loss",
+        "fromPort": "right",
+        "toPort": "left",
+        "kind": "data"
+      },
+      {
+        "from": "draw",
+        "to": "next",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      },
+      {
+        "from": "loss",
+        "to": "grad",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "kind": "data"
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "GKD · On-Policy Distillation of Language Models，第 3.1 节及算法 1",
+        "https://arxiv.org/html/2306.13649v3#S3.SS1"
+      ],
+      [
+        "APD · Adaptive-Policy Distillation，式 (4)–(7) 与表 1–3，2026 年 10 月预印本",
+        "https://arxiv.org/html/2611.00852v1"
+      ]
+    ]
+  },
+  "training-flashattention4": {
+    "title": "同一行里，旧状态与新块共用一个缩放基准",
+    "caption": "单行示意。首块用自己的最大分数初始化。后续各块按图更新，最后一次才需要输出归一化结果。",
+    "width": 980,
+    "height": 541,
+    "nodes": [
+      {
+        "id": "scores",
+        "x": 42,
+        "y": 54,
+        "w": 242,
+        "h": 78,
+        "label": "当前分数块",
+        "sub": "1 × N，底数已换为 2",
+        "detail": "对一个查询算出 N 个分数，屏蔽掉不可见的键。空块直接跳过。",
+        "kind": "tensor",
+        "tone": "blue"
+      },
+      {
+        "id": "test",
+        "x": 369,
+        "y": 54,
+        "w": 242,
+        "h": 78,
+        "label": "更新基准？",
+        "sub": "b − a > τ",
+        "detail": "b 是这块的最大有效分数。超过阈值才将 a 更新为 b。",
+        "kind": "decision",
+        "tone": "amber"
+      },
+      {
+        "id": "old",
+        "x": 696,
+        "y": 54,
+        "w": 242,
+        "h": 78,
+        "label": "旧状态 a、ℓ、u",
+        "sub": "两个标量和一个 d 维向量",
+        "detail": "a 是当前基准，ℓ 为分母，u 为未归一化输出。它们都来自上一块。",
+        "kind": "store",
+        "tone": "blue"
+      },
+      {
+        "id": "weights",
+        "x": 42,
+        "y": 204,
+        "w": 242,
+        "h": 78,
+        "label": "逐项算权重",
+        "sub": "P = 2^(s − a′)，1 × N",
+        "detail": "与当前分数一起使用更新后的基准。P 还没有除以权重和，某些项可以大于 1。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "base",
+        "x": 369,
+        "y": 204,
+        "w": 242,
+        "h": 78,
+        "label": "确定共同尺度",
+        "sub": "a′ 取 b 或 a",
+        "detail": "条件成立时基准变为 b，否则保持 a。两条支路都使用 a′。",
+        "kind": "param",
+        "tone": "amber"
+      },
+      {
+        "id": "adjust",
+        "x": 696,
+        "y": 204,
+        "w": 242,
+        "h": 78,
+        "label": "同步修正旧量",
+        "sub": "c = 2^(a − a′)",
+        "detail": "用 c 同时乘 ℓ 和 u。若 a′ 等于 a，旧状态无需做向量缩放。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "new",
+        "x": 42,
+        "y": 354,
+        "w": 242,
+        "h": 78,
+        "label": "求当前块贡献",
+        "sub": "ΣP 与 PV",
+        "detail": "V 的形状是 N × d，新增的加权和 PV 的形状为 1 × d。",
+        "kind": "tensor",
+        "tone": "blue"
+      },
+      {
+        "id": "add",
+        "x": 369,
+        "y": 354,
+        "w": 242,
+        "h": 78,
+        "label": "合并到新状态",
+        "sub": "ℓ′ 与 u′",
+        "detail": "将两条支路的标量分别相加、向量逐项相加，连同 a′ 保存，供下一块使用。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "out",
+        "x": 696,
+        "y": 354,
+        "w": 242,
+        "h": 78,
+        "label": "最后一块完成",
+        "sub": "o = u′ / ℓ′，1 × d",
+        "detail": "所有可见项已经用同一个尺度累计，最后再相除。若没有任何有效项就按算子约定处理。",
+        "kind": "output",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "scores",
+        "to": "test",
+        "label": "行最大值",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "old",
+        "to": "test",
+        "label": "旧基准",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "scores",
+        "to": "weights",
+        "label": "",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "test",
+        "to": "base",
+        "label": "",
+        "kind": "control",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "old",
+        "to": "adjust",
+        "label": "",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "base",
+        "to": "weights",
+        "label": "a′",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "base",
+        "to": "adjust",
+        "label": "a′",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "weights",
+        "to": "new",
+        "label": "",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "new",
+        "to": "add",
+        "label": "",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "adjust",
+        "to": "add",
+        "label": "cℓ 和 cu",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.29,
+        "toOffset": 0.75
+      },
+      {
+        "from": "add",
+        "to": "out",
+        "label": "归一化",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "FlashAttention-4 · 第 3.1 节、表 1 与图 4（2026 年 3 月）",
+        "https://arxiv.org/pdf/2603.05451"
+      ]
+    ]
+  },
+  "serving-core-app": {
+    "title": "首个缺口决定有多少 KV 能直接复用",
+    "caption": "按实验默认例子，旧历史匹配到第 7 块。第 3 块只在另一实例，第 8 块需要重新计算。下方列出联合查找后的三种处理。",
+    "width": 980,
+    "height": 485,
+    "nodes": [
+      {
+        "id": "query",
+        "x": 42,
+        "y": 54,
+        "w": 242,
+        "h": 78,
+        "label": "新请求 · 8 块",
+        "sub": "每块 128 个 token",
+        "detail": "按因果顺序计算块身份，包含模型、位置与上文。例子中最后一块包含新的工具结果。",
+        "kind": "tensor",
+        "tone": "blue"
+      },
+      {
+        "id": "directory",
+        "x": 369,
+        "y": 54,
+        "w": 242,
+        "h": 78,
+        "label": "查全局目录",
+        "sub": "按块哈希定位可用副本",
+        "detail": "目录登记各显存实例持有的块，同时检查主机池，取用前还需确认副本可读。",
+        "kind": "store",
+        "tone": "blue"
+      },
+      {
+        "id": "host",
+        "x": 696,
+        "y": 54,
+        "w": 242,
+        "h": 78,
+        "label": "主机池 · APP",
+        "sub": "当前请求无额外命中",
+        "detail": "主机在显存淘汰最后一份时接收 KV，容量紧张时优先淘汰改写后不再匹配的私有尾部。其他请求可从这里补齐前缀。",
+        "kind": "store",
+        "tone": "amber"
+      },
+      {
+        "id": "local",
+        "x": 42,
+        "y": 204,
+        "w": 242,
+        "h": 78,
+        "label": "本地显存",
+        "sub": "第 1、2、4～7 块",
+        "detail": "本地有六个匹配块。只查本地时，第三块的缺口会让直接可用的部分缩到前两块。",
+        "kind": "store",
+        "tone": "blue"
+      },
+      {
+        "id": "prefix",
+        "x": 369,
+        "y": 204,
+        "w": 242,
+        "h": 78,
+        "label": "连续匹配到第 7 块",
+        "sub": "本地 h = 2，联合 h = 7",
+        "detail": "先取本地的第 1、2 块，跨实例补第 3 块，再接上后面 4 个匹配块。发现第 8 块未命中后结束。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "peer",
+        "x": 696,
+        "y": 204,
+        "w": 242,
+        "h": 78,
+        "label": "其他实例显存",
+        "sub": "第 3 块",
+        "detail": "目录仅告诉执行方在哪里能取到第 3 块。真正使用还需传输相应 KV，可能增加链路负担。",
+        "kind": "store",
+        "tone": "blue"
+      },
+      {
+        "id": "reuse",
+        "x": 42,
+        "y": 354,
+        "w": 242,
+        "h": 78,
+        "label": "本地复用 6 块",
+        "sub": "768 个 token",
+        "detail": "缺口补齐后，前后两部分本地 KV 均可接入。增量成本模型中本地读取视为 0。",
+        "kind": "output",
+        "tone": "teal"
+      },
+      {
+        "id": "redo",
+        "x": 369,
+        "y": 354,
+        "w": 242,
+        "h": 78,
+        "label": "重算 1 块",
+        "sub": "128 个 token",
+        "detail": "第 8 块的内容已改写。读取前面 7 块后，继续对新后缀做 prefill。",
+        "kind": "output",
+        "tone": "amber"
+      },
+      {
+        "id": "transfer",
+        "x": 696,
+        "y": 354,
+        "w": 242,
+        "h": 78,
+        "label": "跨实例传输 1 块",
+        "sub": "128 个 token 对应的 KV",
+        "detail": "这里按 1 ms 计算。读取后可临时保留两份显存副本，有空间压力时优先回收冗余副本。",
+        "kind": "output",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "query",
+        "to": "directory",
+        "label": "块身份",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "host",
+        "to": "directory",
+        "label": "可用块",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "directory",
+        "to": "prefix",
+        "label": "",
+        "kind": "control",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "local",
+        "to": "prefix",
+        "label": "",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "peer",
+        "to": "prefix",
+        "label": "",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "right",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "prefix",
+        "to": "reuse",
+        "label": "",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.22,
+        "toOffset": 0.5
+      },
+      {
+        "from": "prefix",
+        "to": "redo",
+        "label": "",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.5,
+        "toOffset": 0.5
+      },
+      {
+        "from": "prefix",
+        "to": "transfer",
+        "label": "",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "fromOffset": 0.78,
+        "toOffset": 0.5
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "Coordinated KV Cache Residency and Adaptive Prefix Eviction for Agentic LLM Serving · 式 (1)(2)(5) 与表 1～3（2026 年 12 月）",
+        "https://arxiv.org/pdf/2612.16206"
+      ]
+    ]
+  },
+  "muon-optimizer": {
+    "title": "同一份当前梯度，分两路检查旧状态",
+    "caption": "左右两路共用新方向。示例把两个方向设为正交，矩阵数字采用实验初值，省略学习率和权重衰减。",
+    "width": 960,
+    "height": 520,
+    "nodes": [
+      {
+        "id": "past",
+        "x": 65,
+        "y": 26,
+        "w": 225,
+        "h": 130,
+        "label": "历史动量 H",
+        "sub": "旧域方向",
+        "detail": "第一方向只记录旧域。滑块改变这一项的保留比例。",
+        "kind": "matrix",
+        "tone": "plain",
+        "values": [
+          [
+            0.25,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "new",
+        "x": 370,
+        "y": 26,
+        "w": 220,
+        "h": 130,
+        "label": "新输入 N",
+        "sub": "新域方向",
+        "detail": "简化新域梯度和新域动量的合成输入，放在第二个正交方向。",
+        "kind": "matrix",
+        "tone": "plain",
+        "values": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "id": "keep",
+        "x": 65,
+        "y": 212,
+        "w": 225,
+        "h": 80,
+        "label": "保留旧状态",
+        "sub": "Φ(N + aH)",
+        "detail": "先对整块做 Frobenius 归一化，两个方向共享同一个分母。随后使用相同次数的五次多项式迭代。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "clear",
+        "x": 670,
+        "y": 212,
+        "w": 225,
+        "h": 80,
+        "label": "清空旧状态",
+        "sub": "Φ(N)",
+        "detail": "对照分支只移除旧贡献。新方向、步数、迭代系数和矩阵形状保持一致。",
+        "kind": "op",
+        "tone": "amber"
+      },
+      {
+        "id": "diff",
+        "x": 350,
+        "y": 372,
+        "w": 260,
+        "h": 94,
+        "label": "比较两条更新",
+        "sub": "D = ‖Φ(N + aH) − Φ(N)‖F",
+        "detail": "两路的新方向也可能不同。分母随历史变化，只看旧方向上的一个系数会漏掉这部分偏差。",
+        "kind": "metric",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "past",
+        "to": "keep",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "new",
+        "to": "keep",
+        "kind": "data",
+        "fromPort": "left",
+        "toPort": "top",
+        "toOffset": 0.82
+      },
+      {
+        "from": "new",
+        "to": "clear",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "top"
+      },
+      {
+        "from": "keep",
+        "to": "diff",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "left"
+      },
+      {
+        "from": "clear",
+        "to": "diff",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "right"
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "Muon is Scalable for LLM Training · §2",
+        "https://arxiv.org/abs/2502.16982"
+      ],
+      [
+        "When Momentum Becomes Stale · §4–5",
+        "https://arxiv.org/abs/2612.10927"
+      ],
+      [
+        "The Best Optimizer Depends on Batch Size · Fig. 1",
+        "https://arxiv.org/abs/2610.08975"
+      ]
+    ]
+  },
+  "constrained-beam-search": {
+    "title": "相同的合法叶子，两套路径分数",
+    "caption": "首位 A 和 B 都合法。灰色的 B2 被过滤，剩下的 B1 在两套规则下累积不同的分数。",
+    "width": 1000,
+    "height": 538,
+    "nodes": [
+      {
+        "id": "root",
+        "x": 22,
+        "y": 202,
+        "w": 165,
+        "h": 80,
+        "label": "起点",
+        "sub": "保留两条前缀",
+        "detail": "例题所有码都恰好两位，无长度惩罚。每个候选带着对应的前缀树节点继续扩展。",
+        "kind": "store",
+        "tone": "plain"
+      },
+      {
+        "id": "a",
+        "x": 260,
+        "y": 76,
+        "w": 200,
+        "h": 80,
+        "label": "前缀 A · 0.60",
+        "sub": "1 与 2 均合法",
+        "detail": "第二位分布是 0.6 和 0.4。合法概率和为 1，局部归一化不会改变分数。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "b",
+        "x": 260,
+        "y": 330,
+        "w": 200,
+        "h": 80,
+        "label": "前缀 B · 0.40",
+        "sub": "只有 1 合法",
+        "detail": "第二位模型分布为 0.1 和 0.9。非法的 B2 占去了九成质量。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "a1",
+        "x": 544,
+        "y": 20,
+        "w": 198,
+        "h": 80,
+        "label": "A1 · 0.36",
+        "sub": "局部归一化 0.36",
+        "detail": "原分数为 0.6 × 0.6。A 下两个子节点都可选。",
+        "kind": "metric",
+        "tone": "teal"
+      },
+      {
+        "id": "a2",
+        "x": 544,
+        "y": 146,
+        "w": 198,
+        "h": 80,
+        "label": "A2 · 0.24",
+        "sub": "局部归一化 0.24",
+        "detail": "A 的概率质量保留不变，另一个合法子节点得到 0.24。",
+        "kind": "metric",
+        "tone": "plain"
+      },
+      {
+        "id": "b1",
+        "x": 544,
+        "y": 280,
+        "w": 198,
+        "h": 80,
+        "label": "B1 · 0.04",
+        "sub": "局部归一化 0.40",
+        "detail": "如果对合法词重算概率，唯一可行的子节点将继承父节点的全部质量。",
+        "kind": "metric",
+        "tone": "amber"
+      },
+      {
+        "id": "b2",
+        "x": 544,
+        "y": 412,
+        "w": 198,
+        "h": 80,
+        "label": "B2 · 已排除",
+        "sub": "原联合概率 0.36",
+        "detail": "该编码在库中不存在。两种排序都不能返回它。",
+        "kind": "decision",
+        "tone": "plain"
+      },
+      {
+        "id": "rank",
+        "x": 818,
+        "y": 190,
+        "w": 157,
+        "h": 100,
+        "label": "比较第一名",
+        "sub": "A1 或 B1",
+        "detail": "原模型联合概率下 A1 排第一。若每步按合法候选重归一化，则 B1 排第一。",
+        "kind": "output",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "root",
+        "to": "a",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.28
+      },
+      {
+        "from": "root",
+        "to": "b",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.72
+      },
+      {
+        "from": "a",
+        "to": "a1",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.25
+      },
+      {
+        "from": "a",
+        "to": "a2",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.75
+      },
+      {
+        "from": "b",
+        "to": "b1",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.25
+      },
+      {
+        "from": "b",
+        "to": "b2",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.75
+      },
+      {
+        "from": "a1",
+        "to": "rank",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "toOffset": 0.22
+      },
+      {
+        "from": "a2",
+        "to": "rank",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "toOffset": 0.5
+      },
+      {
+        "from": "b1",
+        "to": "rank",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "toOffset": 0.78
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "GENRE · Autoregressive Entity Retrieval",
+        "https://arxiv.org/abs/2010.00904"
+      ],
+      [
+        "Grammar-Aligned Decoding",
+        "https://arxiv.org/abs/2405.21047"
+      ],
+      [
+        "FlashTrie · GPU 上的约束束搜索",
+        "https://arxiv.org/abs/2607.10044"
+      ]
+    ]
+  },
+  "agent-leto-utility": {
+    "title": "从可追溯的事实到有对照的评估",
+    "caption": "上方链路生成上下文，下方用相同任务作对照。历史反馈只影响后续选择。",
+    "width": 1000,
+    "height": 525,
+    "nodes": [
+      {
+        "id": "fact",
+        "x": 28,
+        "y": 36,
+        "w": 240,
+        "h": 80,
+        "label": "事实索引",
+        "sub": "实体、对象、生效时间",
+        "detail": "为同事购买和本人偏好是两个事实。用短事实作键，保留相邻消息作为可回查的值。",
+        "kind": "store",
+        "tone": "plain"
+      },
+      {
+        "id": "gate",
+        "x": 376,
+        "y": 36,
+        "w": 240,
+        "h": 80,
+        "label": "检索与效用门槛",
+        "sub": "u ≥ τ 且预算允许",
+        "detail": "先匹配当前任务，再按既往反馈算的优先级过滤。低分可以暂时不送入上下文。",
+        "kind": "decision",
+        "tone": "amber"
+      },
+      {
+        "id": "profile",
+        "x": 28,
+        "y": 211,
+        "w": 240,
+        "h": 80,
+        "label": "跨会话重放",
+        "sub": "用户画像与任务状态",
+        "detail": "结合有效事实、会话摘要整理长期约束。任务状态既包含当前值，也包含过去怎么走到这一步。",
+        "kind": "store",
+        "tone": "plain"
+      },
+      {
+        "id": "yes",
+        "x": 727,
+        "y": 211,
+        "w": 240,
+        "h": 80,
+        "label": "带记忆运行",
+        "sub": "y(x,M)",
+        "detail": "组合已筛选的事实来源和常驻上下文。按独立标准检查任务最终是否完成。",
+        "kind": "output",
+        "tone": "teal"
+      },
+      {
+        "id": "task",
+        "x": 378,
+        "y": 211,
+        "w": 240,
+        "h": 80,
+        "label": "同一个任务 x",
+        "sub": "固定工具、预算与评分器",
+        "detail": "离线重放同一时间截面的任务，两路使用相同模型和工具状态。回放只允许看到当时已经发生的历史。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "no",
+        "x": 378,
+        "y": 385,
+        "w": 240,
+        "h": 80,
+        "label": "无记忆运行",
+        "sub": "y(x,∅)",
+        "detail": "移除过去会话提供的记忆，保留当前请求已经陈述的全部信息。",
+        "kind": "output",
+        "tone": "plain"
+      },
+      {
+        "id": "delta",
+        "x": 727,
+        "y": 385,
+        "w": 240,
+        "h": 80,
+        "label": "配对结果差",
+        "sub": "成功挽回 − 新增错误",
+        "detail": "两路都成功或都失败，贡献为零。只有结果改变的样本对净提升有直接贡献。",
+        "kind": "metric",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "fact",
+        "to": "gate",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      },
+      {
+        "from": "fact",
+        "to": "profile",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "gate",
+        "to": "yes",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "top",
+        "toOffset": 0.76
+      },
+      {
+        "from": "profile",
+        "to": "yes",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top",
+        "toOffset": 0.22,
+        "points": [
+          [
+            148,
+            320
+          ],
+          [
+            327,
+            320
+          ],
+          [
+            327,
+            160
+          ],
+          [
+            779.8,
+            160
+          ]
+        ]
+      },
+      {
+        "from": "task",
+        "to": "yes",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      },
+      {
+        "from": "task",
+        "to": "no",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "yes",
+        "to": "delta",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "no",
+        "to": "delta",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "Leto: Utility-Centric Agent Memory · 式 (1)、(2) 与表 1",
+        "https://arxiv.org/abs/2611.33005"
+      ]
+    ]
+  },
+  "online-cuped": {
+    "title": "同一用户先对齐时间窗，再比较两组均值",
+    "caption": "实验前特征 X 必须在处理发生前确定。这里只计算按用户分流的人均指标，未购买用户保留为零。",
+    "width": 980,
+    "height": 474,
+    "nodes": [
+      {
+        "id": "pre",
+        "x": 34,
+        "y": 34,
+        "w": 240,
+        "h": 80,
+        "label": "实验前 7 天 X",
+        "sub": "实验组比对照组高 0.40 元",
+        "detail": "用同一随机化单元对齐。要区分没有下单和当时还未注册。",
+        "kind": "store",
+        "tone": "plain"
+      },
+      {
+        "id": "post",
+        "x": 34,
+        "y": 205,
+        "w": 240,
+        "h": 80,
+        "label": "实验期 7 天 Y",
+        "sub": "实验组比对照组高 0.60 元",
+        "detail": "每名已入组用户贡献一行。实验后是否购买不能决定用户是否被纳入分母。",
+        "kind": "tensor",
+        "tone": "plain"
+      },
+      {
+        "id": "theta",
+        "x": 364,
+        "y": 34,
+        "w": 240,
+        "h": 80,
+        "label": "预测系数 θ",
+        "sub": "这里预先固定为 0.60",
+        "detail": "例子使用预先给定的总体参数。生产可通过独立历史窗口或预设的回归方案估计。",
+        "kind": "param",
+        "tone": "amber"
+      },
+      {
+        "id": "adjust",
+        "x": 364,
+        "y": 205,
+        "w": 240,
+        "h": 80,
+        "label": "扣除可预测的差异",
+        "sub": "0.60 − 0.60 × 0.40",
+        "detail": "对两组使用共同基准中心，作差后该常数消失。",
+        "kind": "op",
+        "tone": "teal"
+      },
+      {
+        "id": "se",
+        "x": 364,
+        "y": 355,
+        "w": 240,
+        "h": 80,
+        "label": "调整后的标准误",
+        "sub": "SE ≈ 0.226 元",
+        "detail": "用残差的组内方差与每组独立样本数计算。用户的多条订单已先聚合为一行。",
+        "kind": "metric",
+        "tone": "plain"
+      },
+      {
+        "id": "ci",
+        "x": 696,
+        "y": 205,
+        "w": 240,
+        "h": 80,
+        "label": "区间估计",
+        "sub": "0.36 ± 0.44 元",
+        "detail": "区间包含零。数据仍容许正向效果，也不能排除小幅负向效果。",
+        "kind": "output",
+        "tone": "teal"
+      }
+    ],
+    "edges": [
+      {
+        "from": "pre",
+        "to": "adjust",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "fromOffset": 0.7,
+        "toOffset": 0.22
+      },
+      {
+        "from": "theta",
+        "to": "adjust",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "post",
+        "to": "adjust",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left",
+        "toOffset": 0.75
+      },
+      {
+        "from": "adjust",
+        "to": "ci",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "left"
+      },
+      {
+        "from": "adjust",
+        "to": "se",
+        "kind": "data",
+        "fromPort": "bottom",
+        "toPort": "top"
+      },
+      {
+        "from": "se",
+        "to": "ci",
+        "kind": "data",
+        "fromPort": "right",
+        "toPort": "bottom"
+      }
+    ],
+    "groups": [],
+    "notes": [],
+    "sources": [
+      [
+        "Deng 等 · CUPED 原论文，WSDM 2013",
+        "https://ai.stanford.edu/~ronnyk/2013-02CUPEDImprovingSensitivityOfControlledExperiments.pdf"
+      ],
+      [
+        "Microsoft ExP · Deep Dive into Variance Reduction",
+        "https://www.microsoft.com/en-us/research/articles/deep-dive-into-variance-reduction/"
+      ]
+    ]
   }
 }

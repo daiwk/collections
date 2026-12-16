@@ -1924,7 +1924,9 @@
             "不说明分母与英文指标名，会产生“准确率”的术语歧义。"
           ],
           "related": [
-            "design-quality-regression"
+            "design-quality-regression",
+            "online-cuped",
+            "ranking-auc-gauc"
           ]
         },
         {

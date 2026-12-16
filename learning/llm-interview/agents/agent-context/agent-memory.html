@@ -223,9 +223,9 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>经历两个半衰期，0.8×1/2×1/2=0.2。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何处理两条冲突记忆？</summary><p>按来源、时间和任务范围识别冲突，保留版本及更正关系。高影响事实向用户或权威工具确认，再更新索引和衍生摘要，避免旧条目反复出现。</p></details><details><summary>衰减函数能处理所有过期问题吗？</summary><p>它只能改变排序。明确失效的权限、价格和版本要求应由有效期或重新查询处理。高相关的过期事实即使分数很高，也不应直接执行。</p></details></section>
-    
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="agent-leto-utility.html">Leto · 找到了记忆，任务就能做得更好吗？</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noopener noreferrer">Generative Agents（2023）</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="agent-context-budget.html">上下文工程 · 给模型留下一张有用的工作桌</a></div><div><span>下一篇</span><a href="agent-rag-evidence.html">Agent 检索 · 找到资料还要找到证据</a></div></nav>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="agent-context-budget.html">上下文工程 · 给模型留下一张有用的工作桌</a></div><div><span>下一篇</span><a href="agent-leto-utility.html">Leto · 找到了记忆，任务就能做得更好吗？</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const items=[['本次预算',.9,p.age],['海岛偏好',.8,60],['最近目的地',.65,10]];return {metrics:[['排序依据','相关度 × 新鲜度']],bars:{title:'检索分数',items:items.map(([n,r,t])=>[n,r*Math.pow(2,-t/p.half)])},note:'统一衰减只为演示，实际应按事实类型配置。'};

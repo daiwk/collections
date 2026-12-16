@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+from datetime import date
 from itertools import chain
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -32,6 +33,7 @@ READER_ROUTES = {
     "产品经理与应用开发": ("foundation-cost", "foundation-evaluation", "agent-loop", "agent-workflow", "retrieval-rag", "design-quality-regression"),
     "算法工程师与在校生": ("cross-entropy-perplexity", "causal-attention", "rope-position", "lora", "dpo", "grpo"),
     "Infra 与面试进阶": ("gpu-roofline", "fsdp-zero-sharding", "serving-kv-cache", "serving-capacity", "diagnose-gpu-step"),
+    "电商搜索与推荐": ("retrieval-contrastive", "semantic-id-rq", "search-dual-history", "gram-rr", "redmall", "ranking-auc-gauc"),
 }
 
 LEGACY = {
@@ -173,6 +175,11 @@ def validate_lesson(lesson):
     for _, link in lesson["sources"]:
         url = urlsplit(link)
         require(url.scheme == "https" and url.netloc, f"invalid source URL {link}")
+    if "paper" in lesson:
+        paper = lesson["paper"]
+        require(date.fromisoformat(paper["date"]).isoformat() == paper["date"], "invalid paper date")
+        require(isinstance(paper["name"], str) and paper["name"].strip(), "missing paper name")
+        require(any(link == paper["url"] for _, link in lesson["sources"]), "paper missing from sources")
     require(lesson["level"] in {"入门", "进阶", "深入"}, "invalid reading level")
     require(lesson["duration"] > 0 and lesson["prerequisites"], "missing reading guidance")
     require(all(lesson["intuition"].get(key) for key in ("question", "answer", "example", "takeaway")), "missing intuition")
@@ -251,6 +258,18 @@ def lesson_link(page, lesson):
     return f'<a href="{relative_url(page, lesson["path"])}">{e(lesson["title"])}</a>'
 
 
+def paper_fragment(lesson):
+    """A paper that has its own concept heading can be opened at that discussion."""
+    name = lesson.get("paper", {}).get("name")
+    return "#paper" if any(title == name for title, _ in lesson["concepts"]) else ""
+
+
+def recent_papers(lessons):
+    """Show up to six featured papers in order of their first submission."""
+    papers = [(lesson["paper"], lesson) for lesson in lessons.values() if "paper" in lesson]
+    return sorted(papers, key=lambda item: item[0]["date"], reverse=True)[:6]
+
+
 def render_landing(tracks, lessons):
     page = INTERVIEW / "index.html"
     track_nav, panels = [], []
@@ -263,6 +282,8 @@ def render_landing(tracks, lessons):
             for lesson in section["lessons"]:
                 resources = lesson.get("resources", [])
                 supplement = f'<p>深入讲义：{resource_links(page, resources)}</p>' if resources else ""
+                if fragment := paper_fragment(lesson):
+                    supplement += f'<p><a href="{relative_url(page, lesson["path"])}{fragment}">{e(lesson["paper"]["name"])}</a></p>'
                 rows.append(f'''<li class="lesson-row" data-priority="{lesson["priority"]}" data-level="{e(lesson["level"])}">
                   <div>{lesson_link(page, lesson)}<p>{e(lesson["summary"])}</p>{supplement}</div>
                   <span class="reading-meta">{e(lesson["level"])} · {lesson["duration"]} 分钟</span>
@@ -278,6 +299,12 @@ def render_landing(tracks, lessons):
     for title, ids in READER_ROUTES.items():
         links = "".join(f"<li>{lesson_link(page, lessons[key])}</li>" for key in ids)
         routes.append(f'<div><h3>{e(title)}</h3><ol>{links}</ol></div>')
+    papers = recent_papers(lessons)
+    if papers:
+        links = "".join(
+            f'<li>{paper["date"]} · <a href="{relative_url(page, lesson["path"])}{paper_fragment(lesson)}">{e(paper["name"])}</a>'
+            f'（<a href="{e(paper["url"])}">原文</a>）</li>' for paper, lesson in papers)
+        routes.append(f'<div id="papers"><h3>近期论文导读</h3><ol>{links}</ol></div>')
     choices = "".join(f'<option value="{track["id"]}">{e(track["title"])}</option>' for track in tracks)
     resources = deep_dives(lessons)
     supplement_nav = (f'<p class="lead">另有 {len(resources)} 篇深入讲义，已按相关知识点归类。'
@@ -449,7 +476,10 @@ def render_lesson(track, section, lesson, previous, following, lessons):
     home = relative_url(page, INTERVIEW / "index.html")
     controls = "".join(render_control(control, i) for i, control in enumerate(lab["controls"]))
     tasks = "".join(f"<li>{e(task)}</li>" for task in lab["tasks"])
-    concepts = "".join(f'<section><h3>{e(title)}</h3><p>{e(body)}</p></section>' for title, body in lesson["concepts"])
+    concepts = []
+    for title, body in lesson["concepts"]:
+        anchor = ' id="paper"' if title == lesson.get("paper", {}).get("name") else ""
+        concepts.append(f'<section{anchor}><h3>{e(title)}</h3><p>{e(body)}</p></section>')
     sources = "".join(f'<li><a href="{e(link)}" target="_blank" rel="noopener noreferrer">{e(label)}</a></li>' for label, link in lesson["sources"])
     implementation = ""
     if sample := lesson.get("implementation"):
@@ -499,7 +529,7 @@ def render_lesson(track, section, lesson, previous, following, lessons):
       <div class="lab-grid"><form id="lab-controls" aria-label="实验参数">{controls}<button type="reset">恢复默认参数</button></form><div id="lab-results" class="lab-results" aria-label="实验结果"></div></div>
       <details class="lab-tasks" open><summary>可以从这几个变化开始观察</summary><ul>{tasks}</ul></details>
     </section>
-    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts">{concepts}</div><aside class="pitfalls"><h3>使用时留意</h3><ul>{pitfalls}</ul></aside></section>
+    <section id="principles" class="reading-block"><h2>再往里看一层</h2><div class="concepts">{"".join(concepts)}</div><aside class="pitfalls"><h3>使用时留意</h3><ul>{pitfalls}</ul></aside></section>
     <section id="faq" class="reading-block"><h2>常见问题</h2>{question_details(lesson["faq"])}</section>
     <section id="quiz" class="reading-block"><h2>看看自己是否理解了</h2>{render_quiz(lesson["quiz"])}</section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2>{question_details(lesson["interview"])}{implementation}</section>
@@ -572,6 +602,13 @@ def generate_learning_md():
                 f"[Markdown 目录]({REPO_BLOB_BASE}/learning/llm-interview/deep-dives.md)",
                 "",
             ])
+        papers = recent_papers(lessons)
+        if papers:
+            lines.extend(["### 近期论文导读", ""])
+            for paper, lesson in papers:
+                url = pages_url(lesson["path"]) + paper_fragment(lesson)
+                lines.append(f'* {paper["date"]} · [{md_text(paper["name"])}]({url}) · [原文]({paper["url"]})')
+            lines.append("")
         for track in tracks:
             lines.extend([f'### {md_text(track["title"])}', "", md_text(track["description"]), ""])
             for section in track["sections"]:

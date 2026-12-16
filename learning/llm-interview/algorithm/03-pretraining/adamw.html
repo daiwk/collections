@@ -228,9 +228,9 @@ body.diagram-expanded { overflow: hidden; }
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>如何定位突然的 loss spike？</summary><p>核对梯度范数、学习率、数据 shard 的长度或异常输入、AMP overflow 和近期恢复点，按可复现窗口比较。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></details><details><summary>为什么激活裁剪与梯度裁剪不等价？</summary><p>前者改变 forward 与 loss，后者直接约束反向累计梯度。要区分它们施加约束的位置和分布。 AdamW 用历史梯度估计方向与尺度，再独立施加权重衰减。示例有助于看清操作顺序，真实训练还需对齐梯度累积、低精度缩放和分布式范数。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/optimization-stability.html">训练优化与稳定性</a>（<a href="deep-dives/optimization-stability.md">Markdown</a>）<p>从 AdamW 更新式出发，解释异常梯度、精度选择和 Kimi K2 的 QK-Clip。</p></li></ul></section>
-    <section class="reading-block"><h2>接着看</h2><ul><li><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></li></ul></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></li><li><a href="muon-optimizer.html">Muon · 数据切换后，旧动量还影响几步？</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener noreferrer">Decoupled Weight Decay Regularization</a></li><li><a href="https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-clipping" target="_blank" rel="noopener noreferrer">PyTorch AMP 下的梯度裁剪</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="data-mixture.html">预训练数据配比与去重</a></div><div><span>下一篇</span><a href="lr-token-schedule.html">学习率调度与有效 Token 计数</a></div></nav>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="data-mixture.html">预训练数据配比与去重</a></div><div><span>下一篇</span><a href="muon-optimizer.html">Muon · 数据切换后，旧动量还影响几步？</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const state=()=>({w:1,m:0,v:0});

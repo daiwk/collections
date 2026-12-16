@@ -231,7 +231,7 @@ body.diagram-expanded { overflow: hidden; }
         <p class="explanation" hidden>流水缓冲用存储换等待覆盖，资源增加会影响驻留与调度。</p>
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>怎样验证这项优化？</summary><p>固定同一模型、输入分布与精度，测端到端达标吞吐，同时查看时间线和内存峰值。让参数扫描覆盖常见形状与尾部条件，确认收益来自预期机制。</p></details><details><summary>性能提高后还需要检查什么？</summary><p>验证数值或任务质量、超时和异常路径，并确认资源消耗没有转移到网络、CPU 或缓存管理。按真实请求量计算成本，避免只展示单个理想点。</p></details></section>
-    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li><li><a href="../gpu-kernels/gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li></ul></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="../gpu-kernels/training-flashattention-io.html">FlashAttention 与 Online Softmax</a></li><li><a href="../gpu-kernels/gpu-gemm-tiling.html">GEMM Tiling 与数据复用</a></li><li><a href="training-flashattention4.html">FlashAttention-4 · 什么时候可以跳过重缩放</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/2407.08608" target="_blank" rel="noopener noreferrer">FlashAttention-3 论文 · 2024</a></li><li><a href="https://pytorch.org/blog/flashattention-3/" target="_blank" rel="noopener noreferrer">作者技术讲解 · 2024</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
     <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="../training-systems/training-checkpoint-restart.html">分布式 Checkpoint、恢复与保存频率</a></div><div><span>下一篇</span><a href="training-deepep-communication.html">DeepEP · 专家通信的两种节奏</a></div></nav>
   </main>

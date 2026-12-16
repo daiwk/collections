@@ -224,9 +224,9 @@ body.diagram-expanded { overflow: hidden; }
       </fieldset></section>
     <section id="interview" class="reading-block"><h2>工程与面试追问</h2><details><summary>教师更强为何学生有时蒸馏更差？</summary><p>教师输出分布和学生容量不匹配，采样与筛选可能覆盖不足，也可能传递教师错误。按领域、难度和短长答案独立评估，并保留 hard-label 对照。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></details><details><summary>在线与离线蒸馏的区别？</summary><p>离线先缓存教师响应或 logits，训练可重复使用。在线可根据学生当前上下文获得教师分布，需要额外 teacher 计算和请求调度。 软标签蒸馏让学生匹配教师的分布结构。温度与 T² 是经典目标中的约定，生成数据蒸馏则有不同监督形式，教师质量与数据覆盖需独立验证。</p></details></section>
     <section id="deep-dives" class="reading-block"><h2>深入讲义与完整推导</h2><ul><li><a href="deep-dives/sft-lora.html">指令微调与 LoRA</a>（<a href="deep-dives/sft-lora.md">Markdown</a>）<p>先问示范从哪里来、模型该预测哪些词，再决定更新哪些参数。能在白板上标出标签、算出参数量、排查训练后退化。</p></li></ul></section>
-    <section class="reading-block"><h2>接着看</h2><ul><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li></ul></section>
+    <section class="reading-block"><h2>接着看</h2><ul><li><a href="sft-loss-mask.html">SFT、Chat Template 与 Loss Mask</a></li><li><a href="../01-transformer/cross-entropy-perplexity.html">自回归交叉熵与困惑度</a></li><li><a href="on-policy-distillation.html">在策略蒸馏 · 让教师看见学生走过的前缀</a></li></ul></section>
     <section class="reading-block references"><h2>原始资料与延伸阅读</h2><ul><li><a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">Distilling the Knowledge in a Neural Network</a></li></ul><p class="muted">模型与协议专题按所列论文或文档版本讲解。实验采用各页注明的简化假设。</p></section>
-    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="grpo.html">GRPO 与可验证奖励</a></div><div><span>下一篇</span><a href="../05-evaluation/pass-at-k.html">Pass@k、Best-of-N 与推理采样</a></div></nav>
+    <nav class="sequence-links" aria-label="相邻专题"><div><span>上一篇</span><a href="gspo.html">GSPO · 把重要性比和裁剪放到整条回答上</a></div><div><span>下一篇</span><a href="on-policy-distillation.html">在策略蒸馏 · 让教师看见学生走过的前缀</a></div></nav>
   </main>
   <script>window.runLearningExperiment = function (p, fmt) {
 const soft=z=>{
