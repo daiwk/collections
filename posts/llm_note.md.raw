@@ -367,15 +367,15 @@ BP：实际相当于是一个动态规划，因为多层nn的不同参数，在�
 
 # 学习笔记
 
-## 深度学习基础
+## 从0了解大模型
 
-## logsumexp
+### logsumexp
 
 [https://daiwk.github.io/collections/learning/llm-interview/foundations/first-steps/foundation-softmax.html](https://daiwk.github.io/collections/learning/llm-interview/foundations/first-steps/foundation-softmax.html)
 
 ![](../assets/notes-learning/logsumexp.png)
 
-## flops估算
+### flops估算
 
 [https://daiwk.github.io/collections/learning/llm-interview/foundations/learning-memory/foundation-training-inference.html](https://daiwk.github.io/collections/learning/llm-interview/foundations/learning-memory/foundation-training-inference.html)
 
@@ -387,3 +387,16 @@ BP：实际相当于是一个动态规划，因为多层nn的不同参数，在�
 
 另外，常说的$$GFLOPs=10^9FLOPs$$，$$TFLOPs=10^{12}FLOPs$$
 
+### precision 和 recall
+
+![](../assets/notes-learning/precision-recall.jpg)
+
+### token费用
+
+![](../assets/notes-learning/token-cost.jpg)
+
+## 大模型算法
+
+### tokenizer 和 BPE
+
+![](../assets/notes-learning/bpe-tokenizer.png)
