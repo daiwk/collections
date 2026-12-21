@@ -98,7 +98,8 @@ dialog p,#lookup{margin:14px 0;width:100%}
 .katex{font-size:1.08em;letter-spacing:normal}
 .katex-display{margin:0}
 .equation{background:#f5f8fd;border-left:3px solid #88acf2;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:19px 15px;margin:19px 0;border-radius:0 9px 9px 0;color:#102e65;font-size:18px;scrollbar-width:thin}
-.equation>.katex-display{width:max-content;min-width:100%}
+/* Keep KaTeX's absolutely positioned MathML in the same scroll area. */
+.equation>.katex-display{position:relative;width:max-content;min-width:100%}
 .conclusion,.recap{padding:16px 20px;background:#f4f7fb;margin:22px 0;border-radius:9px}
 .reader .conclusion{color:#17408b;background:#eff5ff}
 .reader .sources{display:grid;justify-items:start;gap:8px}
@@ -250,6 +251,11 @@ footer{padding:19px 0 28px;color:var(--muted);font-size:14px;border-top:1px soli
 .latest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 18px}
 .latest a{display:flex;gap:10px;align-items:baseline;font-size:14px;overflow-wrap:anywhere}
 .latest b{font:600 13px var(--mono);color:var(--blue)}
+.demo-links{display:flex;flex-wrap:wrap;gap:5px 18px;align-items:baseline;margin-top:16px;font-size:14px}
+.demo-links a,.work-matches a{color:#174daf;text-decoration:underline;text-decoration-color:#c1d3f6;text-underline-offset:3px}
+.work-matches a{display:block;margin:-6px 0 18px 33px;font-size:14px}
+.reader .work-links{margin-left:8px;padding-left:11px;border-left:2px solid #d5dff0}
+.reader .work-links a:not(.link){padding:3px 8px;font-size:13px;line-height:1.45;color:#2454a0;overflow-wrap:anywhere}
 .find,.compare-controls,.paper-meta,.entry-links{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .find{border:1px solid #ccdaf0;border-radius:10px;background:white;padding:8px 15px;font-size:14px}
 .find label{color:#264672;font-weight:600}

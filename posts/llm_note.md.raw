@@ -433,3 +433,8 @@ BPE 全称 Byte Pair Encoding。每一轮在当前符号序列中找出现最多
 
 g 是 RMSNorm 的可学习缩放向量，也叫 gain 或 $$\gamma$$，通常对应代码里的 weight。如果隐藏维度是d，那么g就有d个参数，每个维度一个
 
+![](../assets/notes-learning/layernorm-rmsnorm.png)
+
++ Q：输入整体平移对 RMSNorm 有何影响？
++ A：平移同时改变分子和均方根，一般会改变输出方向。LayerNorm 去掉均值，因此整体偏移抵消。 归一化控制输入尺度，残差连接保留直接传递并叠加修正的路径。
+

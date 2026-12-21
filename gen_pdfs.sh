@@ -6,9 +6,23 @@ cd "$repo_dir"
 python_bin=${PYTHON:-python3}
 pdf_output_dir=${PDF_OUTPUT_DIR:-"$HOME/Downloads/同步空间/daiwk_llm_pdfs"}
 learning_only=${LEARNING_ONLY:-0}
+note_source=posts/llm_note.md.raw
+note_page=posts/4.llm_note.md
+note_version=
+paths=(learning assets gen_pdfs.sh posts/7.learning.md)
 
-if [[ ${SKIP_GIT:-0} != 1 ]] && [[ -n $(git diff --cached --name-only) ]]; then
-    printf '%s\n' 'The Git index already contains changes; commit or unstage them before running this script.' >&2
+# The author edits this note by hand and may already have staged it.
+# Compare against HEAD so staged and unstaged edits both rebuild the page.
+if [[ $learning_only == 1 ]] && ! git diff --quiet HEAD -- "$note_source"; then
+    note_version=$(git hash-object "$note_source")
+    paths+=("$note_source" "$note_page")
+fi
+
+# Scoped commits use --only, leaving other staged paths alone. The full
+# book build allows the author to pre-stage the note and assets.
+if [[ ${SKIP_GIT:-0} != 1 && $learning_only != 1 ]] &&
+   ! git diff --cached --quiet -- . ":(exclude)$note_source" ':(exclude)assets/'; then
+    printf '%s\n' 'The Git index contains other changes; check them before a full book build.' >&2
     exit 1
 fi
 
@@ -47,7 +61,9 @@ change_format() {
     )
 }
 
-if [[ $learning_only != 1 ]]; then
+if [[ -n $note_version ]]; then
+    change_format llm_note llm_note 4
+elif [[ $learning_only != 1 ]]; then
     change_format pre_llm pre_llm 1.1
     change_format llm_intro llm_intro 1.2
     change_format llm_archs llm_archs 1.3
@@ -82,8 +98,10 @@ if [[ ${SKIP_GIT:-0} == 1 ]]; then
 fi
 
 if [[ $learning_only == 1 ]]; then
-    # Don't regenerate or publish unrelated posts and assets in a lecture update.
-    paths=(learning gen_pdfs.sh posts/7.learning.md)
+    if [[ -n $note_version && $(git hash-object "$note_source") != "$note_version" ]]; then
+        printf '%s\n' 'The note changed during the build. Rebuild to publish matching Markdown and PDF.' >&2
+        exit 1
+    fi
     git add -- "${paths[@]}"
     git commit --only -m "${COMMIT_MESSAGE:-Update learning lectures}" -- "${paths[@]}"
 else

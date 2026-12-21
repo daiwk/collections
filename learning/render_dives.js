@@ -70,7 +70,7 @@ function inline(s) {
     result += esc(s.slice(start, token.index))
     if (tex) result += typeset(tex)
     else if (name) result += link(target.replace(/\.md(?=#|$)/, '.html'), name)
-    else if (strong) result += `<strong>${esc(strong)}</strong>`
+    else if (strong) result += `<strong>${inline(strong)}</strong>`
     else result += `<code>${esc(code)}</code>`
     start = token.index + match.length
   }
@@ -148,10 +148,18 @@ function parse(c) {
     const [meta, ...detail] = p.body.split('\n\n')
     const [, date, note, tier] = meta.match(/^([\d-]+) · \[auto-research 研读记录\]\((https:\/\/[^)]+)\) · (.+)$/)
     if (!note.startsWith(upstream + '/blob/') || !/\/blob\/[\da-f]{40}\/docs\//.test(note) ||
-        !url.startsWith('https://') || detail.length < 2) throw Error(p.title)
+        !url.startsWith('https://')) throw Error(p.title)
+    const headings = detail.filter(t => t.startsWith('#### ')).map(t => t.slice(5))
+    if (!headings.length || !detail.some(t => t.startsWith('| ') && parseTable(t).length >= 3) ||
+        !detail.some(t => /\]\(https:\/\/[^)]+#[^)]+\)/.test(t))) {
+      throw Error(`${c.code} / ${name} 缺少分步讲解、对照表或直达原文证据的链接`)
+    }
     const folder = note.split('/').at(-2)
     const key = snapshot.additions.find(k => folder.endsWith('-' + k))
-    return {name, url, date, note, tier, detail, key, anchor: 'work-' + folder.replaceAll('.', '-')}
+    const label = name.split(' · ')[0]
+    const lab = detail.find(t => t.startsWith('[交互推演 · '))?.match(/#(lab-[a-z-]+)\)$/)?.[1]
+    const search = [folder, url.split('/').at(-1), ...headings].join(' ')
+    return {name, label, url, date, note, tier, detail, key, lab, search, anchor: 'work-' + folder.replaceAll('.', '-')}
   })
   c.recap = get('本章要点')
   c.exercise = get('动手验证')
@@ -163,6 +171,7 @@ function parse(c) {
 }
 chapters.forEach(parse)
 const papers = [...new Map(chapters.flatMap(c => c.papers.map(p => [p.url,p]))).values()]
+const experiments = chapters.flatMap(c => c.papers.filter(p => p.lab).map(p => [c,p]))
 const stats = `${chapters.length} 章　/　${chapters.reduce((n,c) => n + c.topics.length, 0)} 节推导与案例　/　${chapters.reduce((n,c) => n + c.quiz.length, 0)} 道自测题`
 const highlights = snapshot.additions.map(key => {
   const c = chapters.find(ch => ch.papers.some(p => p.key === key))
@@ -176,7 +185,7 @@ function layout(c, main) {
     link(deep + '#' + anchor, title, c?.group === id ? 'here' : '')).join('')
   const assets = prefix + '_assets/deep-dives/'
   const scripts = c ? ['katex/dist/katex.min.js', 'figures.js', 'labs.js', 'study.js'] : []
-  if (c?.papers.some(p => p.detail.some(t => t.startsWith('[交互推演 · ')))) scripts.push('research-labs.js')
+  if (c?.papers.some(p => p.lab)) scripts.push('research-labs.js')
   return `<!doctype html>
 <!-- Built by learning/render_dives.js. Edit lecture Markdown and _source. -->
 <html lang="zh-CN"><head>
@@ -261,7 +270,8 @@ function lecture(c, index) {
   const top = jump('history','发展脉络') + jump('compare','变种对照') + jump('structure','结构图解') + jump('try','调参实验')
   const end = jump('research','研究进展') + jump('interview','自测与解答')
   const aside = `<aside>${link('../../../deep-dives.html#' + part,'← 返回目录','link')}
-  <div class="outline"><strong>本章目录</strong><div class="inpage">${top}${c.topics.map((p,i) => jump('part'+i,p.title)).join('')}${end}${jump('materials','延伸阅读')}</div></div>
+  <div class="outline"><strong>本章目录</strong><div class="inpage">${top}${c.topics.map((p,i) => jump('part'+i,p.title)).join('')}${jump('research','研究进展')}
+  <div class="work-links">${c.papers.map(p => link('#'+p.anchor,p.label)).join('')}</div>${jump('interview','自测与解答')}${jump('materials','延伸阅读')}</div></div>
   ${Object.entries(sections).map(([group,[,name]]) => `<details${c.group === group ? ' open' : ''}><summary>${name}</summary>${grouped(group).map(ch => link(relative(c.path,ch.path),ch.code + '　' + ch.title, ch === c ? 'selected' : '')).join('')}</details>`).join('\n')}
   </aside>`
   const turn = (ch, label) => `<a href="${ch ? relative(c.path,ch.path) : '../../../deep-dives.html'}">${label}<br>${ch ? esc(ch.title) : '全部章节'}</a>`
@@ -288,11 +298,12 @@ function lecture(c, index) {
   put(c.path, layout(c, main))
 }
 function entry(c) {
-  const words = [...c.methods, ...c.topics.map(t => t.title), ...c.papers.map(p => p.name+' '+p.anchor),
+  const words = [...c.methods, ...c.topics.map(t => t.title),
     ...c.timeline.map(t => t[1].replace(/\]\([^)]+\)/g, ']'))].join(' ')
   return `<div class="chapter-row" data-words="${esc(words)}">
     <a class="entry" href="${c.path}"><b>${c.code}</b><div><h3>${esc(c.title)}</h3><p>${esc(c.summary)}</p></div>${icon('go',19)}</a>
     <div class="entry-links">${link(c.path+'#compare', c.methods.length+' 种方法对照')}${link(c.path+'#try','调参实验')}${link(c.path+'#research',c.papers.length+' 篇研究')}${link(c.path+'#interview', c.quiz.length+' 道自测')}</div>
+    <div class="work-matches">${c.papers.map(p => `<a hidden data-words="${esc(p.search)}" href="${c.path}#${esc(p.anchor)}">${esc(p.name)}</a>`).join('')}</div>
   </div>`
 }
 function paperIndex() {
@@ -312,8 +323,9 @@ function catalog() {
   <details><summary>按方向阅读 · ${routes.length} 条学习路线</summary>${routes.map(([name,codes]) => `<h3>${name}</h3><div class="chips">${links(codes).map(c => link(c.path,c.code+' '+c.title,'chip')).join(' → ')}</div>`).join('')}</details>
   </div>
   <section class="updates" id="recent"><div class="row"><h2>研究进展</h2>${link(changes, '核对本次变更 ↗','link')}</div>
-    <p>截至 ${esc(snapshot.reviewed)}，全书选读 ${papers.length} 篇 auto-research 工作。下列 ${highlights.length} 篇为本批新收录，点标题可直接读方法和验证思路。</p>
-    <div class="latest">${highlights.map(([c,p]) => `<a href="${c.path}#${esc(p.anchor)}"><b>${c.code}</b> ${esc(p.name.split(' · ')[0])}</a>`).join('')}</div>
+    <p>截至 ${esc(snapshot.reviewed)}，选读 auto-research 收录的 ${papers.length} 篇工作。本次新增 ${highlights.length} 篇，点标题可看分步算例、变种对照和论文中的实验结果。</p>
+    <div class="latest">${highlights.map(([c,p]) => `<a href="${c.path}#${esc(p.anchor)}"><b>${c.code}</b> ${esc(p.label)}</a>`).join('')}</div>
+    <div class="demo-links"><b>交互推演</b>${experiments.map(([c,p])=>link(c.path+'#'+p.lab,p.label)).join('')}</div>
     <details class="paper-index" id="papers"><summary>全部 ${papers.length} 篇研究与对应章节</summary><ol>${paperIndex()}</ol></details>
   </section>
   <div class="find" hidden><label for="lookup">查找章节</label><input id="lookup" type="search" placeholder="试试 GQA、DAPO、RAG 或 ReBasis" autocomplete="off">
@@ -328,7 +340,8 @@ function catalog() {
   const lines = ['# 大模型交互讲义',stats,'[打开交互目录](deep-dives.html)','## 技术演进 · 从并行训练到可验证的多步任务',
     evolution.map(([year,code,text]) => `- **${year}**　${text} ${mdLink(byCode(code))}`).join('\n'),
     '## 按方向阅读',routes.map(([name,codes]) => `- **${name}**　${links(codes).map(mdLink).join(' → ')}`).join('\n'),
-    '## 研究进展',`截至 ${snapshot.reviewed}，全书选读 ${papers.length} 篇 auto-research 工作。[本批新增 ${highlights.length} 篇](${changes})，下列链接直达讲义中的方法和验证思路。`,
+    '## 研究进展',`截至 ${snapshot.reviewed}，选读 auto-research 收录的 ${papers.length} 篇工作。[本批新增 ${highlights.length} 篇](${changes})，下列链接直达分步算例、变种对照和论文中的实验结果。`,
+    '**交互推演**　'+experiments.map(([c,p])=>`[${p.label}](${c.path}#${p.lab})`).join(' · '),
     highlights.map(([c,p]) => `- [${c.code}　${p.name}](${c.path}#${p.anchor}) · [论文](${p.url}) · [研读记录](${p.note})`).join('\n'),
     '## 章节目录']
   for (const group of Object.keys(sections)) lines.push('### '+sections[group][1],

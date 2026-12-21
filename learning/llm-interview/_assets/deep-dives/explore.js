@@ -4,13 +4,17 @@
   const find = document.querySelector('.find')
   if (find) {
     const input = find.querySelector('input')
-    const index = Array.from(document.querySelectorAll('.chapter-row'), row =>
-      [row, normalize(row.textContent + ' ' + row.dataset.words)])
+    const index = Array.from(document.querySelectorAll('.chapter-row'), row => {
+      const works = Array.from(row.querySelectorAll('.work-matches a'), a =>
+        [a, normalize(a.textContent + ' ' + a.dataset.words)])
+      return [row, normalize(row.textContent + ' ' + row.dataset.words) + works.map(w => w[1]).join(' '), works]
+    })
     const show = () => {
-      const terms = input.value.trim().split(/\s+/).map(normalize)
+      const terms = input.value.trim().split(/\s+/).map(normalize).filter(Boolean)
       let count = 0
-      for (const [row, words] of index) {
+      for (const [row, words, works] of index) {
         row.hidden = !terms.every(w => words.includes(w))
+        for (const [link, title] of works) link.hidden = row.hidden || !terms.some(w => title.includes(w))
         if (!row.hidden) count++
       }
       for (const section of document.querySelectorAll('.book')) {
