@@ -33,13 +33,13 @@
   <button type="button" class="link" data-all>显示全部 7 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="后训练与强化学习：从 next-token 到 RLVR">
   <table><thead><tr><th scope="col">训练方式</th><th scope="col">样本来自哪里</th><th scope="col">分数落在哪一层</th><th scope="col">典型使用条件</th></tr></thead>
-  <tbody><tr><th scope="row">自回归预训练</th><td data-label="样本来自哪里">大规模文本</td><td data-label="分数落在哪一层">每个有效位置的真实后继</td><td data-label="典型使用条件">学习通用分布，均值会掩盖少数困难位置</td></tr>
-<tr><th scope="row">指令 SFT</th><td data-label="样本来自哪里">人工或教师示范</td><td data-label="分数落在哪一层">被选中的助手词元</td><td data-label="典型使用条件">先教格式与起步方法，生成偏离示范后缺少纠正</td></tr>
-<tr><th scope="row">拒绝采样微调</th><td data-label="样本来自哪里">策略或教师的通过样本</td><td data-label="分数落在哪一层">保留答案逐词监督</td><td data-label="典型使用条件">已有一定成功率，丢弃了失败样本的区分信息</td></tr>
-<tr><th scope="row">DPO</th><td data-label="样本来自哪里">同题偏好对</td><td data-label="分数落在哪一层">整条回答的相对分差</td><td data-label="典型使用条件">离线比较多，胜者也可能只是较少犯错</td></tr>
-<tr><th scope="row">在线 RLHF</th><td data-label="样本来自哪里">当前或近期策略</td><td data-label="分数落在哪一层">学习型偏好奖励，常带 KL</td><td data-label="典型使用条件">开放任务可用，需防止奖励被过度优化</td></tr>
-<tr><th scope="row">在线 RLVR</th><td data-label="样本来自哪里">当前或近期策略</td><td data-label="分数落在哪一层">可执行规则给结果或过程分</td><td data-label="典型使用条件">可验证任务，先审计误放与误拒</td></tr>
-<tr><th scope="row">在策略蒸馏 OPD</th><td data-label="样本来自哪里">学生生成前缀，教师重评</td><td data-label="分数落在哪一层">每一步的教师分布或采样估计</td><td data-label="典型使用条件">教师可靠且允许查询，成本取决于分布接口</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">自回归预训练</th><td data-label="样本来自哪里"><span>大规模文本</span></td><td data-label="分数落在哪一层"><span>每个有效位置的真实后继</span></td><td data-label="典型使用条件"><span>学习通用分布，均值会掩盖少数困难位置</span></td></tr>
+<tr><th scope="row">指令 SFT</th><td data-label="样本来自哪里"><span>人工或教师示范</span></td><td data-label="分数落在哪一层"><span>被选中的助手词元</span></td><td data-label="典型使用条件"><span>先教格式与起步方法，生成偏离示范后缺少纠正</span></td></tr>
+<tr><th scope="row">拒绝采样微调</th><td data-label="样本来自哪里"><span>策略或教师的通过样本</span></td><td data-label="分数落在哪一层"><span>保留答案逐词监督</span></td><td data-label="典型使用条件"><span>已有一定成功率，丢弃了失败样本的区分信息</span></td></tr>
+<tr><th scope="row">DPO</th><td data-label="样本来自哪里"><span>同题偏好对</span></td><td data-label="分数落在哪一层"><span>整条回答的相对分差</span></td><td data-label="典型使用条件"><span>离线比较多，胜者也可能只是较少犯错</span></td></tr>
+<tr><th scope="row">在线 RLHF</th><td data-label="样本来自哪里"><span>当前或近期策略</span></td><td data-label="分数落在哪一层"><span>学习型偏好奖励，常带 KL</span></td><td data-label="典型使用条件"><span>开放任务可用，需防止奖励被过度优化</span></td></tr>
+<tr><th scope="row">在线 RLVR</th><td data-label="样本来自哪里"><span>当前或近期策略</span></td><td data-label="分数落在哪一层"><span>可执行规则给结果或过程分</span></td><td data-label="典型使用条件"><span>可验证任务，先审计误放与误拒</span></td></tr>
+<tr><th scope="row">在策略蒸馏 OPD</th><td data-label="样本来自哪里"><span>学生生成前缀，教师重评</span></td><td data-label="分数落在哪一层"><span>每一步的教师分布或采样估计</span></td><td data-label="典型使用条件"><span>教师可靠且允许查询，成本取决于分布接口</span></td></tr></tbody></table></div>
   <div class="case"><h3>先判断你手里的数据能教什么</h3>
 <p>有标准答案和完整推导，可以直接造示范。只有一对优劣答案，无法从偏好顺序推出二者都正确。只有最终验证器，已经足够区分本例的 221 和 231，却不能告诉模型是把 13 × 7 算成了 101，还是最后加错。若要定位首错，需要补步骤标注、执行轨迹或有针对性的重试。</p>
 <h3>一个预算内可以搭配几种方法</h3>
@@ -162,14 +162,16 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 <p>在 1,000 个数字里均匀盲猜，1,024 次至少猜中一次的概率为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mo stretchy="false">(</mo><mn>999</mn><mi mathvariant="normal">/</mi><mn>1000</mn><msup><mo stretchy="false">)</mo><mn>1024</mn></msup><mo>≈</mo><mn>64.1</mn><mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">1-(999/1000)^{1024}\approx64.1\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">999/1000</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1024</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8056em;vertical-align:-0.0556em;"></span><span class="mord">64.1%</span></span></span></span>。这只描述候选集合是否含正确答案，部署还得有办法选中它。再报一个带选择器的成功率，并用更大答案空间和可执行中间步骤复测。</p>
 <p>分数变化也可能来自题目在不同时间逐一变得能解。把题目固定为行，检查点固定为列，画每个格子的多次成功率。观察新增解题、高频题集中与遗忘分别发生在哪些行，避免只看平均曲线。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="post-training-rl-from-ground-up.html#work-2612-04323-trait-selection-decomposition">Trait Selection Decomposition · 学对这道题，别的题也会进步吗</a><a href="post-training-rl-from-ground-up.html#work-2612-28864-apex-projection">APEX · 为什么全错日志很难教会新答案</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2612-04323-trait-selection-decomposition">
-    <h3>Trait Selection Decomposition · 学对这道题，别的题也会进步吗</h3><div class="paper-meta"><time>2026-12-02</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.04323v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2612.04323-trait-selection-decomposition/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="post-training-rl-from-ground-up.html#work-2612-04323-trait-selection-decomposition">Trait Selection Decomposition · 学对这道题，别的题也会进步吗</a></h3><div class="paper-meta"><time>2026-12-02</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.04323v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2612.04323-trait-selection-decomposition/README.md" class="link">auto-research 研读记录</a></div>
     <p>把样本梯度在目标行为上的投影拆成两部分。第一部分取决于两类样本的平均奖励差和梯度能否迁移，第二部分保留各类内部的奖励偏差。两类奖励有差，还要看它们会把目标行为推向哪里。</p>
 <p><strong>如何检验</strong>　固定一个独立读出任务，逐题记录更新前后的预测变化。打乱类内奖励但保持类均值，观察剩余变化。加入从未采到正例的题，显式标记哪些分解项无法可靠估计。</p>
   </section>
 <section class="paper" id="work-2612-28864-apex-projection">
-    <h3>APEX · 为什么全错日志很难教会新答案</h3><div class="paper-meta"><time>2026-12-17</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.28864v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2612.28864-apex-projection/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="post-training-rl-from-ground-up.html#work-2612-28864-apex-projection">APEX · 为什么全错日志很难教会新答案</a></h3><div class="paper-meta"><time>2026-12-17</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.28864v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2612.28864-apex-projection/README.md" class="link">auto-research 研读记录</a></div>
     <p>给定可验证成功集合，离线投影只能在参考策略已有的支持上分配概率。若有限日志里没有正确答案，先区分基础策略几乎不可能做对，还是采样次数太少。</p>
 <p><strong>如何检验</strong>　对同一题保留更大的独立采样池，比较小样本日志的全错率与补采后的恢复率。与正例 SFT 对比时固定参考策略、生成预算和验证器。</p>
   </section></section>

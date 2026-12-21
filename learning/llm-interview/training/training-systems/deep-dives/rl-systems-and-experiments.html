@@ -33,13 +33,13 @@
   <button type="button" class="link" data-all>显示全部 7 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="强化学习训练诊断：更新稀疏、遗忘与异步系统">
   <table><thead><tr><th scope="col">候选解释</th><th scope="col">直接观察的量</th><th scope="col">只改变一个因素</th><th scope="col">还需排除</th></tr></thead>
-  <tbody><tr><th scope="row">任务格式变好</th><td data-label="直接观察的量">可解析率、答案正确率</td><td data-label="只改变一个因素">同一推导换答题模板</td><td data-label="还需排除">验证器是否只认一种表面形式</td></tr>
-<tr><th scope="row">低精度舍入</th><td data-label="直接观察的量">主权重与副本的非零变化占比</td><td data-label="只改变一个因素">相同增量换写回精度</td><td data-label="还需排除">梯度稀疏和梯度下溢</td></tr>
-<tr><th scope="row">正负更新抵消</th><td data-label="直接观察的量">累计路径与净位移</td><td data-label="只改变一个因素">固定轨迹，分开计算正负贡献</td><td data-label="还需排除">动量与梯度裁剪的非线性</td></tr>
-<tr><th scope="row">优化器诱发遗忘</th><td data-label="直接观察的量">保持集损失与更新谱</td><td data-label="只改变一个因素">匹配下游损失，切换优化器</td><td data-label="还需排除">不同训练步数、重复数据和学习率日程</td></tr>
-<tr><th scope="row">策略滞后</th><td data-label="直接观察的量">生成版本与消费版本差</td><td data-label="只改变一个因素">同引擎重放不同版本</td><td data-label="还需排除">长轨迹优先被淘汰</td></tr>
-<tr><th scope="row">推理实现差异</th><td data-label="直接观察的量">逐词概率和首个路由分歧</td><td data-label="只改变一个因素">同权重、同前缀，切换批形或内核</td><td data-label="还需排除">采样温度、位置、截断和随机性</td></tr>
-<tr><th scope="row">循环次数失配</th><td data-label="直接观察的量">每一遍输出和最终任务分</td><td data-label="只改变一个因素">固定解码，多跑或少跑一遍</td><td data-label="还需排除">中间读出层未经训练校准</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">任务格式变好</th><td data-label="直接观察的量"><span>可解析率、答案正确率</span></td><td data-label="只改变一个因素"><span>同一推导换答题模板</span></td><td data-label="还需排除"><span>验证器是否只认一种表面形式</span></td></tr>
+<tr><th scope="row">低精度舍入</th><td data-label="直接观察的量"><span>主权重与副本的非零变化占比</span></td><td data-label="只改变一个因素"><span>相同增量换写回精度</span></td><td data-label="还需排除"><span>梯度稀疏和梯度下溢</span></td></tr>
+<tr><th scope="row">正负更新抵消</th><td data-label="直接观察的量"><span>累计路径与净位移</span></td><td data-label="只改变一个因素"><span>固定轨迹，分开计算正负贡献</span></td><td data-label="还需排除"><span>动量与梯度裁剪的非线性</span></td></tr>
+<tr><th scope="row">优化器诱发遗忘</th><td data-label="直接观察的量"><span>保持集损失与更新谱</span></td><td data-label="只改变一个因素"><span>匹配下游损失，切换优化器</span></td><td data-label="还需排除"><span>不同训练步数、重复数据和学习率日程</span></td></tr>
+<tr><th scope="row">策略滞后</th><td data-label="直接观察的量"><span>生成版本与消费版本差</span></td><td data-label="只改变一个因素"><span>同引擎重放不同版本</span></td><td data-label="还需排除"><span>长轨迹优先被淘汰</span></td></tr>
+<tr><th scope="row">推理实现差异</th><td data-label="直接观察的量"><span>逐词概率和首个路由分歧</span></td><td data-label="只改变一个因素"><span>同权重、同前缀，切换批形或内核</span></td><td data-label="还需排除"><span>采样温度、位置、截断和随机性</span></td></tr>
+<tr><th scope="row">循环次数失配</th><td data-label="直接观察的量"><span>每一遍输出和最终任务分</span></td><td data-label="只改变一个因素"><span>固定解码，多跑或少跑一遍</span></td><td data-label="还需排除"><span>中间读出层未经训练校准</span></td></tr></tbody></table></div>
   <div class="case"><h3>“没更新”至少有四种含义</h3>
 <p>梯度为零、优化器算出的步长为零、高精度权重写回没有变化、低精度副本没有变化，这四件事需要四个计数。以当前坐标所在的 BF16 格距作单位，还能看见同一绝对步长对大小不同的参数为何有不同影响。</p>
 <h3>把路径画在一条数轴上</h3>
@@ -129,14 +129,16 @@ c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v1800 v585 h43z"/></svg></span></span
 <p>原文在 Nanbeige4.3 3B 上观察 22 层重复两遍的路径。GSM8K 探针的 top-1 命中在第一遍末约为 48%，第二遍早段降至约 8%，末端约 74%。额外增加未经训练的第三遍，末端只约 4%。这说明至少在该设置下，额外重复并不保证读出单调改善。</p>
 <p>固定输入、解码和读出归一化，分别扫训练时允许的循环次数与推理时实际次数。记录每轮探针命中、最终完整生成的正确率和每个正确答案的计算成本。只有探针改善，完整作答没变时，需要回头检验读出方法。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="rl-systems-and-experiments.html#work-2611-13545-stochastic-rounding">随机舍入 · 能否保留小于半格的变化</a><a href="rl-systems-and-experiments.html#work-2611-41862-sampler-replay">Sampler Replay · 路由相同时还有多少差异</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2611-13545-stochastic-rounding">
-    <h3>随机舍入 · 能否保留小于半格的变化</h3><div class="paper-meta"><time>2026-11-10</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.13545v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.13545-stochastic-rounding/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="rl-systems-and-experiments.html#work-2611-13545-stochastic-rounding">随机舍入 · 能否保留小于半格的变化</a></h3><div class="paper-meta"><time>2026-11-10</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.13545v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.13545-stochastic-rounding/README.md" class="link">auto-research 研读记录</a></div>
     <p>若主权重落在下方格点上方 0.2 格，最近舍入总是向下，随机舍入则以 20% 概率走到上方。大量重复样本的平均变化为 0.2 格，单次前向仍只有两个可选值。</p>
 <p><strong>如何检验</strong>　先固定同一主权重做多次量化，统计均值和方差。再对固定训练种子改变舍入种子，分开测数值无偏、训练方差和最终成功率。</p>
   </section>
 <section class="paper" id="work-2611-41862-sampler-replay">
-    <h3>Sampler Replay · 路由相同时还有多少差异</h3><div class="paper-meta"><time>2026-11-30</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.41862v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2611.41862-sampler-replay/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="rl-systems-and-experiments.html#work-2611-41862-sampler-replay">Sampler Replay · 路由相同时还有多少差异</a></h3><div class="paper-meta"><time>2026-11-30</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.41862v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2611.41862-sampler-replay/README.md" class="link">auto-research 研读记录</a></div>
     <p>只重放专家编号，可以检查离散选择的影响。进一步替换隐藏量或词表分数，可把采样端数值引入训练前向，同时保留训练端的反向路径。</p>
 <p><strong>如何检验</strong>　按层逐一打开重放，比较同一前缀的 KL、梯度余弦和传输字节。若前向完全一致仍在旧策略上采样，版本滞后需要另行处理。</p>
   </section></section>

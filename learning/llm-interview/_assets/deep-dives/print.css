@@ -20,7 +20,7 @@ article{break-before:page}
 .heading{border-bottom:1px solid #a8bfe1;margin-bottom:14pt}
 .heading>a{float:right;font-size:9pt}
 .heading p,.intro p{color:#415779}
-h1,h2,h3,summary{line-height:1.4;margin:1.2em 0 .55em;color:#142440;break-after:avoid}
+h1,h2,h3,h4,summary{line-height:1.4;margin:1.2em 0 .55em;color:#142440;break-after:avoid}
 h1{font-size:20pt;margin:.5em 0}
 h2{font-size:14pt}
 h3{font-size:12pt}
@@ -64,10 +64,15 @@ thead th{background:#edf4ff;color:#1e4585}
 .equation,pre{break-inside:avoid;margin:8pt 0}
 .equation{border-left:2pt solid #81a5e0;background:#f4f7fc;padding:9pt 5pt;text-align:center}
 pre{font:9pt/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:9pt;border:1px solid #d6e0f2}
-.paper{break-inside:avoid}
+.paper h3 a{color:inherit}
+.paper h4{font-size:11pt;color:#17448f}
+.paper,.research-intro{overflow-wrap:anywhere}
+.research-links{display:none}
+.research-lab{font-size:9pt}
+.paper .comparison-table,.research-intro .comparison-table{margin:9pt 0;break-inside:avoid}
 .paper-meta{display:flex;gap:13px;color:#506284;break-after:avoid}
 .paper-meta span{color:#086757}
-.paper p:last-child,.drill,.recap{background:#f2f6fc;padding:8pt 12pt;border-left:2pt solid #82a5df}
+.paper>p:last-child,.drill,.recap{background:#f2f6fc;padding:8pt 12pt;border-left:2pt solid #82a5df;break-inside:avoid}
 .drill,.recap{margin:9pt 0}
 .drill,.qa:not(:has(pre)){break-inside:avoid}
 summary{display:block;font-weight:600}

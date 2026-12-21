@@ -34,12 +34,12 @@
   <button type="button" class="link" data-all>显示全部 6 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="奖励建模与验证器">
   <table><thead><tr><th scope="col">信号</th><th scope="col">谁给分，给什么打分</th><th scope="col">可以学到什么</th><th scope="col">常见漏项</th></tr></thead>
-  <tbody><tr><th scope="row">偏好 RM</th><td data-label="谁给分，给什么打分">人类或模型比较整对回答</td><td data-label="可以学到什么">主观风格和相对质量</td><td data-label="常见漏项">同题分差可用，跨题绝对值未校准</td></tr>
-<tr><th scope="row">ORM 结果模型</th><td data-label="谁给分，给什么打分">用最终正确性标签训练分类器</td><td data-label="可以学到什么">候选成功概率的近似</td><td data-label="常见漏项">容易学格式或长度，不能定位首错</td></tr>
-<tr><th scope="row">PRM 过程模型</th><td data-label="谁给分，给什么打分">给推理步骤或前缀评分</td><td data-label="可以学到什么">局部判断与搜索引导</td><td data-label="常见漏项">标签可能是局部正确、可挽救性或整条前缀正确</td></tr>
-<tr><th scope="row">规则验证器</th><td data-label="谁给分，给什么打分">解析答案、执行测试或核对状态</td><td data-label="可以学到什么">低成本确定性结果</td><td data-label="常见漏项">测试不完整、解析歧义、答案泄漏</td></tr>
-<tr><th scope="row">LLM 裁判</th><td data-label="谁给分，给什么打分">按量表分项或成对判定</td><td data-label="可以学到什么">开放任务中的细粒度偏好</td><td data-label="常见漏项">顺序、长度和同源偏差，需要盲评与人工校准</td></tr>
-<tr><th scope="row">组合奖励</th><td data-label="谁给分，给什么打分">先执行硬约束再加权软目标</td><td data-label="可以学到什么">把底线与偏好分开</td><td data-label="常见漏项">各项尺度和缺失值可能让部分激励失效</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">偏好 RM</th><td data-label="谁给分，给什么打分"><span>人类或模型比较整对回答</span></td><td data-label="可以学到什么"><span>主观风格和相对质量</span></td><td data-label="常见漏项"><span>同题分差可用，跨题绝对值未校准</span></td></tr>
+<tr><th scope="row">ORM 结果模型</th><td data-label="谁给分，给什么打分"><span>用最终正确性标签训练分类器</span></td><td data-label="可以学到什么"><span>候选成功概率的近似</span></td><td data-label="常见漏项"><span>容易学格式或长度，不能定位首错</span></td></tr>
+<tr><th scope="row">PRM 过程模型</th><td data-label="谁给分，给什么打分"><span>给推理步骤或前缀评分</span></td><td data-label="可以学到什么"><span>局部判断与搜索引导</span></td><td data-label="常见漏项"><span>标签可能是局部正确、可挽救性或整条前缀正确</span></td></tr>
+<tr><th scope="row">规则验证器</th><td data-label="谁给分，给什么打分"><span>解析答案、执行测试或核对状态</span></td><td data-label="可以学到什么"><span>低成本确定性结果</span></td><td data-label="常见漏项"><span>测试不完整、解析歧义、答案泄漏</span></td></tr>
+<tr><th scope="row">LLM 裁判</th><td data-label="谁给分，给什么打分"><span>按量表分项或成对判定</span></td><td data-label="可以学到什么"><span>开放任务中的细粒度偏好</span></td><td data-label="常见漏项"><span>顺序、长度和同源偏差，需要盲评与人工校准</span></td></tr>
+<tr><th scope="row">组合奖励</th><td data-label="谁给分，给什么打分"><span>先执行硬约束再加权软目标</span></td><td data-label="可以学到什么"><span>把底线与偏好分开</span></td><td data-label="常见漏项"><span>各项尺度和缺失值可能让部分激励失效</span></td></tr></tbody></table></div>
   <div class="case"><h3>为什么 98% 的错答都拦住了，放行队列仍不可靠</h3>
 <p>在 10,000 个候选中，100 个正确都通过，9,900 个错误有 198 个通过。于是放行队列的精确率为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>100</mn><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mn>100</mn><mo>+</mo><mn>198</mn><mo stretchy="false">)</mo><mo>=</mo><mn>33.56</mn><mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">100/(100+198)=33.56\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">100/</span><span class="mopen">(</span><span class="mord">100</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">198</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8056em;vertical-align:-0.0556em;"></span><span class="mord">33.56%</span></span></span></span>。若目标是至少 90% 精确率，误放数量最多 11 个，约占全部错答的 0.11%。这个计算直接决定审计需要覆盖多少极难负例。</p>
 <p>若验证器还漏掉 20 个正例，误放不变时精确率变成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>80</mn><mi mathvariant="normal">/</mi><mn>278</mn></mrow><annotation encoding="application/x-tex">80/278</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">80/278</span></span></span></span>。补一批更容易的题能让总体指标回升，却没有修好原来那批难题。应按难度、采样轮数、攻击性改写和答案格式报告选中样本的真实通过率。</p>
@@ -139,14 +139,16 @@ d^*&amp;=\log\frac{q}{1-q},\qquad 0&lt;q&lt;1
 <p>准备一组简短正确、另一组冗长但有关键事实错误的回答。隐藏模型名称，随机交换左右顺序，对每题保留原顺序与换位后的两次判决。换位后先把结果映射回同一候选身份，再计算选择发生变化的比例。若直接比较“A、B”两个字母，反而会把坚持选择同一答案的裁判判为不稳定。</p>
 <p>再做两种改写。一种只改变措辞长短，另一种补充真正必要的论证。若裁判两者都偏好长文，就有风格偏差的嫌疑。最后保留原始分布的胜率、长度受控后的胜率和人工抽检结果。只在控制长度后做决策，也可能删掉用户真正看重的解释价值。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="reward-modeling-verifiers.html#work-2612-29403-curse-corpus">Curse of Corpus · 不看推理也能拿高 AUROC</a><a href="reward-modeling-verifiers.html#work-2611-21538-optimistic-verifier-audit">Optimistic Verifiers · 答案对了，理由够吗</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2612-29403-curse-corpus">
-    <h3>Curse of Corpus · 不看推理也能拿高 AUROC</h3><div class="paper-meta"><time>2026-12-17</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.29403v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2612.29403-curse-corpus/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="reward-modeling-verifiers.html#work-2612-29403-curse-corpus">Curse of Corpus · 不看推理也能拿高 AUROC</a></h3><div class="paper-meta"><time>2026-12-17</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.29403v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2612.29403-curse-corpus/README.md" class="link">auto-research 研读记录</a></div>
     <p>若首错后的所有步骤都标错，靠后的位置天然更容易拿到负标签。混合多套语料时，语料来源本身也会暴露基准错误率。论文的特定留出集中，仅识别语料的打分器就拿到 0.9228，超过所比较的 31B 验证器的 0.9151。</p>
 <p><strong>如何检验</strong>　按语料、解答总长和步号匹配，限定到此前都正确的前缀，比较此步首错与仍然正确的样本。并列报告 A_hazard、普通 AUROC、可用配对数和每组覆盖率。</p>
   </section>
 <section class="paper" id="work-2611-21538-optimistic-verifier-audit">
-    <h3>Optimistic Verifiers · 答案对了，理由够吗</h3><div class="paper-meta"><time>2026-11-16</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.21538v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2611.21538-optimistic-verifier-audit/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="reward-modeling-verifiers.html#work-2611-21538-optimistic-verifier-audit">Optimistic Verifiers · 答案对了，理由够吗</a></h3><div class="paper-meta"><time>2026-11-16</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.21538v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/post-training/2611.21538-optimistic-verifier-audit/README.md" class="link">auto-research 研读记录</a></div>
     <p>假设规则允许凭会员或优惠券免运费，两种理由任一都充分。若标准答案只列会员，引用有效优惠券也应通过。反过来，答对了结果但理由只写“买过东西”，在其它条件变化后就可能失效。</p>
 <p><strong>如何检验</strong>　固定所引用的特征，枚举其他可行取值，看结论是否一直成立。再逐个去掉特征检查最小性。把所有替代的充分理由保留下来，区分误拒与误放。</p>
   </section></section>

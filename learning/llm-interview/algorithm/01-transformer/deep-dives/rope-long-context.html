@@ -34,13 +34,13 @@
   <button type="button" class="link" data-all>显示全部 7 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="RoPE 与长上下文">
   <table><thead><tr><th scope="col">方法</th><th scope="col">动了哪个量</th><th scope="col">保留了什么</th><th scope="col">首先验证</th></tr></thead>
-  <tbody><tr><th scope="row">ALiBi</th><td data-label="动了哪个量">各头分数减去斜率乘距离</td><td data-label="保留了什么">相邻位置有固定的偏置差</td><td data-label="首先验证">远处强证据能否克服距离惩罚</td></tr>
-<tr><th scope="row">RoPE 直接外推</th><td data-label="动了哪个量">沿原频率转到新坐标</td><td data-label="保留了什么">近邻相位差不变</td><td data-label="首先验证">长距离的相位组合是否见过</td></tr>
-<tr><th scope="row">位置插值 PI</th><td data-label="动了哪个量">所有位置除以扩窗倍数</td><td data-label="保留了什么">新坐标回到训练范围内</td><td data-label="首先验证">相邻数字和近邻顺序会不会混淆</td></tr>
-<tr><th scope="row">NTK-aware 缩放</th><td data-label="动了哪个量">改变旋转基数，慢频压缩更多</td><td data-label="保留了什么">最快频率基本不动</td><td data-label="首先验证">动态改基数时旧 KV 是否与新查询坐标一致</td></tr>
-<tr><th scope="row">YaRN</th><td data-label="动了哪个量">分频插值并调整分数尺度</td><td data-label="保留了什么">近端辨识和远程覆盖分开调</td><td data-label="首先验证">短文本回归、长文本注意力分散</td></tr>
-<tr><th scope="row">LongRoPE</th><td data-label="动了哪个量">搜索非均匀缩放，配合渐进扩窗</td><td data-label="保留了什么">频段与位置可分开优化</td><td data-label="首先验证">搜索集是否覆盖目标长度和文体</td></tr>
-<tr><th scope="row">滑窗 / DSA</th><td data-label="动了哪个量">限制实际参与的键</td><td data-label="保留了什么">位置编码本身可以不变</td><td data-label="首先验证">远证据进入候选集的比例与索引开销</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">ALiBi</th><td data-label="动了哪个量"><span>各头分数减去斜率乘距离</span></td><td data-label="保留了什么"><span>相邻位置有固定的偏置差</span></td><td data-label="首先验证"><span>远处强证据能否克服距离惩罚</span></td></tr>
+<tr><th scope="row">RoPE 直接外推</th><td data-label="动了哪个量"><span>沿原频率转到新坐标</span></td><td data-label="保留了什么"><span>近邻相位差不变</span></td><td data-label="首先验证"><span>长距离的相位组合是否见过</span></td></tr>
+<tr><th scope="row">位置插值 PI</th><td data-label="动了哪个量"><span>所有位置除以扩窗倍数</span></td><td data-label="保留了什么"><span>新坐标回到训练范围内</span></td><td data-label="首先验证"><span>相邻数字和近邻顺序会不会混淆</span></td></tr>
+<tr><th scope="row">NTK-aware 缩放</th><td data-label="动了哪个量"><span>改变旋转基数，慢频压缩更多</span></td><td data-label="保留了什么"><span>最快频率基本不动</span></td><td data-label="首先验证"><span>动态改基数时旧 KV 是否与新查询坐标一致</span></td></tr>
+<tr><th scope="row">YaRN</th><td data-label="动了哪个量"><span>分频插值并调整分数尺度</span></td><td data-label="保留了什么"><span>近端辨识和远程覆盖分开调</span></td><td data-label="首先验证"><span>短文本回归、长文本注意力分散</span></td></tr>
+<tr><th scope="row">LongRoPE</th><td data-label="动了哪个量"><span>搜索非均匀缩放，配合渐进扩窗</span></td><td data-label="保留了什么"><span>频段与位置可分开优化</span></td><td data-label="首先验证"><span>搜索集是否覆盖目标长度和文体</span></td></tr>
+<tr><th scope="row">滑窗 / DSA</th><td data-label="动了哪个量"><span>限制实际参与的键</span></td><td data-label="保留了什么"><span>位置编码本身可以不变</span></td><td data-label="首先验证"><span>远证据进入候选集的比例与索引开销</span></td></tr></tbody></table></div>
   <div class="case"><h3>一次旋转为什么看不出真实距离</h3>
 <p>假设某个二维频段每步转 1 弧度，另一个每步转 0.01。相距 8 步的第一对已经超过一整圈，单看快频很容易混淆。慢频只转了 0.08，能补充粗粒度位置。统一除以 4 后，相邻快频从 1 变为 0.25，远端落回旧范围的同时，邻近信号也更难区分。</p>
 <p>若按图中分频处理，距离 8 的三组相位差分别乘 1、0.625、0.25。把所有位置一起平移 100，固定频率时每对 Q/K 的旋转内积应保持不变。这是一条可做单元测试的性质。跨越动态扩窗阈值后若基数改变，需重算或调整旧 K。</p>
@@ -133,19 +133,21 @@ o_i&amp;=\sum_{j\in\mathcal J_i}
 <p>对每个长度都把证据放在开头、中间、末尾，保持问题、干扰项与答案分布一致。再给三种输入，分别是全文、标出证据位置的全文、仅含正确证据的短文。标出位置后恢复说明定位值得优先排查。短文仍然答错，应先检查标签和组合推理。若标准检索成功且跨段失败，单针通过率就不足以支撑有效窗口的结论。</p>
 <p>比较位置方案时固定数据，比较长文训练时固定位置方案，两者同时改变则补一组交叉消融。并列报告短文回归、质量随位置的曲线、首字时延和峰值显存，才能回答多出的上下文到底换来了什么。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="rope-long-context.html#work-2611-32969-thresholded-longce">Thresholded LongCE · 哪些词真的需要长文</a><a href="rope-long-context.html#work-2611-26363-hisa">HiSA · 按距离选择参与点积的频率对</a><a href="rope-long-context.html#work-2612-28085-closed-book-thinking">Closed-Book Thinking · 何时可以合上原文</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2611-32969-thresholded-longce">
-    <h3>Thresholded LongCE · 哪些词真的需要长文</h3><div class="paper-meta"><time>2026-11-24</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.32969v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.32969-thresholded-longce/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="rope-long-context.html#work-2611-32969-thresholded-longce">Thresholded LongCE · 哪些词真的需要长文</a></h3><div class="paper-meta"><time>2026-11-24</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.32969v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.32969-thresholded-longce/README.md" class="link">auto-research 研读记录</a></div>
     <p>对同一目标词分别用完整前缀与短窗预测。完整上下文带来的对数概率增益足够大时，才提高这个词在训练损失中的权重。权重停止梯度并设上限，避免模型通过改变权重取巧。</p>
 <p><strong>如何检验</strong>　将远处关键实体换成同长度干扰项，检查升权词是否围绕真正需要回忆的位置。报告短文本损失与长距离召回，分开看训练和扩窗收益。</p>
   </section>
 <section class="paper" id="work-2611-26363-hisa">
-    <h3>HiSA · 按距离选择参与点积的频率对</h3><div class="paper-meta"><time>2026-11-19</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.26363v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.26363-hisa/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="rope-long-context.html#work-2611-26363-hisa">HiSA · 按距离选择参与点积的频率对</a></h3><div class="paper-meta"><time>2026-11-19</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.26363v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.26363-hisa/README.md" class="link">auto-research 研读记录</a></div>
     <p>每个位置对按距离和角度预算决定哪些旋转维度可用。近处保留更多分量，远处偏重慢频。规则作用于打分过程，Q/K 的投影宽度照旧。</p>
 <p><strong>如何检验</strong>　固定绝对位置比较逐字解码与整段计算。再测分支和不规则访存带来的成本，少做乘法无法直接推出端到端加速。</p>
   </section>
 <section class="paper" id="work-2612-28085-closed-book-thinking">
-    <h3>Closed-Book Thinking · 何时可以合上原文</h3><div class="paper-meta"><time>2026-12-17</time><span class="tag t3">仅研读</span><a href="https://arxiv.org/abs/2612.28085v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2612.28085-closed-book-thinking/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="rope-long-context.html#work-2612-28085-closed-book-thinking">Closed-Book Thinking · 何时可以合上原文</a></h3><div class="paper-meta"><time>2026-12-17</time><span class="tag t3">仅研读</span><a href="https://arxiv.org/abs/2612.28085v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2612.28085-closed-book-thinking/README.md" class="link">auto-research 研读记录</a></div>
     <p>先允许模型阅读原文并写笔记，再让推理阶段停读文档所在的 KV 块。生成越长，省下的重复读取越多。遗漏关键条款时，笔记也会成为信息瓶颈。</p>
 <p><strong>如何检验</strong>　在相同回答预算下逐步缩短笔记，分别测精确数字、跨段推理、引用定位与读写耗时。遮住块与真正释放显存是两个指标。</p>
   </section></section>

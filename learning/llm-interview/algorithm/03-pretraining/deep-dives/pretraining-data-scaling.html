@@ -35,12 +35,12 @@
   <button type="button" class="link" data-all>显示全部 6 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="预训练数据与 Scaling Laws">
   <table><thead><tr><th scope="col">决策方法</th><th scope="col">拟合或控制的量</th><th scope="col">适合回答</th><th scope="col">可能误导的地方</th></tr></thead>
-  <tbody><tr><th scope="row">固定数据增参</th><td data-label="拟合或控制的量">固定语料与访问次数，观察损失</td><td data-label="适合回答">扩模型还能提升多少</td><td data-label="可能误导的地方">计算量同时增加，无法回答同预算选谁</td></tr>
-<tr><th scope="row">等算力曲线</th><td data-label="拟合或控制的量">同一 C 下扫描 N 和 D</td><td data-label="适合回答">当前算力能训练的最佳形状</td><td data-label="可能误导的地方">不同模型若沿用同一峰值学习率，曲线会偏</td></tr>
-<tr><th scope="row">分离式幂律</th><td data-label="拟合或控制的量">拟合不可约项与 N、D 两项</td><td data-label="适合回答">外推未跑过的预算</td><td data-label="可能误导的地方">小规模区间内多个指数可能同样拟合</td></tr>
-<tr><th scope="row">重复感知拟合</th><td data-label="拟合或控制的量">将重复轮次换算成有效数据量</td><td data-label="适合回答">优质独立数据不够怎么办</td><td data-label="可能误导的地方">去重阈值和语料难度都会改变折损</td></tr>
-<tr><th scope="row">领域重加权</th><td data-label="拟合或控制的量">依据各域的剩余损失更新采样比例</td><td data-label="适合回答">代码、通用与数学如何分配</td><td data-label="可能误导的地方">小代理的困难域可能与大模型不同</td></tr>
-<tr><th scope="row">含推理成本的预算</th><td data-label="拟合或控制的量">训练费用加全生命周期调用费</td><td data-label="适合回答">高调用量是否值得多训小模型</td><td data-label="可能误导的地方">请求长度、缓存命中与硬件价格会改变结论</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">固定数据增参</th><td data-label="拟合或控制的量"><span>固定语料与访问次数，观察损失</span></td><td data-label="适合回答"><span>扩模型还能提升多少</span></td><td data-label="可能误导的地方"><span>计算量同时增加，无法回答同预算选谁</span></td></tr>
+<tr><th scope="row">等算力曲线</th><td data-label="拟合或控制的量"><span>同一 C 下扫描 N 和 D</span></td><td data-label="适合回答"><span>当前算力能训练的最佳形状</span></td><td data-label="可能误导的地方"><span>不同模型若沿用同一峰值学习率，曲线会偏</span></td></tr>
+<tr><th scope="row">分离式幂律</th><td data-label="拟合或控制的量"><span>拟合不可约项与 N、D 两项</span></td><td data-label="适合回答"><span>外推未跑过的预算</span></td><td data-label="可能误导的地方"><span>小规模区间内多个指数可能同样拟合</span></td></tr>
+<tr><th scope="row">重复感知拟合</th><td data-label="拟合或控制的量"><span>将重复轮次换算成有效数据量</span></td><td data-label="适合回答"><span>优质独立数据不够怎么办</span></td><td data-label="可能误导的地方"><span>去重阈值和语料难度都会改变折损</span></td></tr>
+<tr><th scope="row">领域重加权</th><td data-label="拟合或控制的量"><span>依据各域的剩余损失更新采样比例</span></td><td data-label="适合回答"><span>代码、通用与数学如何分配</span></td><td data-label="可能误导的地方"><span>小代理的困难域可能与大模型不同</span></td></tr>
+<tr><th scope="row">含推理成本的预算</th><td data-label="拟合或控制的量"><span>训练费用加全生命周期调用费</span></td><td data-label="适合回答"><span>高调用量是否值得多训小模型</span></td><td data-label="可能误导的地方"><span>请求长度、缓存命中与硬件价格会改变结论</span></td></tr></tbody></table></div>
   <div class="case"><h3>算力相同，为什么未必选 10B</h3>
 <p>用教学损失 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mi>E</mi><mo>+</mo><mn>3</mn><mi mathvariant="normal">/</mi><msqrt><mi>N</mi></msqrt><mo>+</mo><mn>12</mn><mi mathvariant="normal">/</mi><msqrt><mi>D</mi></msqrt></mrow><annotation encoding="application/x-tex">L=E+3/\sqrt{N}+12/\sqrt{D}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.05764em;">E</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.1767em;vertical-align:-0.25em;"></span><span class="mord">3/</span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9267em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span><span style="top:-2.8867em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
 c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
@@ -203,14 +203,16 @@ c-1 5-5 9-11 9h-2L532 67 19 159h-2c-5 0-9-4-11-9l-5-22c-1-6 2-12 8-13z"/></svg><
 <p>Qwen3 技术报告描述了三个阶段。先以 4096 长度学习通用语料，其后提高理工、代码、推理及合成数据比例并加快学习率衰减，最后用长语料把训练长度扩展至 32768。阶段结果是多个变量共同变化之后的观测。</p>
 <p>若要回答多加代码有没有用，可从同一检查点分出四路，交叉原配比和新配比、原衰减和新衰减。先看同一衰减下两套配比的差，再比较两条差是否一致。若加代码只在新调度下有效，就要报告二者的交互。各路要使用相同的验证去污规则，同时追踪中文能力、代码通过率与真实消耗的算力。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="pretraining-data-scaling.html#work-2611-35517-universal-scaling">Universal scaling law · 把终点扩展到中途</a><a href="pretraining-data-scaling.html#work-2612-07984-function-coordinate-forecast">Function coordinates · 同分模型错在相同样本上吗</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2611-35517-universal-scaling">
-    <h3>Universal scaling law · 把终点扩展到中途</h3><div class="paper-meta"><time>2026-11-26</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.35517v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.35517-universal-scaling/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="pretraining-data-scaling.html#work-2611-35517-universal-scaling">Universal scaling law · 把终点扩展到中途</a></h3><div class="paper-meta"><time>2026-11-26</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.35517v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.35517-universal-scaling/README.md" class="link">auto-research 研读记录</a></div>
     <p>为不同规模的训练引入时间和观测偏移，再把归一化后的共同进度曲线接回各自的终点幂律。一条早期失真的曲线可能只是在预热期对齐错了。</p>
 <p><strong>如何检验</strong>　只用已完成的小模型和目标模型前段拟合，封存后段。按时间分别统计损失、范数和验证指标的预测误差，避免把真实终点用于校准目标。</p>
   </section>
 <section class="paper" id="work-2612-07984-function-coordinate-forecast">
-    <h3>Function coordinates · 同分模型错在相同样本上吗</h3><div class="paper-meta"><time>2026-12-04</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.07984v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2612.07984-function-coordinate-forecast/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="pretraining-data-scaling.html#work-2612-07984-function-coordinate-forecast">Function coordinates · 同分模型错在相同样本上吗</a></h3><div class="paper-meta"><time>2026-12-04</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2612.07984v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2612.07984-function-coordinate-forecast/README.md" class="link">auto-research 研读记录</a></div>
     <p>把同一批探针样本的类别分布排成矩阵，寻找历史进度相近的模型。将它们从当时到终点的变化按相似性加权，预测目标模型的剩余位移。论文实证来自 CLIP 视觉编码器。</p>
 <p><strong>如何检验</strong>　固定探针样本与类别顺序，留出整个模型家族。对比直接沿用当前预测的基线，先报告逐样本分布误差，再判断能否迁移到语言模型。</p>
   </section></section>

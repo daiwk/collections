@@ -32,6 +32,7 @@ def manuscript(entries, revision):
     return f"""<!doctype html><html lang="zh-CN">
 <head><meta charset="utf-8"><title>大模型交互讲义 · 从注意力到在线决策</title>
 <link rel="stylesheet" href="{ASSETS.as_uri()}/katex/dist/katex.min.css">
+<link rel="stylesheet" href="{ASSETS.as_uri()}/research-labs.css">
 <link rel="stylesheet" href="{ASSETS.as_uri()}/print.css">
 <script src="{ASSETS.as_uri()}/figures.js"></script>
 </head><body>
@@ -59,7 +60,7 @@ async ({root, publicURL, ids}) => {
       const u = new URL(a.getAttribute('href'), base)
       if (u.protocol !== 'file:') continue
       const key = u.href.slice(root.length).split('#')[0]
-      a.href = ids[key] ? '#' + ids[key] + (u.hash ? '-' + u.hash.slice(1) : '') :
+      a.href = ids[key] && !a.classList.contains('online') ? '#' + ids[key] + (u.hash ? '-' + u.hash.slice(1) : '') :
         new URL(key + u.hash, publicURL).href
     }
     const home = document.createElement('a')

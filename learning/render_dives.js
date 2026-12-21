@@ -8,6 +8,7 @@ const path = require('node:path')
 const chart = require('./render_comparison.js')
 const root = path.join(__dirname, 'llm-interview')
 const asset = path.join(root, '_assets/deep-dives')
+const practice = require(path.join(asset, 'research-labs.js'))
 global.window = {}
 global.katex = require(path.join(asset, 'katex/dist/katex.min.js'))
 const {icon, esc, pad, diagram, typeset, labMath, labBars} = require(path.join(asset, 'study.js'))
@@ -79,8 +80,14 @@ function blocks(s) {
   return s.trim().split(/\n{2,}/).map(part => {
     if (part.startsWith('$$\n') && part.endsWith('\n$$')) return labMath(part.slice(3, -3))
     if (/^~~~\w*\n[^]*\n~~~$/.test(part)) return `<pre tabindex="0"><code>${esc(part.slice(part.indexOf('\n') + 1, -4))}</code></pre>`
+    if (part.startsWith('#### ')) return `<h4>${inline(part.slice(5))}</h4>`
     if (part.startsWith('### ')) return `<h3>${inline(part.slice(4))}</h3>`
-    if (part.startsWith('| ')) return table({table: parseTable(part),title: '案例数据'},false)
+    const lab = part.match(/^\[交互推演 · (.+?)\]\(([\w-]+\.html#lab-([a-z-]+))\)$/)
+    if (lab) return practice.panel(lab[3],esc(lab[1]),lab[2])
+    if (part.startsWith('| ')) {
+      const rows = parseTable(part)
+      return table({table: rows,title: rows[0].join('、')},false)
+    }
     if (part.startsWith('- ')) return `<ul>${part.split('\n').map(t => `<li>${inline(t.slice(2))}</li>`).join('')}</ul>`
     if (/^(~~~|\$\$|#|\||!\[)/.test(part)) throw Error(`Unknown block: ${part.slice(0, 90)}`)
     const cls = part.startsWith('**易错点**') ? ' class="warning"' : ''
@@ -134,7 +141,9 @@ function parse(c) {
   }
   c.analysis = parts.find(p => p.title === '分析路径')?.body
   c.topics = parts.slice(4, parts.findIndex(p => p.title === '研究进展')).filter(p => p.title !== '分析路径')
-  c.papers = splitSections(get('研究进展'), '###').map(p => {
+  const research = get('研究进展')
+  c.researchIntro = research.split(/^### /m)[0].trim()
+  c.papers = splitSections(research, '###').map(p => {
     const [, name, url] = p.title.match(/^\[(.+?)\]\((.+?)\)$/)
     const [meta, ...detail] = p.body.split('\n\n')
     const [, date, note, tier] = meta.match(/^([\d-]+) · \[auto-research 研读记录\]\((https:\/\/[^)]+)\) · (.+)$/)
@@ -167,6 +176,7 @@ function layout(c, main) {
     link(deep + '#' + anchor, title, c?.group === id ? 'here' : '')).join('')
   const assets = prefix + '_assets/deep-dives/'
   const scripts = c ? ['katex/dist/katex.min.js', 'figures.js', 'labs.js', 'study.js'] : []
+  if (c?.papers.some(p => p.detail.some(t => t.startsWith('[交互推演 · ')))) scripts.push('research-labs.js')
   return `<!doctype html>
 <!-- Built by learning/render_dives.js. Edit lecture Markdown and _source. -->
 <html lang="zh-CN"><head>
@@ -174,7 +184,7 @@ function layout(c, main) {
 <meta name="referrer" content="no-referrer"><meta name="description" content="${esc(c?.summary || stats)}">
 <title>${esc(c?.title || '目录')} · 大模型交互讲义</title>
 ${c ? `<link rel="stylesheet" href="${assets}katex/dist/katex.min.css">` : ''}
-<link rel="stylesheet" href="${assets}style.css"></head>
+<link rel="stylesheet" href="${assets}style.css">${scripts.includes('research-labs.js') ? `<link rel="stylesheet" href="${assets}research-labs.css">` : ''}</head>
 <body><header><div class="wrap bar"><a href="${deep}" class="logo"><svg width="35" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#1745c0" d="M1 23l17 9 17-9-6-3-11 6-11-6z"/><path fill="#3974fa" d="M1 16l17 9 17-9-6-3-11 6-11-6z"/><path fill="#245df2" d="M1 9L18 0l17 9-17 9z"/><path fill="#86adff" d="M18 0v18l17-9z"/></svg>大模型交互讲义</a>
 <nav>${nav}</nav><a class="link external" href="${prefix}index.html">Learning ${icon('up',16)}</a></div></header>
 <main class="wrap">${main}</main>
@@ -193,7 +203,7 @@ function table(c, selectable = true) {
   </div>`
   return `${selectable ? controls : ''}<div class="comparison-table" tabindex="0" role="region" aria-label="${esc(c.title)}">
   <table><thead><tr>${header.map(label => `<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>
-  <tbody>${rows.map(([name,...cells]) => `<tr><th scope="row">${esc(name)}</th>${cells.map((v,i) => `<td data-label="${esc(header[i+1])}">${inline(v)}</td>`).join('')}</tr>`).join('\n')}</tbody></table></div>`
+  <tbody>${rows.map(([name,...cells]) => `<tr><th scope="row">${esc(name)}</th>${cells.map((v,i) => `<td data-label="${esc(header[i+1])}"><span>${inline(v)}</span></td>`).join('')}</tr>`).join('\n')}</tbody></table></div>`
 }
 function comparison(c) {
   const [lead, , caption, , ...example] = c.comparison, file = c.id + '-compare.svg'
@@ -211,9 +221,11 @@ function relativeToRoot(c,file) {
 }
 function paperSection(c) {
   return `<section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links">${c.papers.map(p => link(c.id+'.html#'+p.anchor,p.name)).join('')}</div>
+  ${c.researchIntro ? `<div class="research-intro">${blocks(c.researchIntro)}</div>` : ''}
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   ${c.papers.map(p => `<section class="paper" id="${esc(p.anchor)}">
-    <h3>${esc(p.name)}</h3><div class="paper-meta"><time>${esc(p.date)}</time><span class="tag ${p.tier === '机制小实验' ? 't2' : 't3'}">${esc(p.tier)}</span>${link(p.url,'论文原文','link')}${link(p.note,'auto-research 研读记录','link')}</div>
+    <h3>${link(c.id+'.html#'+p.anchor,p.name)}</h3><div class="paper-meta"><time>${esc(p.date)}</time><span class="tag ${p.tier === '机制小实验' ? 't2' : 't3'}">${esc(p.tier)}</span>${link(p.url,'论文原文','link')}${link(p.note,'auto-research 研读记录','link')}</div>
     ${blocks(p.detail.join('\n\n'))}
   </section>`).join('\n')}</section>`
 }

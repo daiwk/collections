@@ -34,12 +34,12 @@
   <button type="button" class="link" data-all>显示全部 6 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="资深岗位的判断与协作">
   <table><thead><tr><th scope="col">方案</th><th scope="col">收益从哪里来</th><th scope="col">要交付的证据</th><th scope="col">什么结果会改变决定</th></tr></thead>
-  <tbody><tr><th scope="row">保持强基线 A</th><td data-label="收益从哪里来">没有迁移风险，保留现有资源</td><td data-label="要交付的证据">最新流量的质量、成本、尾时延</td><td data-label="什么结果会改变决定">独立切片证明新增价值足够大</td></tr>
-<tr><th scope="row">异步预计算 B</th><td data-label="收益从哪里来">将昂贵表示移出请求关键路径</td><td data-label="要交付的证据">覆盖率、更新周期、过期误差和存储</td><td data-label="什么结果会改变决定">新物品或时效请求大量依赖旧表示</td></tr>
-<tr><th scope="row">实时交互 C</th><td data-label="收益从哪里来">利用当次候选与最新意图</td><td data-label="要交付的证据">增量分数、峰值 p99、超时回退</td><td data-label="什么结果会改变决定">只有极少数请求获益或挤压主链路</td></tr>
-<tr><th scope="row">候选扩量 D</th><td data-label="收益从哪里来">把相同资源用来减少上游漏召</td><td data-label="要交付的证据">固定精排下的新增有效候选</td><td data-label="什么结果会改变决定">新增候选高度重复或下游无法消化</td></tr>
-<tr><th scope="row">选择性调用 E</th><td data-label="收益从哪里来">只在预期收益足够高时付实时成本</td><td data-label="要交付的证据">门槛、误路由、分桶净收益和回退结果</td><td data-label="什么结果会改变决定">流量漂移后高风险人群被系统性漏掉</td></tr>
-<tr><th scope="row">分阶段试验</th><td data-label="收益从哪里来">先缩小不可逆损失，再获取真实反馈</td><td data-label="要交付的证据">影子回放、灰度、监控人和回滚演练</td><td data-label="什么结果会改变决定">触发硬性护栏或关键证据不完整</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">保持强基线 A</th><td data-label="收益从哪里来"><span>没有迁移风险，保留现有资源</span></td><td data-label="要交付的证据"><span>最新流量的质量、成本、尾时延</span></td><td data-label="什么结果会改变决定"><span>独立切片证明新增价值足够大</span></td></tr>
+<tr><th scope="row">异步预计算 B</th><td data-label="收益从哪里来"><span>将昂贵表示移出请求关键路径</span></td><td data-label="要交付的证据"><span>覆盖率、更新周期、过期误差和存储</span></td><td data-label="什么结果会改变决定"><span>新物品或时效请求大量依赖旧表示</span></td></tr>
+<tr><th scope="row">实时交互 C</th><td data-label="收益从哪里来"><span>利用当次候选与最新意图</span></td><td data-label="要交付的证据"><span>增量分数、峰值 p99、超时回退</span></td><td data-label="什么结果会改变决定"><span>只有极少数请求获益或挤压主链路</span></td></tr>
+<tr><th scope="row">候选扩量 D</th><td data-label="收益从哪里来"><span>把相同资源用来减少上游漏召</span></td><td data-label="要交付的证据"><span>固定精排下的新增有效候选</span></td><td data-label="什么结果会改变决定"><span>新增候选高度重复或下游无法消化</span></td></tr>
+<tr><th scope="row">选择性调用 E</th><td data-label="收益从哪里来"><span>只在预期收益足够高时付实时成本</span></td><td data-label="要交付的证据"><span>门槛、误路由、分桶净收益和回退结果</span></td><td data-label="什么结果会改变决定"><span>流量漂移后高风险人群被系统性漏掉</span></td></tr>
+<tr><th scope="row">分阶段试验</th><td data-label="收益从哪里来"><span>先缩小不可逆损失，再获取真实反馈</span></td><td data-label="要交付的证据"><span>影子回放、灰度、监控人和回滚演练</span></td><td data-label="什么结果会改变决定"><span>触发硬性护栏或关键证据不完整</span></td></tr></tbody></table></div>
   <div class="case"><h3>让例子里的四个提案真正可比</h3>
 <p>每增加一个成功任务记 1 单位价值，B、C、D、E 每万次请求多花 15、24、20、18 单位，p99 分别是 130、235、185、175 ms。净增量依次为 30、46、35、42。先剔除超过 200 ms 的 C，剩余点估计中 E 最大。这里假设任务价值相同、分流无干扰，且成功不重复计入。</p>
 <p>若 E 比 D 多出的 7 单位对应置信区间为 [−5,19]，还不能肯定值得承担新路由器的维护成本。先在增量最明确的预注册人群中灰度，保留 D 作为等预算对照。若关键人群出现超出容忍度的回退，即使大盘为正也先暂停扩量。</p>
@@ -108,19 +108,21 @@
 <p>例如，在既有搜索服务中考虑加入实时重排。先用同一批请求和候选，对齐异步与实时路径的输入、分数和错误样本。若增益主要集中在可提前识别的模糊查询，可以只在这一类请求上尝试实时交互。若高峰尾延迟超出预算，则回退到预计算结果。离线回放用来选择实验方案，业务增量仍需随机对照验证。</p>
 <p>协作可以落在明确的交付物上。算法侧提供带版本的样本、指标和参考分数，平台侧提供分段耗时、硬件配置与回退开关，实验侧复核分流和归因窗口。三方使用同一批可重放请求，发现差异后，先找出最早偏离参照的处理阶段。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="technical-decisions-collaboration.html#work-2611-40416-tame">TAME · 每一步只退一点，为什么最后会退很多</a><a href="technical-decisions-collaboration.html#work-2611-12737-runway-inference-protocol">Runway · 一份压测能否支持这次上线</a><a href="technical-decisions-collaboration.html#work-mini-frontier-lab">Mini-Frontier-Lab · 一项长任务怎样交给下一位执行者</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2611-40416-tame">
-    <h3>TAME · 每一步只退一点，为什么最后会退很多</h3><div class="paper-meta"><time>2026-11-30</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.40416v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/agent-research/2611.40416-tame/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="technical-decisions-collaboration.html#work-2611-40416-tame">TAME · 每一步只退一点，为什么最后会退很多</a></h3><div class="paper-meta"><time>2026-11-30</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.40416v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/agent-research/2611.40416-tame/README.md" class="link">auto-research 研读记录</a></div>
     <p>只和上一版比较，若允许某类任务每次掉 1 分，连续五次就可能掉 5 分。TAME 将总体提升门槛与按类容忍度分开，并选择初始版本或历史最佳作锚点。反复查看同一批评测也会改变统计保证。</p>
 <p><strong>如何检验</strong>　重放一条总体上涨但少数类别连续下降的版本序列。比较上版、起始版和历史最佳三个参照下的接纳结果。保留一次未参与选型的独立复核。</p>
   </section>
 <section class="paper" id="work-2611-12737-runway-inference-protocol">
-    <h3>Runway · 一份压测能否支持这次上线</h3><div class="paper-meta"><time>2026-11-09</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.12737v2" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.12737-runway-inference-protocol/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="technical-decisions-collaboration.html#work-2611-12737-runway-inference-protocol">Runway · 一份压测能否支持这次上线</a></h3><div class="paper-meta"><time>2026-11-09</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.12737v2" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.12737-runway-inference-protocol/README.md" class="link">auto-research 研读记录</a></div>
     <p>把实验配置与服务目标写成可核对的输入，对现有压测输出执行验收和单位成本审计。复用旧报告之前，核对硬件、并行方式、输入长度、缓存和测量口径。</p>
 <p><strong>如何检验</strong>　给同一份报告分别换负载分布与硬件配置，检查系统是否拒绝错误复用。保留失败请求的成本，并让另一位同事从原始数据重算一次。</p>
   </section>
 <section class="paper" id="work-mini-frontier-lab">
-    <h3>Mini-Frontier-Lab · 一项长任务怎样交给下一位执行者</h3><div class="paper-meta"><time>2026-12-06</time><span class="tag t2">机制小实验</span><a href="https://mini-frontier-lab.ai/paper/mini-frontier-lab.pdf" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/agent-research/mini-frontier-lab/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="technical-decisions-collaboration.html#work-mini-frontier-lab">Mini-Frontier-Lab · 一项长任务怎样交给下一位执行者</a></h3><div class="paper-meta"><time>2026-12-06</time><span class="tag t2">机制小实验</span><a href="https://mini-frontier-lab.ai/paper/mini-frontier-lab.pdf" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/agent-research/mini-frontier-lab/README.md" class="link">auto-research 研读记录</a></div>
     <p>长程研究过程可以拆成连续阶段，通过可读取的检查点与记录交接。任务和硬件条件共同影响可比性。只看最终成功案例会忽略中途失败和交接损失。</p>
 <p><strong>如何检验</strong>　在同一阶段换一个未参与前序工作的执行者，只提供已交付的文档与检查点。按预先约定的任务集合统计完整完成率，把无法接手与接手后失败分开。</p>
   </section></section>

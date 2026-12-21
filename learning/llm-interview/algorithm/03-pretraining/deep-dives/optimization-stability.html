@@ -35,13 +35,13 @@
   <button type="button" class="link" data-all>显示全部 7 项</button>
   </div><div class="comparison-table" tabindex="0" role="region" aria-label="训练优化与稳定性">
   <table><thead><tr><th scope="col">方法</th><th scope="col">统计的历史</th><th scope="col">更新几何</th><th scope="col">主要代价与检查项</th></tr></thead>
-  <tbody><tr><th scope="row">SGD + Momentum</th><td data-label="统计的历史">一阶速度</td><td data-label="更新几何">沿历史合力走</td><td data-label="主要代价与检查项">对尺度敏感，检查学习率与动量约定</td></tr>
-<tr><th scope="row">AdaGrad</th><td data-label="统计的历史">累加每坐标梯度平方</td><td data-label="更新几何">稀疏出现的坐标保留较大步幅</td><td data-label="主要代价与检查项">累加器单调增长，后期可能过慢</td></tr>
-<tr><th scope="row">Adam</th><td data-label="统计的历史">指数平均的一阶与二阶原点矩</td><td data-label="更新几何">按坐标除以均方根</td><td data-label="主要代价与检查项">两份状态，加 L2 时正则也经过缩放</td></tr>
-<tr><th scope="row">AdamW</th><td data-label="统计的历史">同 Adam，另做衰减</td><td data-label="更新几何">每步额外乘 1−ηλ</td><td data-label="主要代价与检查项">衰减量随学习率日程改变，确认哪些参数免衰减</td></tr>
-<tr><th scope="row">Adafactor</th><td data-label="统计的历史">矩阵行列二阶统计</td><td data-label="更新几何">近似逐坐标预条件</td><td data-label="主要代价与检查项">状态由乘积降为和，损失细粒度相关结构</td></tr>
-<tr><th scope="row">Muon</th><td data-label="统计的历史">矩阵动量与近似极分解</td><td data-label="更新几何">调整奇异方向的相对尺度</td><td data-label="主要代价与检查项">多次矩阵乘法，向量与嵌入常另用 AdamW</td></tr>
-<tr><th scope="row">T-MUON</th><td data-label="统计的历史">相关矩阵组成三阶张量</td><td data-label="更新几何">变换域中逐切片处理</td><td data-label="主要代价与检查项">分组决定耦合对象，需控制额外算力</td></tr></tbody></table></div>
+  <tbody><tr><th scope="row">SGD + Momentum</th><td data-label="统计的历史"><span>一阶速度</span></td><td data-label="更新几何"><span>沿历史合力走</span></td><td data-label="主要代价与检查项"><span>对尺度敏感，检查学习率与动量约定</span></td></tr>
+<tr><th scope="row">AdaGrad</th><td data-label="统计的历史"><span>累加每坐标梯度平方</span></td><td data-label="更新几何"><span>稀疏出现的坐标保留较大步幅</span></td><td data-label="主要代价与检查项"><span>累加器单调增长，后期可能过慢</span></td></tr>
+<tr><th scope="row">Adam</th><td data-label="统计的历史"><span>指数平均的一阶与二阶原点矩</span></td><td data-label="更新几何"><span>按坐标除以均方根</span></td><td data-label="主要代价与检查项"><span>两份状态，加 L2 时正则也经过缩放</span></td></tr>
+<tr><th scope="row">AdamW</th><td data-label="统计的历史"><span>同 Adam，另做衰减</span></td><td data-label="更新几何"><span>每步额外乘 1−ηλ</span></td><td data-label="主要代价与检查项"><span>衰减量随学习率日程改变，确认哪些参数免衰减</span></td></tr>
+<tr><th scope="row">Adafactor</th><td data-label="统计的历史"><span>矩阵行列二阶统计</span></td><td data-label="更新几何"><span>近似逐坐标预条件</span></td><td data-label="主要代价与检查项"><span>状态由乘积降为和，损失细粒度相关结构</span></td></tr>
+<tr><th scope="row">Muon</th><td data-label="统计的历史"><span>矩阵动量与近似极分解</span></td><td data-label="更新几何"><span>调整奇异方向的相对尺度</span></td><td data-label="主要代价与检查项"><span>多次矩阵乘法，向量与嵌入常另用 AdamW</span></td></tr>
+<tr><th scope="row">T-MUON</th><td data-label="统计的历史"><span>相关矩阵组成三阶张量</span></td><td data-label="更新几何"><span>变换域中逐切片处理</span></td><td data-label="主要代价与检查项"><span>分组决定耦合对象，需控制额外算力</span></td></tr></tbody></table></div>
   <div class="case"><h3>裁完还有尖峰，怎样追到具体操作</h3>
 <p>图中若先把 (3, 4) 裁成 (0.6, 0.8)，首步 Adam 的两坐标仍各约为 1。裁剪可以保护后续矩估计，却无法给参数更新范数设同一个上界。记录原始梯度范数、裁剪系数、更新范数和更新与参数的范数比，能看到异常最早出现在哪一层。</p>
 <p>换成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><mi mathvariant="normal">diag</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>3</mn><mo separator="true">,</mo><mn>0.3</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">G=\operatorname{diag}(3,0.3)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">G</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm" style="margin-right:0.01389em;">diag</span></span><span class="mopen">(</span><span class="mord">3</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.3</span><span class="mclose">)</span></span></span></span>，精确极因子为单位阵，两条非零奇异方向变成等尺度。在这个恰好对角的例子里，逐元素符号法看起来相同。再左乘旋转矩阵，极因子随之旋转，逐元素取符号通常不保持这个性质。实际 Muon 的有限次迭代还会留下近似误差。</p>
@@ -159,14 +159,16 @@ s76,-153,76,-153s77,-151,77,-151c0.7,0.7,35.7,202,105,604c67.3,400.7,102,602.7,1
 <p>Kimi K2 报告指出部分注意力头可能出现极大的分数，MuonClip 用 QK-Clip 在参数更新后对相关投影权重施加控制。考虑一个无额外归一化的普通头，固定输入且查询和键都是无偏置线性投影。若观测峰值是目标四倍，两块投影同时乘二分之一，重算点积就变为四分之一。共享位置分支等结构不能直接照搬这个例子。</p>
 <p>遇到损失尖峰，先保留前一检查点、数据编号、随机状态和各卡日志。重放异常批，再替换成正常批。若只在某些样本出现，查标签数、掩码与超长输入。若同一层先出现极端分数，分开看投影范数、梯度和优化器状态。只看全局裁剪通过，不能排除个别头的前向异常。</p></section>
   <section id="research"><h2>研究进展</h2>
-  <p class="hint">日期取自论文首次公开记录。下方标记说明 auto-research 的验证范围。机制小实验只检查局部计算，完整训练、线上收益与跨任务迁移仍需单独验证。</p>
+  <div class="research-links"><a href="optimization-stability.html#work-2610-24938-t-muon">T-MUON · 哪些矩阵值得一起更新</a><a href="optimization-stability.html#work-2611-13545-stochastic-rounding">随机舍入 · 主权重已经动了，为什么前向没变</a></div>
+
+  <p class="hint">日期为首次公开时间。标签说明 auto-research 验证到哪一步，论文作者的实验结果另列出处。</p>
   <section class="paper" id="work-2610-24938-t-muon">
-    <h3>T-MUON · 哪些矩阵值得一起更新</h3><div class="paper-meta"><time>2026-10-18</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2610.24938" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2610.24938-t-muon/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="optimization-stability.html#work-2610-24938-t-muon">T-MUON · 哪些矩阵值得一起更新</a></h3><div class="paper-meta"><time>2026-10-18</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2610.24938" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2610.24938-t-muon/README.md" class="link">auto-research 研读记录</a></div>
     <p>把结构相关的梯度沿第三维堆叠，用可逆变换混合，再对各切片取极因子并逆变换。变换选择影响不同头或不同层如何交换方向信息。</p>
 <p><strong>如何检验</strong>　令变换为恒等，先与相同分组下逐切片更新对齐。再打乱分组，固定有效步幅和训练 token，比损失也比每步耗时。</p>
   </section>
 <section class="paper" id="work-2611-13545-stochastic-rounding">
-    <h3>随机舍入 · 主权重已经动了，为什么前向没变</h3><div class="paper-meta"><time>2026-11-10</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.13545v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.13545-stochastic-rounding/README.md" class="link">auto-research 研读记录</a></div>
+    <h3><a href="optimization-stability.html#work-2611-13545-stochastic-rounding">随机舍入 · 主权重已经动了，为什么前向没变</a></h3><div class="paper-meta"><time>2026-11-10</time><span class="tag t2">机制小实验</span><a href="https://arxiv.org/abs/2611.13545v1" class="link">论文原文</a><a href="https://github.com/daiwk/auto-research/blob/fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f/docs/foundation-models/2611.13545-stochastic-rounding/README.md" class="link">auto-research 研读记录</a></div>
     <p>若实数落在两个可表示值之间，按离下端的相对距离取上端，使重复量化的条件期望等于原值。它改变计算副本的分布，也引入额外噪声。</p>
 <p><strong>如何检验</strong>　固定同一组主权重和随机种子序列，比较最近舍入与随机舍入的均值偏差和方差。再独立测任务指标，单步无偏无法保证多步轨迹一致。</p>
   </section></section>
