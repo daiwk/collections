@@ -1,0 +1,16 @@
+{
+  "commit": "fb77e0f2bfc71820ac46a3b007cdd7ad0f36cd4f",
+  "reviewed": "2026-12-21",
+  "previous": "167d7f7dce53230b18f6d589c1ba21da8106ead3",
+  "additions": [
+    "google-nmr",
+    "livelock-governor",
+    "vam-memory-selection",
+    "closed-book-thinking",
+    "contention-aware-kv",
+    "rebasis-compression",
+    "apex-projection",
+    "curse-corpus",
+    "agre-rank"
+  ]
+}

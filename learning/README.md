@@ -6,11 +6,12 @@
 | --- | --- |
 | 按岗位查漏补缺 | [全部专题](llm-interview/index.html#catalog) 中选择「岗位重点」，再按优先级或阅读深度缩小范围 |
 | 模拟一轮社招面试 | [实战题单](llm-interview/practice/interview.html) 中先讲一个项目，再选岗位题、技术追问和手写题。独立作答后展开参考解法 |
-| 补公式推导和工程案例 | [深入讲义](llm-interview/deep-dives.html) 或 [Markdown 版目录](llm-interview/deep-dives.md) |
+| 补公式推导和工程案例 | [深入讲义](llm-interview/deep-dives.html) 或 [Markdown 版目录](llm-interview/deep-dives.md)。每章按时间线、变种对照、图解、实验、推导和自测展开 |
+| 跟进研究 | [最新选读](llm-interview/deep-dives.html#recent) 或[按论文跳到对应章节](llm-interview/deep-dives.html#papers)。每篇都附原文、固定版本的研读笔记和验证思路 |
 | 练代码、系统设计和故障诊断 | [交互练习](llm-interview/index.html#practice) 中调参数，检查极端输入下的行为 |
 | 复习线性注意力 | [成本与状态](Linear%20Attention交互讲解.html)、[商品历史](linear-attention-interactive.html)、[Gated DeltaNet 更新](Gated%20DeltaNet%20交互讲解.html) |
 
-## 本次整理
+## 从反馈信号到搜索智能体
 
 - [后训练与强化学习：从 next-token 到 RLVR](llm-interview/algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.md)　覆盖 SFT、Reward Model、RLHF、RLVR、PPO、GRPO、二元奖励、token 级信用分配、长度偏差与 pass@k。
 - [强化学习训练诊断：更新稀疏、遗忘与异步系统](llm-interview/training/training-systems/deep-dives/rl-systems-and-experiments.md)　覆盖 bf16 舍入、RL/SFT 更新抵消、AdamW/SGD/Muon、遗忘、异步 rollout、policy staleness、sampler/trainer 与 MoE 路由一致性。
@@ -20,7 +21,16 @@
 
 - [实战题源文件](llm-interview/_source/interview.json) 同时生成网页和社招 PDF。每题的 `lessons` 关联专题，岗位题的 `lessons` 也是目录中对应岗位的重点清单。`next` 指向接下来可练的题。
 - [专题源文件](llm-interview/_source/) 按方向维护。合并的上下篇仍各自保存原题、图和实验，由 [生成器](../gen_learning.py) 中的 `CHAPTERS` 组合，旧网址自动跳转到下篇。
-- [深入讲义](llm-interview/_source/deep-dives-README.md) 另有独立的 HTML、Markdown 和配图。修改这部分时同步更新各版本。
+- [深入讲义维护说明](llm-interview/_source/deep-dives-README.md) 介绍如何从章节 Markdown、图表配置与实验脚本生成网页，并核对 [auto-research](https://github.com/daiwk/auto-research) 的新增工作。
+
+只检查上次研读以来的清单变化，可在仓库根目录执行 `python3 learning/check_research.py`。检查只读，推荐的章节需要结合论文内容确认。
+
+只构建学习资料时，以下命令会更新讲义网页并导出完整的 `deep-dives.pdf` 与社招题单 `learning.pdf`。需要 Node.js、Python Playwright、pypdf 和本机 Chrome 或 Chromium。
+
+```bash
+source ~/envtest/bin/activate
+LEARNING_ONLY=1 SKIP_GIT=1 bash gen_pdfs.sh
+```
 
 在仓库根目录执行 `python3 gen_learning.py` 可更新网页和 GitBook 目录。生成全套 PDF 还需安装 Pandoc、XeLaTeX 和脚本所用字体。在本机可运行以下命令。
 

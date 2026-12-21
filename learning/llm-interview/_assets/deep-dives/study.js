@@ -101,6 +101,13 @@ function followFigure(fig){
  const x=(Math.min(...centers)+Math.max(...centers))/2
  pane.scrollLeft=x*svg.clientWidth/748-pane.clientWidth/2
 }
+// The offline build uses the same diagram, exercise and math renderers as the browser.
+if (typeof document === 'undefined') {
+ module.exports={icon,esc,pad,diagram,labMath,labBars,typeset}
+} else {
+ bindStudyControls()
+}
+function bindStudyControls(){
 document.addEventListener('input',e=>{
  const experiment=e.target.closest('[data-lab]')
  if(experiment)updateLab(experiment)
@@ -136,3 +143,4 @@ function enableNotes(){
 const modal=$('#modal')
 document.addEventListener('click',e=>{if(e.target.closest('[data-do="close"]'))modal.close()})
 enableNotes()
+}

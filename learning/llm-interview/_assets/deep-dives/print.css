@@ -1,0 +1,76 @@
+/* A4 reader. Do not inherit the phone breakpoints in the screen stylesheet. */
+@page{
+  size:A4;margin:16mm 18mm 19mm;
+  @bottom-left{content:"大模型交互讲义    /    从注意力到在线决策";font:9pt "PingFang SC",sans-serif;color:#526888}
+  @bottom-right{content:counter(page)"   /   " counter(pages);font:9pt system-ui;color:#526888}
+}
+*{box-sizing:border-box}
+body{color:#203553;font:10.5pt/1.72 "PingFang SC","Noto Sans CJK SC",sans-serif;margin:0}
+a{color:#164fc3;text-decoration:none}
+.contents{padding:6mm 0 0}
+.eyebrow,.heading span{font-size:10pt;color:#1854cf;letter-spacing:.04em}
+.contents h1{font-size:25pt;margin:9pt 0}
+.contents p{max-width:44em;color:#4a6080}
+.contents section{border-top:1px solid #aec5e9;margin:1.4em 0;padding:6pt 0;border-bottom:1px solid #b9cae5}
+.contents section a{display:flex;align-items:baseline;font-size:10.5pt;color:#142440;line-height:1.85}
+.contents section i{flex:1;border-bottom:1px dotted #bacbe5;margin:0 9px}
+.contents section span{width:2em;text-align:right;color:#385072;font:10pt monospace}
+.contents b{display:inline-block;width:34px;font:600 10pt monospace;color:#1854cf}
+article{break-before:page}
+.heading{border-bottom:1px solid #a8bfe1;margin-bottom:14pt}
+.heading>a{float:right;font-size:9pt}
+.heading p,.intro p{color:#415779}
+h1,h2,h3,summary{line-height:1.4;margin:1.2em 0 .55em;color:#142440;break-after:avoid}
+h1{font-size:20pt;margin:.5em 0}
+h2{font-size:14pt}
+h3{font-size:12pt}
+h2 small{font:600 11pt monospace;color:#245ae0;margin-right:10px}
+p{margin:6pt 0;orphans:2;widows:2}
+.timeline>div{display:grid;grid-template-columns:78px 1fr;align-items:baseline;break-inside:avoid}
+.timeline b,.diagram b,.solution strong{color:#17448f}
+.timeline p{margin:4px 0}
+.comparison-plot,.diagram,.experiment{margin:14pt 0;padding:9pt;border:1px solid #c7d8f4;border-radius:7pt;break-inside:avoid}
+.comparison-plot img,.drawing svg{width:100%;display:block}
+.comparison-plot img{max-height:64mm}
+figcaption,.experiment,.sources,.paper-meta,.hint{font-size:9.5pt}
+figcaption{color:#385072}
+.diagram .drawing svg{max-height:89mm;margin:10px 0;font-size:16px}
+.block rect{fill:#fff;stroke:#9eb4d7;stroke-width:1.4px}
+.block text{fill:#203963}
+.block .tensor{fill:#50678d;font-size:13px}
+.block.lit rect{fill:#2258d5;stroke:#164abe}
+.block.lit text{fill:white}
+.diagram figcaption p{margin:4pt 0}
+.experiment{background:#f4f8ff}
+.experiment h3{margin-top:4pt}
+.controls label{display:inline-block;margin:0 12pt 4pt 0;color:#164596}
+.labresult{padding:7pt;background:white}
+.labresult svg{display:block;max-width:100%;max-height:72mm}
+.meter-list>div{display:grid;grid-template-columns:125px 1fr 82px;gap:9px;align-items:center;font-size:9pt}
+.meter-list>div>div{background:#e4edff}
+.meter-list i{display:block;background:#245ae0;height:10px}
+table{border-collapse:collapse;width:100%;font-size:9.4pt;line-height:1.58;overflow-wrap:anywhere}
+.comparison-table table{table-layout:fixed}
+.comparison-table th:first-child{width:19%}
+.comparison-table th:nth-child(2){width:24%}
+.comparison-table th:nth-child(3){width:25%}
+thead{display:table-header-group;break-after:avoid}
+tr{break-inside:avoid}
+th,td{text-align:left;vertical-align:top;padding:6pt 5pt;border:1px solid #d5dfed}
+thead th{background:#edf4ff;color:#1e4585}
+.katex{font-size:1.04em}
+.katex-display{margin:0}
+.katex-display>.katex{display:inline-block;min-width:100%}
+.equation,pre{break-inside:avoid;margin:8pt 0}
+.equation{border-left:2pt solid #81a5e0;background:#f4f7fc;padding:9pt 5pt;text-align:center}
+pre{font:9pt/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:9pt;border:1px solid #d6e0f2}
+.paper{break-inside:avoid}
+.paper-meta{display:flex;gap:13px;color:#506284;break-after:avoid}
+.paper-meta span{color:#086757}
+.paper p:last-child,.drill,.recap{background:#f2f6fc;padding:8pt 12pt;border-left:2pt solid #82a5df}
+.drill,.recap{margin:9pt 0}
+.drill,.qa:not(:has(pre)){break-inside:avoid}
+summary{display:block;font-weight:600}
+.warning,.warning strong{color:#924514}
+.sources ul{padding-left:15pt;margin:5pt 0;columns:2;column-gap:24pt;line-height:1.5}
+.sources li{break-inside:avoid}

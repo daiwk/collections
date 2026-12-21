@@ -610,3 +610,51 @@ window.addLabs({
     `<p>至少需要 <strong>${Math.ceil(Math.log(.05)/Math.log1p(-target/10000))}</strong> 次独立且零超时的观测，才能把这个上界压到目标以内。${upper>target?'当前证据还不够。':'在这些假设下达到统计门槛，仍须单独验证业务增量。'}</p>`
  }}
 })
+
+window.addLabs({
+  p7: {
+    title: '验证器放行的答案中，多少是真的？',
+    intro: '固定 10,000 次尝试。分别改变模型真实成功率和验证器的两种错误，观察通过率能否代表正确率。',
+    inputs: [['真实成功率 (%)',0,100,1,1],['错误答案误放率 (%)',0,10,0.1,2],['正确答案漏判率 (%)',0,100,1,0]],
+    render: ([success,fp,fn]) => {
+      const good = success * (100-fn), bad = (100-success)*fp, total = good + bad
+      const fmt = n => n.toFixed(2)+'%'
+      return labBars([['正确且放行',good],['错误却放行',bad]],1) +
+        `<p>预期通过率为 <strong>${fmt(total/100)}</strong>。${total ? `放行队列中的正确率为 <strong>${fmt(100*good/total)}</strong>，错误占 ${fmt(100*bad/total)}。` : '没有放行样本，无法定义队列精确率。'}</p>` +
+        '<p>这里显示期望数量。被放行的样本还会经过选择和训练，真实训练收益需要另行评估。</p>'
+    }
+  },
+  p8: {
+    title: '梯度每步都非零，BF16 何时才看得见？',
+    intro: '起点 0.02001953125 正好在 BF16 格点上。每步加相同的正增量，对比保留 FP32 主权重与每步直接写回 BF16 两条路径。',
+    inputs: [['单步增量（百万分之一）',1,40,1,10],['累积步数',1,120,1,7]],
+    render: ([micro,n]) => {
+      // All slider values keep the experiment in [2^-6, 2^-5).
+      const ulp = 2**-13, start = 164*ulp, step = Math.fround(micro/1e6)
+      const bf = x => {
+        const lower = Math.floor(x/ulp), rest = x/ulp-lower
+        return (lower + Number(rest > 0.5 || (rest === 0.5 && lower%2 === 1))) * ulp
+      }
+      let master = start, direct = start, first = null
+      for (let i = 1; i <= n; i++) {
+        master = Math.fround(master + step)
+        direct = bf(Math.fround(direct + step))
+        if (first === null && bf(master) !== start) first = i
+      }
+      return labBars([['主权重位移',(master-start)/ulp],['前向副本位移',(bf(master)-start)/ulp],['直接写回位移',(direct-start)/ulp]],3) +
+        `<p>单位为格，一格约为 0.00012207。${first ? `前向副本在第 <strong>${first}</strong> 步首次改变。` : '主权重已有变化，前向副本仍在初始格点。'}直接写回路径每步都会丢掉格点之间的余量。</p>` +
+        '<p>恒定同向步长只用于隔离舍入。改动学习率、方向和动量会改变首次跨格的时刻。</p>'
+    }
+  },
+  a7: {
+    title: '答对以后，漏掉证据会扣多少分？',
+    intro: '固定 10 条私有事实和两次压缩。每次按当时可获得却未写入新笔记的事实计数。将答案改为错误，观察门控如何改变奖励。',
+    inputs: [['最终正确（0 否，1 是）',0,1,1,1],['报告遗漏条数',0,10,1,2],['首次压缩丢失条数',0,10,1,1],['再次压缩丢失条数',0,10,1,3]],
+    render: ([ok,miss,one,two]) => {
+      const q = miss/10, l = (one+two)/20, r = ok*(1-0.2*q-0.1*l)
+      return labBars([['报告扣分项',0.2*q],['压缩扣分项',0.1*l],['门控后奖励',r]],3) +
+        `<p>缺失率 Q = ${q.toFixed(2)}，平均压缩损失 L = ${l.toFixed(2)}。奖励 = ${ok} × (1 − 0.2 × ${q.toFixed(2)} − 0.1 × ${l.toFixed(2)}) = <strong>${r.toFixed(3)}</strong>。</p>` +
+        `<p>${ok ? '任意答对轨迹在此设置下至少有 0.7 分。答对组内部仍可按证据质量区分。' : '答错时，写再详细的报告也无法得到辅助分。整组答错就没有组内奖励差。'}</p>`
+    }
+  }
+})

@@ -1,5 +1,6 @@
 [
   {
+    "code": "B1",
     "id": "transformer-attention",
     "title": "Transformer 与手写注意力",
     "summary": "从一个 token 的前向计算走到交叉熵梯度，能写、能测，也能解释每个维度。",
@@ -15,6 +16,7 @@
     ]
   },
   {
+    "code": "B2",
     "id": "rope-long-context",
     "title": "RoPE 与长上下文",
     "summary": "区分位置外推、注意力读写、稀疏选择和长文理解，能定位扩窗后的退化。",
@@ -29,6 +31,7 @@
     ]
   },
   {
+    "code": "B3",
     "id": "pretraining-data-scaling",
     "title": "预训练数据与 Scaling Laws",
     "summary": "从原始语料到有效训练 token，在固定预算下设计可解释的对照实验。",
@@ -43,6 +46,7 @@
     ]
   },
   {
+    "code": "B4",
     "id": "optimization-stability",
     "title": "训练优化与稳定性",
     "summary": "从 AdamW 更新式出发，解释异常梯度、精度选择和 Kimi K2 的 QK-Clip。",
@@ -57,6 +61,7 @@
     ]
   },
   {
+    "code": "B5",
     "id": "distributed-training-memory",
     "title": "分布式训练与显存预算",
     "summary": "拿到卡数、拓扑、序列长度和优化器配置，估出容量下界，再解释真实吞吐差距。",
@@ -71,6 +76,7 @@
     ]
   },
   {
+    "code": "B6",
     "id": "moe-routing-expert-parallel",
     "title": "MoE 路由与专家并行",
     "summary": "沿一个 token 从路由、分发、专家计算到结果聚合，区分模型容量、实际计算与通信。",
@@ -84,6 +90,7 @@
     ]
   },
   {
+    "code": "B7",
     "id": "inference-cache-deployment",
     "title": "推理、缓存与部署",
     "summary": "估算并发上限，定位首字与逐字时延，验证共享前缀、压缩与采样优化是否保持预期语义。",
@@ -100,6 +107,7 @@
     ]
   },
   {
+    "code": "P1",
     "id": "sft-lora",
     "title": "指令微调与 LoRA",
     "summary": "先问示范从哪里来、模型该预测哪些词，再决定更新哪些参数。能在白板上标出标签、算出参数量、排查训练后退化。",
@@ -114,6 +122,7 @@
     ]
   },
   {
+    "code": "P2",
     "id": "reward-modeling-verifiers",
     "title": "奖励建模与验证器",
     "summary": "人能比较、程序能验、过程能定位，三种反馈的成本和盲点不同。先证明打分可信，再用它选答案或更新策略。",
@@ -128,6 +137,7 @@
     ]
   },
   {
+    "code": "P3",
     "id": "policy-gradient-ppo",
     "title": "策略梯度与 PPO",
     "summary": "把文本生成看成逐词决策，推导奖励怎样影响每一个动作。重点分清旧策略、参考策略、价值估计和裁剪各自解决的问题。",
@@ -140,6 +150,7 @@
     ]
   },
   {
+    "code": "P4",
     "id": "dpo-offline-preference",
     "title": "DPO 与离线偏好",
     "summary": "从正则化最优策略推到偏好对损失，再判断手里的点击日志能否充当偏好数据。DPO 与在线 PPO 是两条可选路径。",
@@ -152,6 +163,7 @@
     ]
   },
   {
+    "code": "P5",
     "id": "grpo-reasoning-rl",
     "title": "GRPO 与推理强化学习",
     "summary": "同一题采多条回答，用组内差异估计优势。沿着零方差、长度偏差、探索不足和训练不稳四个问题，比较不同方法的修改位置。",
@@ -167,6 +179,7 @@
     ]
   },
   {
+    "code": "P6",
     "id": "rl-training-evaluation",
     "title": "训练系统与评测诊断",
     "summary": "把采样、打分、更新和独立评测串起来，分清学习是否有效、系统是否更快、测量是否可信。能给出下一步排查顺序和停止条件。",
@@ -181,6 +194,38 @@
     ]
   },
   {
+    "code": "P7",
+    "id": "post-training-rl-from-ground-up",
+    "title": "后训练与强化学习：从 next-token 到 RLVR",
+    "summary": "用同一条生成序列拆解 SFT、偏好与结果反馈，算清奖励噪声、基线抵消和多次采样的作用。",
+    "path": "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.html",
+    "markdown": "algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.md",
+    "lessons": [
+      "sft-loss-mask",
+      "reward-model-verifier",
+      "rlhf-ppo",
+      "grpo",
+      "on-policy-distillation",
+      "pass-at-k"
+    ]
+  },
+  {
+    "code": "P8",
+    "id": "rl-systems-and-experiments",
+    "title": "强化学习训练诊断：更新稀疏、遗忘与异步系统",
+    "summary": "沿着梯度、主权重、采样策略与路由逐层定位误差，用受控实验区分参数变化、能力遗忘与数值偏移。",
+    "path": "training/training-systems/deep-dives/rl-systems-and-experiments.html",
+    "markdown": "training/training-systems/deep-dives/rl-systems-and-experiments.md",
+    "lessons": [
+      "training-mixed-precision",
+      "muon-optimizer",
+      "moe-routing",
+      "grpo",
+      "diagnose-gpu-step"
+    ]
+  },
+  {
+    "code": "A1",
     "id": "vector-retrieval-reranking",
     "title": "向量检索与重排",
     "summary": "把“没搜到”拆成三次判断。表示能否区分相关性，索引能否找回近邻，排序能否把答案送进有限的窗口？",
@@ -196,6 +241,7 @@
     ]
   },
   {
+    "code": "A2",
     "id": "rag-evidence-attribution",
     "title": "RAG 与证据归因",
     "summary": "以“哪条规则适用于这张订单”为例，从文档版本、检索、上下文组装一路追到逐句引用。每一步都应能单独重放。",
@@ -209,6 +255,7 @@
     ]
   },
   {
+    "code": "A3",
     "id": "agent-tools-reliability",
     "title": "Agent 工具与可靠性",
     "summary": "从“猜你想看”走到“替你完成任务”。以购物助手为例，区分可学习的策略、可验证的动作和必须由系统维护的状态。",
@@ -224,6 +271,7 @@
     ]
   },
   {
+    "code": "A4",
     "id": "evaluation-online-experiments",
     "title": "评测与在线实验",
     "summary": "先定义什么算完成，再判断评分是否可信，最后用随机实验验证真实收益。一次改动要能回答“谁受益、效应多大、代价是什么”。",
@@ -239,6 +287,7 @@
     ]
   },
   {
+    "code": "A5",
     "id": "serving-cost",
     "title": "推理服务与成本",
     "summary": "把单机优化放回线上链路，解释不同负载下谁在排队、谁占显存、哪些请求真正达到了体验目标。",
@@ -253,6 +302,7 @@
     ]
   },
   {
+    "code": "A6",
     "id": "generative-recommendation",
     "title": "搜索推荐与生成式推荐",
     "summary": "从生成查询、类目和语义 ID 到直接生成整页列表。重点比较候选可达性、用户反馈偏差、训练目标和线上代价。",
@@ -272,6 +322,22 @@
     ]
   },
   {
+    "code": "A7",
+    "id": "self-improving-search-agents",
+    "title": "自我提升搜索 Agent：Policy-Guided Task Synthesis",
+    "summary": "追踪 Cirrus 从证据图合成难题、验证轨迹到异步更新的全过程，区分找到证据、保留证据和答对问题。",
+    "path": "agents/agent-tools/deep-dives/self-improving-search-agents.html",
+    "markdown": "agents/agent-tools/deep-dives/self-improving-search-agents.md",
+    "lessons": [
+      "agent-tool-design",
+      "agent-loop",
+      "agent-context-budget",
+      "agent-rag-evidence",
+      "grpo"
+    ]
+  },
+  {
+    "code": "S1",
     "id": "inference-compilation-debugging",
     "title": "在线推理与编译排障",
     "summary": "把一次请求按共享前缀和独立候选拆开。先证等价，再谈时延、容量和是否值得实时调用。",
@@ -286,6 +352,7 @@
     ]
   },
   {
+    "code": "S2",
     "id": "technical-decisions-collaboration",
     "title": "资深岗位的判断与协作",
     "summary": "把质量、时延、成本和实验可信度纳入同一项技术决策。为跨团队协作定义交付物、验收指标和停止条件。",

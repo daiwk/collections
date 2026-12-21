@@ -5,6 +5,7 @@ repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$repo_dir"
 python_bin=${PYTHON:-python3}
 pdf_output_dir=${PDF_OUTPUT_DIR:-"$HOME/Downloads/同步空间/daiwk_llm_pdfs"}
+learning_only=${LEARNING_ONLY:-0}
 
 if [[ ${SKIP_GIT:-0} != 1 ]] && [[ -n $(git diff --cached --name-only) ]]; then
     printf '%s\n' 'The Git index already contains changes; commit or unstage them before running this script.' >&2
@@ -19,7 +20,14 @@ command -v xelatex >/dev/null
 build_dir=$(mktemp -d "$repo_dir/.pdf-build.XXXXXX")
 trap 'rm -rf -- "$build_dir"' EXIT
 
-"$python_bin" gen_dot_sub.py
+if [[ $learning_only == 1 ]]; then
+    # Refresh the reader first, so gen_learning can validate all cross-links.
+    export PYTHONDONTWRITEBYTECODE=1
+    node learning/render_dives.js
+    "$python_bin" learning/print_dives.py "$build_dir/deep-dives.pdf"
+else
+    "$python_bin" gen_dot_sub.py
+fi
 "$python_bin" gen_learning.py --interview-pdf-input "$build_dir/learning.md"
 pandoc "$build_dir/learning.md" --pdf-engine=xelatex -V CJKmainfont='Heiti SC' \
     -V mainfont='Times New Roman' -V geometry:margin=0.8in -V papersize=a4 \
@@ -39,30 +47,32 @@ change_format() {
     )
 }
 
-change_format pre_llm pre_llm 1.1
-change_format llm_intro llm_intro 1.2
-change_format llm_archs llm_archs 1.3
-change_format llm_sft_and_usages llm_sft_and_usages 1.4
-change_format llm_alignment llm_alignment 1.5
-change_format llm_multimodal llm_multimodal 1.6
-change_format llm_recommend llm_recommend 1.7
-change_format llm_o1 llm_o1 1.8
-change_format llm_others llm_others 1.9
+if [[ $learning_only != 1 ]]; then
+    change_format pre_llm pre_llm 1.1
+    change_format llm_intro llm_intro 1.2
+    change_format llm_archs llm_archs 1.3
+    change_format llm_sft_and_usages llm_sft_and_usages 1.4
+    change_format llm_alignment llm_alignment 1.5
+    change_format llm_multimodal llm_multimodal 1.6
+    change_format llm_recommend llm_recommend 1.7
+    change_format llm_o1 llm_o1 1.8
+    change_format llm_others llm_others 1.9
 
-change_format recommend recommend 2
-change_format llm_rec_summary llm_rec_summary 3
-change_format llm_note llm_note 4
-change_format llm_agentic llm_agentic 5
-change_format llm_math llm_math 6
-change_format int-ml int-ml 8
-change_format full collections 9
-change_format bitter_lesson bitter_lesson 00
-# Preserve Unicode symbols and wrap long fenced prompts in the video notes.
-cat > "$build_dir/ai_videos.tex" <<'TEX'
+    change_format recommend recommend 2
+    change_format llm_rec_summary llm_rec_summary 3
+    change_format llm_note llm_note 4
+    change_format llm_agentic llm_agentic 5
+    change_format llm_math llm_math 6
+    change_format int-ml int-ml 8
+    change_format full collections 9
+    change_format bitter_lesson bitter_lesson 00
+    # Preserve Unicode symbols and wrap long fenced prompts in the video notes.
+    cat > "$build_dir/ai_videos.tex" <<'TEX'
 \usepackage{fvextra}
 \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small,breaksymbolleft={}}
 TEX
-change_format ai_videos ai_videos 01 -V monofont=Menlo -H ai_videos.tex
+    change_format ai_videos ai_videos 01 -V monofont=Menlo -H ai_videos.tex
+fi
 mkdir -p "$pdf_output_dir"
 mv "$build_dir"/*.pdf "$pdf_output_dir/"
 printf 'PDFs generated in %s\n' "$pdf_output_dir"
@@ -71,7 +81,14 @@ if [[ ${SKIP_GIT:-0} == 1 ]]; then
     exit 0
 fi
 
-git add -- learning assets posts gen_pdfs.sh gen_dot_sub.py gen_learning.py publish deep-research-assets notes
-git commit -m "${COMMIT_MESSAGE:-x}"
+if [[ $learning_only == 1 ]]; then
+    # Don't regenerate or publish unrelated posts and assets in a lecture update.
+    paths=(learning gen_pdfs.sh posts/7.learning.md)
+    git add -- "${paths[@]}"
+    git commit --only -m "${COMMIT_MESSAGE:-Update learning lectures}" -- "${paths[@]}"
+else
+    git add -- learning assets posts gen_pdfs.sh gen_dot_sub.py gen_learning.py publish deep-research-assets notes
+    git commit -m "${COMMIT_MESSAGE:-x}"
+fi
 git push
 
