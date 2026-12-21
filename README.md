@@ -49,6 +49,7 @@
 * [1.7 大模型与推荐系统论文追踪 (LLM for Recommendation)](https://www.daiwk.net/1.7.llm_recommend)
 * [2. 推荐系统全链路体系 (召回 / 粗排 / 精排 / 重排)](https://www.daiwk.net/2.recommend)
 * [3. 大模型 + 搜广推工业界个人深度总结](https://www.daiwk.net/3.llm_rec_summary)
+* [ReMynd](https://remyndai.com) - macOS 桌面应用，为你和你的 AI Agent 提供本地照相记忆。捕获当前窗口并在 Mac 本地进行语音转录，默认保存在你的电脑上。
 
 ### 三、Agentic AI 与上下文工程
 * [5. 大模型 Agentic 全景 (Memory / Tool / Planning / RAG / Agentic RL / Deep Research / Harness)](https://www.daiwk.net/5.llm_agentic)
