@@ -409,7 +409,7 @@ BPE 全称 Byte Pair Encoding。每一轮在当前符号序列中找出现最多
 + Q：中文、代码、数学的 tokenizer 怎么评估？
 + A：同时看分域 tokens/byte、最长样本分位数、特殊 token 隔离、可逆性，以及可比预算下的实际困惑度与任务指标。 BPE 每轮减少的是当前语料中的 token 数。词表变大还会增加词向量和输出层的成本，实际压缩率要按中文、代码、数字等场景分别评估。
 
-## 交叉熵和 ppl
+### 交叉熵和 ppl
 
 ![](../assets/notes-learning/crossentropy-ppl.png)
 
@@ -419,3 +419,17 @@ BPE 全称 Byte Pair Encoding。每一轮在当前符号序列中找出现最多
 
 + Q：怎样比较两个 tokenizer 下语言模型的熵？
 + A：固定同一批原始文本和边界，汇总 log-likelihood 后用原始字节数归一化得到 bits/byte，并记录处理上下文和控制标记的口径。 困惑度将平均对数损失转回指数尺度。它适合相同数据与分词口径下的语言预测比较，具体问答质量还应在任务上测试。
+
+### attnention
+
+![](../assets/notes-learning/attn.png)
+
++ Q：训练看到完整序列为什么还能自回归？
++ A：所有位置并行运算，因果掩码约束每个位置的感受野，目标移位确保位置 $$i$$ 预测 $$x_{i+1}$$。 注意力把匹配强度转换成加权读取。因果掩码决定能看哪些位置，Q、K 决定怎么匹配，V 决定取回什么内容，这三个作用需要分别理解。
+
+### rmsnorm+residual
+
+![](../assets/notes-learning/rmsnorm-residual.png)
+
+g 是 RMSNorm 的可学习缩放向量，也叫 gain 或 $$\gamma$$，通常对应代码里的 weight。如果隐藏维度是d，那么g就有d个参数，每个维度一个
+

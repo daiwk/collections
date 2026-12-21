@@ -4,6 +4,14 @@
 
 [打开交互目录](deep-dives.html)
 
+## 新增专题 · 后训练与自我提升搜索
+
+这组讲义整理了一篇从零讲解后训练与 RL 的长文，以及一篇关于搜索 Agent 自我提升的论文。建议先读 RL 主线，再读训练诊断，最后看搜索 Agent 如何把任务合成、证据和异步 GRPO 串起来。
+
+- [后训练与强化学习：从 next-token 到 RLVR](algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.md)
+- [强化学习训练诊断：更新稀疏、遗忘与异步系统](training/training-systems/deep-dives/rl-systems-and-experiments.md)
+- [自我提升搜索 Agent：Policy-Guided Task Synthesis](agents/agent-tools/deep-dives/self-improving-search-agents.md)
+
 ## 技术演进 · 从并行训练到可验证的多步任务
 
 - **2017–20**　注意力缩短了远距离信息的传递路径，大规模自回归预训练可以复用同一种预测目标。数据与算力的分配随之成为主要问题。 [Transformer 与手写注意力](algorithm/01-transformer/deep-dives/transformer-attention.md)

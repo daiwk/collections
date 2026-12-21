@@ -10,6 +10,12 @@
 | 练代码、系统设计和故障诊断 | [交互练习](llm-interview/index.html#practice) 中调参数，检查极端输入下的行为 |
 | 复习线性注意力 | [成本与状态](Linear%20Attention交互讲解.html)、[商品历史](linear-attention-interactive.html)、[Gated DeltaNet 更新](Gated%20DeltaNet%20交互讲解.html) |
 
+## 本次整理
+
+- [后训练与强化学习：从 next-token 到 RLVR](llm-interview/algorithm/04-posttraining/deep-dives/post-training-rl-from-ground-up.md)　覆盖 SFT、Reward Model、RLHF、RLVR、PPO、GRPO、二元奖励、token 级信用分配、长度偏差与 pass@k。
+- [强化学习训练诊断：更新稀疏、遗忘与异步系统](llm-interview/training/training-systems/deep-dives/rl-systems-and-experiments.md)　覆盖 bf16 舍入、RL/SFT 更新抵消、AdamW/SGD/Muon、遗忘、异步 rollout、policy staleness、sampler/trainer 与 MoE 路由一致性。
+- [自我提升搜索 Agent：Policy-Guided Task Synthesis](llm-interview/agents/agent-tools/deep-dives/self-improving-search-agents.md)　覆盖本地搜索环境、证据图、两种任务合成循环、SFT 冷启动、outcome-gated reward、compaction retention 与异步 GRPO。
+
 ## 更新讲义
 
 - [实战题源文件](llm-interview/_source/interview.json) 同时生成网页和社招 PDF。每题的 `lessons` 关联专题，岗位题的 `lessons` 也是目录中对应岗位的重点清单。`next` 指向接下来可练的题。
