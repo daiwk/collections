@@ -446,4 +446,370 @@ RoPE 可以想成给成对的数字安装一个按位置转动的指针。查询
 
 ![](../assets/notes-learning/rope.png)
 
+详见最后
+
+
+# RoPE 笔记：从旋转直觉到公式与实现
+
+RoPE（Rotary Position Embedding，旋转位置编码）的核心是：**根据 token 的位置旋转 Q、K，使它们的点积同时受到内容和相对位置的影响。**
+
+这份笔记围绕四个问题展开：为什么要旋转、为什么旋转矩阵长这样、频率是否可学习，以及 Q 是 `bs × d` 时怎么计算。
+
+## 1. 为什么旋转能把位置带进注意力？
+
+注意力打分的核心是 Q、K 的点积：
+
+XXX
+q^\top k=\|q\|\,\|k\|\cos\phi
+XXX
+
+其中 $$\phi$$ 是两者的夹角。
+
+把 Q、K 想成两根箭头。旋转保持箭头长度不变，但能改变两者的夹角，因此也能改变点积。RoPE 用 token 的位置决定旋转角度，把位置信息带进注意力分数。
+
+标准用法是在得到 Q、K 后，对它们应用 RoPE，再计算注意力：
+
+```text
+隐藏状态 → Q、K、V 投影 → 对 Q、K 应用 RoPE → 注意力打分 → softmax → 加权求和 V
+```
+
+标准 RoPE 通常不旋转 V。
+
+## 2. 为什么二维旋转矩阵是这个形式？
+
+二维向量可以分解为两个坐标轴方向：
+
+XXX
+q=\begin{bmatrix}x\\y\end{bmatrix}
+=x\begin{bmatrix}1\\0\end{bmatrix}
++y\begin{bmatrix}0\\1\end{bmatrix}
+XXX
+
+逆时针旋转 $$\theta$$ 后：
+
+- 横轴单位向量 $$[1,0]^\top$$ 变成 $$[\cos\theta,\sin\theta]^\top$$。
+- 纵轴单位向量 $$[0,1]^\top$$ 变成 $$[-\sin\theta,\cos\theta]^\top$$，因为它原本朝向 $$\pi/2$$，旋转后的方向是 $$\pi/2+\theta$$。
+
+矩阵的两列分别表示两个单位向量变换后的结果，所以：
+
+XXX
+\boxed{
+R(\theta)=
+\begin{bmatrix}
+\cos\theta&-\sin\theta\\
+\sin\theta&\cos\theta
+\end{bmatrix}
+}
+XXX
+
+作用在一个列向量上：
+
+XXX
+\boxed{
+R(\theta)\begin{bmatrix}x\\y\end{bmatrix}
+=\begin{bmatrix}
+x\cos\theta-y\sin\theta\\
+x\sin\theta+y\cos\theta
+\end{bmatrix}
+}
+XXX
+
+例如转 $$90^\circ$$ 时，$$[x,y]^\top$$ 变成 $$[-y,x]^\top$$，朝右的 $$[1,0]^\top$$ 就变成朝上的 $$[0,1]^\top$$。
+
+旋转矩阵有三个关键性质：
+
+XXX
+R(\theta)^\top=R(-\theta)
+XXX
+
+XXX
+R(a)R(b)=R(a+b)
+XXX
+
+XXX
+R(\theta)^\top R(\theta)=I
+XXX
+
+它们分别表示：转置等于反向旋转、连续旋转的角度可以相加，以及旋转保持长度与同角度旋转下的点积。
+
+## 3. RoPE 为什么会出现相对位置 n − m？
+
+先只看一对二维特征。设 Q 所在位置是 $$m$$，K 所在位置是 $$n$$，这一对特征的旋转频率是 $$\omega$$：
+
+XXX
+\tilde q_m=R(m\omega)q_m,\qquad
+\tilde k_n=R(n\omega)k_n
+XXX
+
+两者分别旋转 $$m\omega$$ 和 $$n\omega$$。计算点积：
+
+XXX
+\begin{aligned}
+\tilde q_m^\top\tilde k_n
+&=q_m^\top R(m\omega)^\top R(n\omega)k_n\\
+&=q_m^\top R(-m\omega)R(n\omega)k_n\\
+&=\boxed{q_m^\top R((n-m)\omega)k_n}
+\end{aligned}
+XXX
+
+**分别按绝对位置旋转，点积中的旋转项却只依赖相对位置 $$n-m$$。**
+
+直觉上，比较两根箭头时，只需要知道它们转动角度的差。如果两者同时多转同一个角度，夹角和点积都不变。
+
+这里的“只依赖相对位置”指的是旋转项。$$q_m,k_n$$ 仍然携带内容信息；公式不意味着所有距离相同的 token 都有相同的注意力分数。
+
+## 4. 一个可以手算的例子
+
+为了单独观察位置的影响，固定原始向量：
+
+XXX
+q=k=\begin{bmatrix}1\\0\end{bmatrix}
+XXX
+
+为了方便手算，这里人为选 $$\omega=\pi/6$$，即每前进一个位置转 $$30^\circ$$。这只是演示用频率。
+
+此时旋转后的向量和点积为：
+
+XXX
+\tilde q_m=\begin{bmatrix}\cos(m\omega)\\\sin(m\omega)\end{bmatrix},\qquad
+\tilde k_n=\begin{bmatrix}\cos(n\omega)\\\sin(n\omega)\end{bmatrix}
+XXX
+
+XXX
+\tilde q_m^\top\tilde k_n=\cos((n-m)\omega)
+XXX
+
+| Q 的位置 m | K 的位置 n | Q 旋转角度 | K 旋转角度 | 位置差 n − m | 点积 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 3 | 30° | 90° | 2 | cos 60° = 0.5 |
+| 2 | 4 | 60° | 120° | 2 | cos 60° = 0.5 |
+| 1 | 4 | 30° | 120° | 3 | cos 90° = 0 |
+
+第一行可以直接算：
+
+XXX
+\tilde q_1=\begin{bmatrix}\sqrt3/2\\1/2\end{bmatrix},\qquad
+\tilde k_3=\begin{bmatrix}0\\1\end{bmatrix}
+XXX
+
+XXX
+\tilde q_1^\top\tilde k_3
+=\frac{\sqrt3}{2}\times0+\frac12\times1=\frac12
+XXX
+
+第一行与第二行把两者同时后移一位，位置差不变，点积也不变。第三行改变了位置差，点积随之变化。
+
+## 5. 频率 ω 是可学习的吗？
+
+**标准 RoPE 的频率通常固定，不通过反向传播更新。** 经典频率公式为：
+
+XXX
+\boxed{\omega_i=B^{-2i/d}},\qquad
+i=0,1,\ldots,\frac d2-1
+XXX
+
+| 符号 | 含义 |
+| --- | --- |
+| d | 参与旋转的维度数，要求为偶数 |
+| i | 第几对维度，从 0 开始 |
+| B | 模型配置中的频率基数，经典设置为 10000 |
+| ωᵢ | 第 i 对维度每前进一个位置旋转的弧度数 |
+| mωᵢ | 第 i 对维度在位置 m 时的旋转角度 |
+
+例如 $$d=8,B=10000$$，四对维度的频率为：
+
+XXX
+[\omega_0,\omega_1,\omega_2,\omega_3]
+=[1,0.1,0.01,0.001]
+XXX
+
+位置为 $$m$$ 时，四对特征分别旋转：
+
+XXX
+[m,0.1m,0.01m,0.001m]\quad\text{弧度}
+XXX
+
+可以把这些维度对想成转速不同的指针。多个频率共同提供相对位置线索。
+
+Q、K 的投影权重是可学习的，模型会学习如何利用固定的旋转规律。部分 RoPE 变体会学习或调整频率，长上下文方案也可能修改频率或位置尺度，需要以具体模型实现为准。
+
+## 6. 多维向量怎么旋转？
+
+以相邻维度配对为例，$$d=4$$ 时：
+
+XXX
+q=[x_0,x_1,x_2,x_3]
+XXX
+
+分成两对 $$(x_0,x_1)$$、$$(x_2,x_3)$$，分别旋转 $$\theta_0=m\omega_0$$、$$\theta_1=m\omega_1$$。
+
+整体旋转矩阵是：
+
+XXX
+\mathcal R_m=
+\begin{bmatrix}
+\cos\theta_0&-\sin\theta_0&0&0\\
+\sin\theta_0&\cos\theta_0&0&0\\
+0&0&\cos\theta_1&-\sin\theta_1\\
+0&0&\sin\theta_1&\cos\theta_1
+\end{bmatrix}
+XXX
+
+一般的 $$d$$ 维情况，就是把 $$d/2$$ 个二维旋转块放在对角线上：
+
+XXX
+\boxed{
+\mathcal R_m=
+\operatorname{diag}\bigl(R(m\omega_0),\ldots,R(m\omega_{d/2-1})\bigr)
+}
+XXX
+
+每对特征独立旋转，最终所有维度对的点积相加。
+
+## 7. Q 是 bs × d 时，如何计算？
+
+将 $$Q\in\mathbb R^{bs\times d}$$ 看成 $$bs$$ 行向量，每行对应一个待处理的 Q。每一行沿最后一维两两旋转，输出仍然是 $$bs\times d$$。
+
+### 7.1 列向量与行向量的写法
+
+前面的公式把 q 写成列向量：
+
+XXX
+\tilde q_m=\mathcal R_m q_m
+XXX
+
+Q 张量中每行是一个行向量，因此相应写法是：
+
+XXX
+\boxed{\tilde q_m=q_m\mathcal R_m^\top}
+XXX
+
+若所有行处于相同位置，可以统一右乘同一个矩阵；若各行位置不同，就要按每行对应的位置使用不同的旋转角度。
+
+### 7.2 每行的位置从哪里来？
+
+位置是 token 在序列中的位置，不是 batch 行号。
+
+- 若 `bs` 表示 batch size，不同 batch 中的 token 可以处于同一个序列位置。
+- 若把 `batch × seq` 展平成多行，每行仍须携带其原来的序列位置；不同 batch 的位置编号通常分别从头开始。
+
+### 7.3 PyTorch 示例
+
+以下采用相邻维度配对，并旋转全部 d 维：
+
+```python
+import torch
+
+
+def apply_rope_2d(q, pos, base=10000.0):
+    """q: [bs, d]；pos: [bs]；返回值: [bs, d]。"""
+    if q.ndim != 2 or q.shape[-1] % 2 != 0:
+        raise ValueError("q 必须是二维张量，且最后一维为偶数")
+
+    d = q.shape[-1]
+    pos = torch.as_tensor(pos, device=q.device, dtype=torch.float32)
+    if pos.shape != (q.shape[0],):
+        raise ValueError("pos 必须为每一行提供一个位置")
+
+    # 每对特征的固定频率：[d // 2]
+    exponent = torch.arange(0, d, 2, device=q.device).float() / d
+    omega = base ** (-exponent)
+
+    # 每一行、每一对特征的角度：[bs, d // 2]
+    angle = pos[:, None] * omega[None, :]
+    cos, sin = angle.cos(), angle.sin()
+
+    # 用 float32 计算示例，再恢复输入的数据类型。
+    x = q[:, 0::2].float()
+    y = q[:, 1::2].float()
+
+    out = torch.stack(
+        [x * cos - y * sin, x * sin + y * cos],
+        dim=-1,
+    )  # [bs, d // 2, 2]
+
+    return out.reshape_as(q).to(q.dtype)
+```
+
+实际实现通常直接计算这些逐元素乘加，不构造完整的 $$d\times d$$ 矩阵。
+
+## 8. 真实多头注意力中的张量形状
+
+Q 的常见形状之一是：
+
+```text
+[batch, heads, seq, head_dim]
+```
+
+RoPE 沿 `head_dim` 两两旋转，角度由 `seq` 中的位置决定。若所有 batch 共用同一组位置，典型的广播关系如下：
+
+```text
+Q、K 的最后一维          head_dim
+频率 omega              [head_dim // 2]
+位置 pos                [seq]
+角度 angle              [seq, head_dim // 2]
+广播后的 cos、sin        [1, 1, seq, head_dim // 2]
+成对拆开的 Q 特征        [batch, heads, seq, head_dim // 2]
+旋转后的 Q              [batch, heads, seq, head_dim]
+```
+
+如果各 batch 使用不同的位置编号，角度可为 `[batch, seq, head_dim // 2]`，再在 head 维度广播。
+
+这里的旋转维度通常是每个 head 的维度，而不是整个模型的 hidden size。部分模型只旋转每个 head 的一部分特征，此时频率公式中的 d 应取实际参与旋转的维度数。
+
+多头注意力中的打分为：
+
+XXX
+\boxed{
+s_{mn}=
+\frac{\tilde q_m^\top\tilde k_n}{\sqrt{d_k}}
+}
+XXX
+
+其中 $$d_k$$ 是该 head 的 Q、K 维度。之后还会应用注意力 mask 和 softmax。
+
+## 9. 容易混淆的地方
+
+| 问题 | 正确理解 |
+| --- | --- |
+| ω 和 θ 是同一个东西吗？ | ω 是频率，θ = 位置 × ω 是具体旋转角度 |
+| ω 会随 token 的内容改变吗？ | 标准 RoPE 的频率固定；角度随位置改变，Q、K 随内容改变 |
+| 旋转会改变 Q、K 的长度吗？ | 数学上保持长度，实际浮点计算会有数值误差 |
+| 两个 token 距离一样，分数就一样吗？ | 只有旋转项相同；内容向量不同，分数仍可不同 |
+| token 距离越远，分数一定越低吗？ | 不一定；分数受内容和多个周期性旋转项共同影响 |
+| RoPE 有相对位置性质，就能无限外推吗？ | 不能据此保证；长上下文效果还依赖训练长度、频率配置和模型学到的行为 |
+| 所有实现都用相邻维度配对吗？ | 有些实现配对前半与后半维度，必须与模型权重和原实现保持一致 |
+
+## 10. 三条最值得记住的公式
+
+二维旋转：
+
+XXX
+R(\theta)=
+\begin{bmatrix}
+\cos\theta&-\sin\theta\\
+\sin\theta&\cos\theta
+\end{bmatrix}
+XXX
+
+每对维度的角度：
+
+XXX
+\theta_i(m)=m\omega_i,\qquad \omega_i=B^{-2i/d}
+XXX
+
+相对位置性质：
+
+XXX
+\boxed{
+(\mathcal R_m q_m)^\top(\mathcal R_n k_n)
+=q_m^\top\mathcal R_{n-m}k_n
+}
+XXX
+
+理解这三条，就能把“位置决定旋转角度”“每对维度有不同频率”“点积感知位置差”串起来。
+
+## 延伸阅读
+
+- [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864)
 
