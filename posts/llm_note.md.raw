@@ -490,6 +490,8 @@ XXX
 - 横轴单位向量 $$[1,0]^\top$$ 变成 $$[\cos\theta,\sin\theta]^\top$$。
 - 纵轴单位向量 $$[0,1]^\top$$ 变成 $$[-\sin\theta,\cos\theta]^\top$$，因为它原本朝向 $$\pi/2$$，旋转后的方向是 $$\pi/2+\theta$$。
 
+![](../assets/notes-learning/rope-diagram.png)
+
 矩阵的两列分别表示两个单位向量变换后的结果，所以：
 
 XXX
