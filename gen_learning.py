@@ -15,12 +15,16 @@ import hashlib
 import json
 import os
 import re
+import sys
 from datetime import date
 from itertools import chain
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+# Direct HTML-only generation must not leave cache files in learning/ for git add.
+sys.dont_write_bytecode = True
 from route_schematics import prepare_routes
+from learning import link_code
 
 REPO = Path(__file__).resolve().parent
 LEARNING = REPO / "learning"
@@ -396,6 +400,7 @@ def guide_markdown(cards, lessons):
             name, url = card["source"]
             links.append(f"[{name}]({url})")
         lines.extend(["复习　" + " · ".join(links), ""])
+        lines.extend([f'[查看本题代码与实现边界]({link_code.question_url(card["id"])})', ""])
         if card["more"]:
             more = [f"[{label}](#{target})" for target, label in card["more"]]
             lines.extend(["再练　" + " · ".join(more), ""])
@@ -766,9 +771,14 @@ def generate_learning_md(pdf_input=None):
         return
     tracks, lessons = [], {}
     if INTERVIEW.is_dir():
+        # Asset URLs include content hashes: prepare shared loaders before rendering,
+        # not just afterwards, or the first build differs from the second build.
+        link_code.sync(assets_only=True)
         tracks, lessons = load_tracks()
         cards = load_cards(lessons)
         generate_interview(tracks, lessons, cards)
+        # render_guide rewrites the social page; finish before PDF input and git add.
+        link_code.sync()
         if pdf_input:
             write_text(pdf_input, guide_markdown(cards, lessons))
     landing = INTERVIEW / "index.html"
