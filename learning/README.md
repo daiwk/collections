@@ -25,14 +25,14 @@
 
 只检查上次研读以来的清单变化，可在仓库根目录执行 `python3 learning/check_research.py`。检查只读，推荐的章节需要结合论文内容确认。
 
-只构建学习资料时，以下命令会更新讲义网页并导出完整的 `deep-dives.pdf` 与社招题单 `learning.pdf`。需要 Node.js、Python Playwright、pypdf 和本机 Chrome 或 Chromium。
+只构建学习资料时，以下原命令会更新讲义网页并导出完整的 `deep-dives.pdf` 与社招题单 `learning.pdf`，自动保留“查看对应代码”和逐题关联，不需额外运行导航修复命令。需要原有 Node.js、Python Playwright、pypdf、本机 Chrome 或 Chromium，以及社招 PDF 使用的 Pandoc、XeLaTeX 和脚本所用字体。
 
 ```bash
 source ~/envtest/bin/activate
 LEARNING_ONLY=1 SKIP_GIT=1 bash gen_pdfs.sh
 ```
 
-在仓库根目录执行 `python3 gen_learning.py` 可更新网页和 GitBook 目录。生成全套 PDF 还需安装 Pandoc、XeLaTeX 和脚本所用字体。在本机可运行以下命令。
+在仓库根目录执行 `python3 gen_learning.py` 可更新网页和 GitBook 目录，并自动接入对应代码导航；直接生成 `--interview-pdf-input` 时也会在每题保留代码与实现边界链接。生成全套 PDF 仍使用原入口，保留其他文章、Graphviz 与格式转换流程。在本机可运行以下命令。
 
 ```bash
 source ~/envtest/bin/activate
@@ -40,3 +40,5 @@ SKIP_GIT=1 bash gen_pdfs.sh
 ```
 
 社招题单输出为 `learning.pdf`，默认与其他 PDF 一起写入 `~/Downloads/同步空间/daiwk_llm_pdfs/`。可用 `PDF_OUTPUT_DIR` 更改目录。`SKIP_GIT=1` 会跳过脚本末尾的提交和推送。
+
+不设置 `SKIP_GIT=1` 时，仍按原脚本的范围暂存、提交并推送当前分支；此行为未改变。导航在 Node 打印前准备共享资源，在网页重新生成后、社招 PDF 输入与 Git 暂存前自动恢复。两个纯阅读专题不挂运行链接，无 JS 时原讲义仍可阅读；PDF 内的代码链接是普通可点击链接。离线回归与完整边界见 [CODE_LINKS](CODE_LINKS.md)。

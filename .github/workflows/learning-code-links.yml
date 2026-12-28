@@ -6,7 +6,15 @@ on:
       - 'learning/llm-interview/**'
       - 'learning/link_code.py'
       - 'learning/test_code_links.*'
+      - 'learning/test_code_generation.py'
+      - 'learning/render_dives.js'
+      - 'learning/render_comparison.js'
+      - 'learning/print_dives.py'
+      - 'learning/README.md'
       - 'learning/CODE_LINKS.md'
+      - 'gen_learning.py'
+      - 'gen_pdfs.sh'
+      - 'route_schematics.py'
       - '.github/workflows/learning-code-links.yml'
 
 permissions:
@@ -37,6 +45,12 @@ jobs:
           node --check learning/llm-interview/_assets/lesson.js
           node --check learning/llm-interview/_assets/deep-dives/study.js
           node learning/test_code_links.cjs
+      - name: Exercise original generation commands in isolated copies
+        run: |
+          bash -n gen_pdfs.sh
+          python learning/test_code_generation.py
+          node learning/render_dives.js --check
+          node learning/test_research_labs.js
       - name: Require a read-only validation run
         run: |
           git diff --exit-code

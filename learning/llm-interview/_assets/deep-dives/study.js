@@ -147,6 +147,8 @@ enableNotes()
 
 // coding-practice counterpart loader (managed by learning/link_code.py)
 (() => {
+  // study.js is also required by the offline Node lecture renderer.
+  if (typeof document === 'undefined') return;
   const script = document.createElement('script');
   script.src = new URL('../code-links.js?v=d2a483e0d835b05f', document.currentScript.src).href;
   document.head.append(script);

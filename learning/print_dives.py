@@ -9,8 +9,12 @@ import argparse
 from html import escape
 from io import BytesIO
 import json
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+sys.dont_write_bytecode = True
+from link_code import source_url
 
 from playwright.sync_api import Error, sync_playwright
 from pypdf import PdfReader
@@ -26,6 +30,11 @@ def manuscript(entries, revision):
         key, title, file = row["code"], escape(row["title"]), row["path"]
         content = (ROOT / file).read_text(encoding="utf-8")
         article = content.split('<article class="panel">', 1)[1].split("</article>", 1)[0]
+        # The print reader does not run study.js: retain a real, clickable link
+        # in the PDF as well. Reading-only chapters intentionally have no link.
+        if counterpart := source_url(file):
+            article = article.replace('</h1>', '</h1><p class="code-counterpart"><a href="'
+                                      + escape(counterpart, quote=True) + '">查看对应代码</a></p>', 1)
         items.append(f'<a href="#{key}"><b>{key}</b>{title}<i></i><span></span></a>')
         base = (ROOT / file).parent.as_uri() + "/"
         chapters.append(f'<article id="{key}" data-base="{base}">{article}</article>')

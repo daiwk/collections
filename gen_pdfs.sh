@@ -30,13 +30,17 @@ command -v "$python_bin" >/dev/null
 command -v pandoc >/dev/null
 command -v xelatex >/dev/null
 
+# Do not let local generator imports become staged learning-site artifacts.
+export PYTHONDONTWRITEBYTECODE=1
 # Keep ../assets references valid while isolating intermediate files.
 build_dir=$(mktemp -d "$repo_dir/.pdf-build.XXXXXX")
 trap 'rm -rf -- "$build_dir"' EXIT
 
+# Shared assets are also loaded by the Node reader below. Prepare them before
+# rendering/printing; gen_learning.py also handles direct HTML-only generation.
+"$python_bin" -c 'from learning.link_code import sync; sync(assets_only=True)'
 if [[ $learning_only == 1 ]]; then
     # Refresh the reader first, so gen_learning can validate all cross-links.
-    export PYTHONDONTWRITEBYTECODE=1
     node learning/render_dives.js
     "$python_bin" learning/print_dives.py "$build_dir/deep-dives.pdf"
 else

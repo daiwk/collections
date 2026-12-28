@@ -58,7 +58,7 @@ python3 learning/check_research.py --repo ../auto-research --ref origin/main
 
 ## 生成 PDF 和发布
 
-原有 `learning.pdf` 保留社招实战题单。只构建学习资料时，脚本还会将全部讲义、初始实验状态和展开的自测答案排成 `deep-dives.pdf`。后者使用 Python 的 Playwright、pypdf 和本地 Chrome 或 Chromium。目录页码按实际排版填入并二次核验。外部论文链接仅写入 PDF，打印时不访问网络。
+原有 `learning.pdf` 保留社招实战题单。只构建学习资料时，脚本还会将全部讲义、初始实验状态和展开的自测答案排成 `deep-dives.pdf`。后者使用 Python 的 Playwright、pypdf 和本地 Chrome 或 Chromium。目录页码按实际排版填入并二次核验。外部论文链接仅写入 PDF，打印时不访问网络。原脚本会自动接入对应代码导航：社招 PDF 每题有“代码与实现边界”，深入讲义 PDF 的23个可运行章节有普通代码链接，纯阅读章保持原样；不需要额外执行修复脚本。
 
 ```bash
 source ~/envtest/bin/activate

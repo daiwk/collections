@@ -68,6 +68,8 @@ const marker = '// coding-practice counterpart loader (managed by learning/link_
 for (const source of ['_assets/lesson.js', '_assets/deep-dives/study.js']) {
   const text = fs.readFileSync(path.join(site, source), 'utf8');
   assert.equal(text.split(marker).length, 2);
+  // The same loader must be inert when render_dives.js requires study.js in Node.
+  vm.runInNewContext(text.slice(text.indexOf(marker)), {}, {timeout: 1000});
   const scripts = [];
   const origin = 'https://daiwk.github.io/collections/learning/llm-interview/';
   const document = {
