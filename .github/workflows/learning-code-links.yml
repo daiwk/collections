@@ -1,0 +1,43 @@
+name: Learning code links
+
+on:
+  pull_request:
+    paths:
+      - 'learning/llm-interview/**'
+      - 'learning/link_code.py'
+      - 'learning/test_code_links.*'
+      - 'learning/CODE_LINKS.md'
+      - '.github/workflows/learning-code-links.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Offline learning counterpart validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check reviewed mapping, real page anchors and shared loaders
+        run: |
+          python learning/link_code.py --check
+          python learning/test_code_links.py
+          node --check learning/llm-interview/_assets/code-links.js
+          node --check learning/llm-interview/_assets/lesson.js
+          node --check learning/llm-interview/_assets/deep-dives/study.js
+          node learning/test_code_links.cjs
+      - name: Require a read-only validation run
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"

@@ -1,6 +1,6 @@
 {
   "upstream_commit": "b58da553d69289b293397d508300c2f636d96c68",
-  "codebook_commit": "7ab5c2abdf6c7c649f8ef8e1aa4f044969a1e6b0",
+  "codebook_commit": "38af34bd19f349928dbb6921b64da0032971de12",
   "sources": {
     "foundations/first-steps/foundation-next-token.html": "foundation-next-token",
     "foundations/first-steps/foundation-embedding.html": "foundation-embedding",
