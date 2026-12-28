@@ -19,3 +19,10 @@
   }
 
 })();
+
+// coding-practice counterpart loader (managed by learning/link_code.py)
+(() => {
+  const script = document.createElement('script');
+  script.src = new URL('code-links.js?v=d2a483e0d835b05f', document.currentScript.src).href;
+  document.head.append(script);
+})();
