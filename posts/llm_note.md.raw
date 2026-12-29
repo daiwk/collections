@@ -369,6 +369,10 @@ BP：实际相当于是一个动态规划，因为多层nn的不同参数，在�
 
 ## 从0了解大模型
 
+### ntp
+
+![](../assets/notes-learning/ntp.png)
+
 ### logsumexp
 
 [https://daiwk.github.io/collections/learning/llm-interview/foundations/first-steps/foundation-softmax.html](https://daiwk.github.io/collections/learning/llm-interview/foundations/first-steps/foundation-softmax.html)
