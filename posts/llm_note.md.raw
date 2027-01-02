@@ -598,6 +598,28 @@ g 是 RMSNorm 的可学习缩放向量，也叫 gain 或 $$\gamma$$，通常对�
 + Q：输入整体平移对 RMSNorm 有何影响？
 + A：平移同时改变分子和均方根，一般会改变输出方向。LayerNorm 去掉均值，因此整体偏移抵消。 归一化控制输入尺度，残差连接保留直接传递并叠加修正的路径。
 
+```python
+class RMSNorm(nn.Module):
+    """只归一化最后一轴的均方根；状态为可训练缩放weight=[dim]及eps。"""
+    def __init__(self, dim, eps=1e-6):
+        """按特征数dim建立初值全1的缩放参数；eps加在均方内以保护零向量。"""
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(dim))
+        self.eps = eps
+
+    def forward(self, x):
+        """浮点x=[...,dim] -> 同形Tensor；前缀轴各自归一化，不混批或位置。
+
+        统计量[...,1]向特征轴广播；半精度先升FP32，归一化后转回x.dtype。
+        最终乘weight时遵循PyTorch类型提升；常规调用把模块与x设为相同dtype。
+        """
+        # 低精度训练时统计量用 FP32；double 验证仍保留 double。
+        # RMSNorm 只按最后一个特征维求均方，不像 LayerNorm 那样减去均值。
+        xf = x.float() if x.dtype in (torch.float16, torch.bfloat16) else x
+        normed = xf * torch.rsqrt(xf.square().mean(-1, keepdim=True) + self.eps)
+        return normed.to(x.dtype) * self.weight
+```
+
 ### RoPE
 
 一个向量 $$[1,0]$$ 旋转 90° 后变成 $$[0,1]$$。如果查询与键一起多转 30°，它们之间的夹角仍保持不变。这种共同平移不改变相对夹角的性质，就是理解 RoPE 的起点。
